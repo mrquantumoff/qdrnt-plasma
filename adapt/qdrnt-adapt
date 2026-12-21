@@ -292,6 +292,52 @@ def apply_icons(folder: str) -> None:
 
 # ---------------------------------------------------------------- main
 
+PLASMA_THEME = "qdrnt-glass"
+CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache"))
+
+
+def _theme_generator() -> pathlib.Path | None:
+    for candidate in (HERE.parent / "desktoptheme", HERE.parent / "lib" / "qdrnt-plasma", pathlib.Path("/usr/lib/qdrnt-plasma")):
+        if (candidate / "build-desktoptheme.py").exists():
+            return candidate / "build-desktoptheme.py"
+    return None
+
+
+def apply_plasma_theme(glass: float) -> None:
+    """Rebuild the Plasma style in the user's data folder with this glass opacity.
+
+    The colours already follow the scheme; only the opacity is baked into the
+    SVGs. Rebuilt when it moves by more than 3 %, and only while qdrnt Glass is
+    the Plasma style in use."""
+    rc = CONFIG / "plasmarc"
+    plasmarc = _ini_sections(rc) if rc.exists() else {}
+    if plasmarc.get("[Theme]", {}).get("name", "default") != PLASMA_THEME:
+        return
+    path = CONFIG / "qdrntrc"
+    cfg = configparser.ConfigParser(interpolation=None)
+    cfg.optionxform = str
+    cfg.read(path)
+    previous = float(cfg.get("Adaptive", "PlasmaGlass", fallback="-1"))
+    if abs(previous - glass) <= 0.03:
+        return
+    generator = _theme_generator()
+    if generator is None:
+        return
+    out = DATA / "plasma" / "desktoptheme" / PLASMA_THEME
+    subprocess.run([sys.executable, "-I", str(generator), str(out), "--glass", f"{glass:.3f}"], check=True)
+    for stale in CACHE.glob(f"*{PLASMA_THEME}*"):
+        if stale.is_file():
+            stale.unlink(missing_ok=True)
+    cfg.setdefault("Adaptive", {})
+    cfg["Adaptive"]["PlasmaGlass"] = f"{glass:.3f}"
+    with path.open("w") as f:
+        cfg.write(f, space_around_delimiters=False)
+    # Plasma keeps the rendered SVGs; switching away and back makes it load the new ones
+    if previous >= 0:
+        subprocess.run(["plasma-apply-desktoptheme", "default"], check=False, capture_output=True)
+        subprocess.run(["plasma-apply-desktoptheme", PLASMA_THEME], check=False, capture_output=True)
+
+
 def palette_for(image: pathlib.Path | None):
     if image is None:
         return P.tokens(P.FALLBACK_HUE, P.FALLBACK_SAT, 0.08), (P.FALLBACK_HUE, P.FALLBACK_SAT, 0.08)
@@ -313,6 +359,7 @@ def run_once(args) -> None:
     write_style_config(t)
     name = apply_scheme(t)
     apply_icons(folder)
+    apply_plasma_theme(t["glass"][3])
     print(f"applied colour scheme {name}")
 
 
