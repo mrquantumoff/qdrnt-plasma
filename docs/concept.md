@@ -6,7 +6,7 @@ text sits on glass that has been blurred and dimmed enough to stay readable.
 
 ![Concept mockup](concept.png)
 
-The mockup is [concept.html](concept.html), built from `concept.template.html` by `build-concept.py`, which inlines the Papirus-Dark icons.
+The mockup is [concept.html](concept.html), built from `concept.template.html` by `build-concept.py`, which inlines the Papirus-Dark icons. `build-concept.py --wallpaper <image> --out <file>` renders the same mockup over a real wallpaper.
 
 ## Where each half comes from
 
@@ -24,7 +24,7 @@ The mockup is [concept.html](concept.html), built from `concept.template.html` b
    panel, the dock, menus, popups, the sidebar, tooltips, the titlebar. Content
    areas (lists, editors, text) are solid slate, so text never sits on raw
    wallpaper.
-2. **Colour comes from behind.** Surfaces are tinted slate. The colour comes
+2. **Colour comes from behind.** The slate is toned down: a desaturated base, and raised surfaces and controls are translucent white rather than slate fills, so they pick up the wallpaper's colour. The colour comes
    from the wallpaper and the haze showing through the blur, not from painting
    the surfaces themselves.
 3. **One accent per action.** Blue is the default action, emerald confirms or
@@ -39,13 +39,14 @@ The mockup is [concept.html](concept.html), built from `concept.template.html` b
 
 | Token | Value |
 |---|---|
-| `bg.base` | `#0f172a` (slate-900) |
-| `bg.raised` | `#1e293b` (slate-800) |
-| `bg.control` | `#334155` (slate-700) |
-| `glass.tint` | `rgba(15, 23, 42, 0.55)`, adjustable 0.35 to 0.9 with the transparency setting |
+| `bg.base` | `#151922` (slate-900 at about half its saturation) |
+| `bg.raised` | white at 8 % over whatever is behind it |
+| `bg.control` | white at 13 % over whatever is behind it |
+| `glass.tint` | `rgba(21, 25, 34, 0.42)`, adjustable 0.25 to 0.9 with the transparency setting |
+| `surface` | `rgba(21, 25, 34, 0.86)`: content areas (lists, editors) |
 | `glass.rim` | `rgba(255, 255, 255, 0.14)` top edge, `0.04` elsewhere |
 | `glass.blur` | 32 px radius, saturation boosted 1.4× |
-| `text` / `text.muted` | `#f8fafc` / `#94a3b8` |
+| `text` / `text.muted` | `#f8fafc` / `#a3abb8` |
 | `accent` | `#2563eb`, hover `#1d4ed8` |
 | `positive` | `#10b981`, button fill `#059669` |
 | `warm` | `#ea580c` → `#fbbf24` (brand gradient, used for highlights and the selection glow only) |

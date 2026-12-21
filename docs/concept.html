@@ -5,12 +5,13 @@
 <title>qdrnt Glass: concept</title>
 <style>
 :root {
-  --base: #0f172a; --raised: #1e293b; --control: #334155;
-  --text: #f8fafc; --muted: #94a3b8;
+  --base: #151922; --raised: rgba(255, 255, 255, 0.08); --control: rgba(255, 255, 255, 0.13);
+  --text: #f8fafc; --muted: #a3abb8;
   --accent: #2563eb; --accent-h: #1d4ed8;
   --positive: #10b981; --positive-fill: #059669;
   --orange: #ea580c; --amber: #fbbf24; --sky: #38bdf8; --red: #dc2626;
-  --glass: rgba(15, 23, 42, 0.55);
+  --glass: rgba(21, 25, 34, 0.42);
+  --surface: rgba(21, 25, 34, 0.86);
   --rim: rgba(255, 255, 255, 0.14);
   --rim-soft: rgba(255, 255, 255, 0.05);
   --blur: blur(32px) saturate(1.4);
@@ -20,7 +21,8 @@ body { background: #020617; color: var(--text); font: 13px/1.4 Inter, "Inter Var
 h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 .sub { color: var(--muted); margin-bottom: 20px; }
 
-/* Desktop and wallpaper: slate, the site's green/orange haze, a blue pool, block grid */
+/* Desktop and wallpaper: slate, the site's green/orange haze, a blue pool, block grid.
+   build-concept.py --wallpaper swaps this for a real image. */
 .desktop { position: relative; width: 1376px; height: 860px; border-radius: 18px; overflow: hidden;
   background:
     radial-gradient(42rem 30rem at 18% 12%, rgba(16,185,129,.42), transparent 70%),
@@ -48,7 +50,7 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 
 /* Window */
 .win { position: absolute; top: 72px; left: 80px; width: 860px; height: 560px; border-radius: 22px; overflow: hidden;
-  background: rgba(15,23,42,.35); }
+  background: rgba(21,25,34,.25); }
 .win .bar { position: absolute; top: 0; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 232px; }
 .traffic { position: absolute; top: 20px; left: 22px; display: flex; gap: 8px; z-index: 3; }
 .traffic i { width: 13px; height: 13px; border-radius: 50%; background: var(--control); box-shadow: inset 0 1px 0 var(--rim); }
@@ -58,7 +60,7 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 .item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 9999px; font-weight: 500; }
 .item img { width: 18px; height: 18px; }
 .item.sel { background: rgba(37,99,235,.85); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
-.content { position: absolute; top: 56px; left: 230px; right: 10px; bottom: 10px; border-radius: 16px; background: var(--base);
+.content { position: absolute; top: 56px; left: 230px; right: 10px; bottom: 10px; border-radius: 16px; background: var(--surface);
   padding: 18px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; align-content: start; }
 .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 14px; }
 .tile img { width: 56px; height: 56px; }
@@ -84,7 +86,7 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 .win2 .title { position: absolute; top: 18px; left: 0; right: 0; text-align: center; font-weight: 600; }
 .win2 .traffic { top: 20px; left: 18px; }
 .win2 .traffic i { background: var(--control); }
-.group { background: rgba(15,23,42,.75); border-radius: 16px; padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
+.group { background: rgba(21,25,34,.6); border-radius: 16px; padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .primary { background: var(--accent); }
 .create { background: var(--positive-fill); }
@@ -119,13 +121,15 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 .sw div { height: 54px; }
 .sw p { padding: 8px 10px; font-size: 11px; color: var(--muted); }
 .sw p b { display: block; color: var(--text); font-size: 12px; }
+.desktop.photo { background: center / cover no-repeat url(""); }
+.desktop.photo::before { display: none; }
 </style>
 </head>
 <body>
 <h1>qdrnt Glass</h1>
 <p class="sub">Quadrant's slate, blue and emerald pills on macOS-27-style frosted glass. Icons: Papirus-Dark. Concept mockup, not a screenshot.</p>
 
-<div class="desktop">
+<div class="desktop ">
   <div class="topbar glass">
     <div class="logo"></div><span>Dolphin</span>
     <span class="menu">File</span><span class="menu">Edit</span><span class="menu">View</span><span class="menu">Go</span>
@@ -208,15 +212,15 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 </div>
 
 <div class="palette">
-  <div class="sw"><div style="background:#0f172a"></div><p><b>base</b>#0f172a</p></div>
-  <div class="sw"><div style="background:#1e293b"></div><p><b>raised</b>#1e293b</p></div>
-  <div class="sw"><div style="background:#334155"></div><p><b>control</b>#334155</p></div>
+  <div class="sw"><div style="background:#151922"></div><p><b>base</b>#151922 (toned slate)</p></div>
+  <div class="sw"><div style="background:#2c3038"></div><p><b>raised</b>white 8% over base</p></div>
+  <div class="sw"><div style="background:#3a3e46"></div><p><b>control</b>white 13% over base</p></div>
   <div class="sw"><div style="background:#2563eb"></div><p><b>accent</b>#2563eb</p></div>
   <div class="sw"><div style="background:#10b981"></div><p><b>positive</b>#10b981</p></div>
   <div class="sw"><div style="background:#38bdf8"></div><p><b>focus</b>#38bdf8</p></div>
   <div class="sw"><div style="background:linear-gradient(90deg,#10b981,#fbbf24,#ea580c)"></div><p><b>warm / brand</b>emerald → amber → orange</p></div>
   <div class="sw"><div style="background:#dc2626"></div><p><b>destructive</b>#dc2626</p></div>
-  <div class="sw"><div style="background:rgba(15,23,42,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)"></div><p><b>glass</b>slate 55% + rim</p></div>
+  <div class="sw"><div style="background:rgba(21,25,34,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)"></div><p><b>glass</b>toned slate 42% + rim</p></div>
 </div>
 </body>
 </html>
