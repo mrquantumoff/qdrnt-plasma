@@ -1,0 +1,16 @@
+{
+    "KPlugin": {
+        "Description": "Window decoration using the Qdrnt visual style for the Plasma Desktop",
+        "EnabledByDefault": true,
+        "Name": "Qdrnt"
+    },
+    "X-KDE-ConfigModule": "kcm_qdrntdecoration",
+    "org.kde.kdecoration3": {
+        "blur": false,
+        "recommendedBorderSize": "None",
+        "styles": [
+            "shadow",
+            "titled"
+        ]
+    }
+}

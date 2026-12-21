@@ -1,0 +1,6 @@
+File=qdrnt.kcfg
+ClassName=StyleConfigData
+NameSpace=Qdrnt
+Singleton=true
+Mutators=true
+GlobalEnums=true

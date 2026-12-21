@@ -1,0 +1,7 @@
+File=qdrntsettingsdata.kcfg
+ClassName=InternalSettings
+NameSpace=Qdrnt
+Singleton=false
+Mutators=true
+GlobalEnums=true
+Notifiers=OutlineCloseButton

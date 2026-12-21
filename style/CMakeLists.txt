@@ -1,0 +1,131 @@
+################# includes #################
+include_directories(
+  animations
+  debug
+)
+
+include_directories(${CMAKE_SOURCE_DIR}/common)
+include_directories(${CMAKE_BINARY_DIR}/common)
+
+################# configuration #################
+configure_file(config-qdrnt.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-qdrnt.h )
+
+########### next target ###############
+set(qdrnt_PART_SRCS
+    animations/qdrntanimation.cpp
+    animations/qdrntanimations.cpp
+    animations/qdrntanimationdata.cpp
+    animations/qdrntbaseengine.cpp
+    animations/qdrntbusyindicatordata.cpp
+    animations/qdrntbusyindicatorengine.cpp
+    animations/qdrntdialdata.cpp
+    animations/qdrntdialengine.cpp
+    animations/qdrntenabledata.cpp
+    animations/qdrntgenericdata.cpp
+    animations/qdrntheaderviewdata.cpp
+    animations/qdrntheaderviewengine.cpp
+    animations/qdrntscrollbardata.cpp
+    animations/qdrntscrollbarengine.cpp
+    animations/qdrntspinboxengine.cpp
+    animations/qdrntspinboxdata.cpp
+    animations/qdrntstackedwidgetdata.cpp
+    animations/qdrntstackedwidgetengine.cpp
+    animations/qdrnttabbarengine.cpp
+    animations/qdrnttabbardata.cpp
+    animations/qdrnttoolboxengine.cpp
+    animations/qdrnttransitiondata.cpp
+    animations/qdrnttransitionwidget.cpp
+    animations/qdrntwidgetstateengine.cpp
+    animations/qdrntwidgetstatedata.cpp
+    debug/qdrntwidgetexplorer.cpp
+    qdrntaddeventfilter.cpp
+    qdrntblurhelper.cpp
+    qdrntframeshadow.cpp
+    qdrnthelper.cpp
+    qdrntmdiwindowshadow.cpp
+    qdrntmnemonics.cpp
+    qdrntpropertynames.cpp
+    qdrntshadowhelper.cpp
+    qdrntsplitterproxy.cpp
+    qdrntstyle.cpp
+    qdrntstyleplugin.cpp
+    qdrnttileset.cpp
+    qdrntwindowmanager.cpp
+    qdrnttoolsareamanager.cpp
+)
+
+kconfig_add_kcfg_files(qdrnt_PART_SRCS ../decoration/qdrntsettings.kcfgc)
+kconfig_add_kcfg_files(qdrnt_PART_SRCS qdrntstyleconfigdata.kcfgc)
+
+
+add_library(qdrnt${QT_MAJOR_VERSION} MODULE ${qdrnt_PART_SRCS})
+
+ecm_qt_declare_logging_category(qdrnt${QT_MAJOR_VERSION}
+    HEADER
+        qdrnt_logging.h
+    IDENTIFIER
+        QDRNT
+    CATEGORY_NAME
+        qdrnt${QT_MAJOR_VERSION}
+    DEFAULT_SEVERITY
+        Warning
+)
+
+target_link_libraries(qdrnt${QT_MAJOR_VERSION}
+    Qt${QT_MAJOR_VERSION}::Core
+    Qt${QT_MAJOR_VERSION}::Gui
+    Qt${QT_MAJOR_VERSION}::Widgets
+)
+
+if(HAVE_QTDBUS)
+    target_link_libraries(qdrnt${QT_MAJOR_VERSION}
+        Qt${QT_MAJOR_VERSION}::DBus
+    )
+endif()
+
+if( QDRNT_HAVE_QTQUICK )
+    target_link_libraries(qdrnt${QT_MAJOR_VERSION} 
+        Qt${QT_MAJOR_VERSION}::Quick
+        KF${QT_MAJOR_VERSION}::CoreAddons
+    )
+endif()
+
+target_link_libraries(qdrnt${QT_MAJOR_VERSION}
+    KF${QT_MAJOR_VERSION}::CoreAddons
+    KF${QT_MAJOR_VERSION}::ConfigCore
+    KF${QT_MAJOR_VERSION}::ConfigGui
+    KF${QT_MAJOR_VERSION}::GuiAddons
+    KF${QT_MAJOR_VERSION}::IconThemes
+    KF${QT_MAJOR_VERSION}::WindowSystem
+)
+
+if(QT_MAJOR_VERSION STREQUAL "5")
+    target_link_libraries(qdrnt5 KF5::ConfigWidgets)
+else()
+    target_link_libraries(qdrnt6 KF6::ColorScheme)
+endif()
+
+target_link_libraries(qdrnt${QT_MAJOR_VERSION} qdrntcommon${QT_MAJOR_VERSION})
+
+if(KF${QT_MAJOR_VERSION}FrameworkIntegration_FOUND)
+    target_link_libraries(qdrnt${QT_MAJOR_VERSION}  KF${QT_MAJOR_VERSION}::Style)
+endif()
+
+
+if (WIN32)
+    # As stated in https://docs.microsoft.com/en-us/cpp/c-runtime-library/math-constants M_PI only gets defined
+    # when if _USE_MATH_DEFINES is defined
+    target_compile_definitions(qdrnt${QT_MAJOR_VERSION}  PRIVATE _USE_MATH_DEFINES _BSD_SOURCE)
+endif()
+
+
+########### install files ###############
+install(TARGETS qdrnt${QT_MAJOR_VERSION}  DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/styles/)
+install(FILES qdrnt.themerc  DESTINATION  ${KDE_INSTALL_DATADIR}/kstyle/themes)
+install(FILES qdrnt.kcfg DESTINATION ${KDE_INSTALL_KCFGDIR})
+
+########### subdirectories ###############
+
+if (QT_MAJOR_VERSION EQUAL "6" AND TARGET "KF6::KCMUtils")
+    add_subdirectory(config)
+endif()
