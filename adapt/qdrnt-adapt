@@ -346,7 +346,7 @@ def palette_for(image: pathlib.Path | None):
 
 
 def run_once(args) -> None:
-    image = pathlib.Path(args.image) if args.image else current_wallpaper()
+    image = None if args.fallback else pathlib.Path(args.image) if args.image else current_wallpaper()
     t, (hue, sat, lum) = palette_for(image)
     folder = P.folder_color(hue, sat)
     if args.scheme_only:
@@ -369,6 +369,7 @@ def main() -> None:
     parser.add_argument("--watch", action="store_true", help="re-apply when the wallpaper changes")
     parser.add_argument("--print", action="store_true", help="show the palette only")
     parser.add_argument("--scheme-only", action="store_true", help="print the colour scheme")
+    parser.add_argument("--fallback", action="store_true", help="ignore the wallpaper: Quadrant blue")
     args = parser.parse_args()
     if not args.watch:
         run_once(args)

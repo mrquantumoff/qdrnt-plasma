@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "Category": "",
+        "Description": "Quadrant meets liquid glass: colours that follow the wallpaper, frosted windows, glass panels",
+        "Id": "org.qdrnt.glass.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "qdrnt Glass",
+        "Version": "1.0",
+        "Website": ""
+    },
+    "X-Plasma-APIVersion": "2"
+}

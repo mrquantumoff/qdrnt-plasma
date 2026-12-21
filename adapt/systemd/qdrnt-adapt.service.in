@@ -1,0 +1,12 @@
+[Unit]
+Description=qdrnt: follow the wallpaper's colours
+PartOf=graphical-session.target
+After=plasma-workspace.target
+
+[Service]
+ExecStart=@KDE_INSTALL_FULL_BINDIR@/qdrnt-adapt --watch
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

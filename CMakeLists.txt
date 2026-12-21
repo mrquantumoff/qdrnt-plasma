@@ -49,4 +49,34 @@ if(WITH_DECORATIONS)
     add_subdirectory(decoration)
 endif()
 
+# ---- everything that is not compiled: adapter, Plasma style, global theme
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(QDRNT_LIBDIR ${KDE_INSTALL_LIBDIR}/qdrnt-plasma)
+
+# the adapter and the modules it loads
+install(PROGRAMS adapt/qdrnt-adapt DESTINATION ${KDE_INSTALL_BINDIR})
+install(FILES adapt/qdrnt_palette.py desktoptheme/build-desktoptheme.py DESTINATION ${QDRNT_LIBDIR})
+configure_file(adapt/systemd/qdrnt-adapt.service.in ${CMAKE_CURRENT_BINARY_DIR}/qdrnt-adapt.service @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/qdrnt-adapt.service DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
+
+# the Plasma style, generated at the default glass opacity
+set(QDRNT_DESKTOPTHEME ${CMAKE_CURRENT_BINARY_DIR}/desktoptheme/qdrnt-glass)
+add_custom_command(
+    OUTPUT ${QDRNT_DESKTOPTHEME}/metadata.json
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/desktoptheme/build-desktoptheme.py ${QDRNT_DESKTOPTHEME}
+    DEPENDS desktoptheme/build-desktoptheme.py
+    COMMENT "Generating the qdrnt Glass Plasma style")
+# a colour scheme for before qdrnt-adapt has run: the Quadrant blue fallback
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/adapt/qdrnt-adapt --fallback --scheme-only > ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors
+    DEPENDS adapt/qdrnt-adapt adapt/qdrnt_palette.py
+    COMMENT "Generating the fallback qdrnt Glass colour scheme")
+add_custom_target(qdrnt-data ALL DEPENDS ${QDRNT_DESKTOPTHEME}/metadata.json ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors)
+
+install(DIRECTORY ${QDRNT_DESKTOPTHEME} DESTINATION ${KDE_INSTALL_DATADIR}/plasma/desktoptheme)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors DESTINATION ${KDE_INSTALL_DATADIR}/color-schemes)
+install(DIRECTORY lookandfeel/org.qdrnt.glass.desktop DESTINATION ${KDE_INSTALL_DATADIR}/plasma/look-and-feel)
+
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)
