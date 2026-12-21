@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>qdrnt Glass: concept</title>
+<style>
+:root {
+  --base: #0f172a; --raised: #1e293b; --control: #334155;
+  --text: #f8fafc; --muted: #94a3b8;
+  --accent: #2563eb; --accent-h: #1d4ed8;
+  --positive: #10b981; --positive-fill: #059669;
+  --orange: #ea580c; --amber: #fbbf24; --sky: #38bdf8; --red: #dc2626;
+  --glass: rgba(15, 23, 42, 0.55);
+  --rim: rgba(255, 255, 255, 0.14);
+  --rim-soft: rgba(255, 255, 255, 0.05);
+  --blur: blur(32px) saturate(1.4);
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: #020617; color: var(--text); font: 13px/1.4 Inter, "Inter Variable", system-ui, sans-serif; padding: 32px; }
+h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+.sub { color: var(--muted); margin-bottom: 20px; }
+
+/* Desktop and wallpaper: slate, the site's green/orange haze, a blue pool, block grid */
+.desktop { position: relative; width: 1376px; height: 860px; border-radius: 18px; overflow: hidden;
+  background:
+    radial-gradient(42rem 30rem at 18% 12%, rgba(16,185,129,.42), transparent 70%),
+    radial-gradient(38rem 28rem at 88% 86%, rgba(234,88,12,.40), transparent 70%),
+    radial-gradient(34rem 26rem at 62% 30%, rgba(37,99,235,.38), transparent 70%),
+    radial-gradient(20rem 16rem at 40% 95%, rgba(251,191,36,.18), transparent 70%),
+    var(--base); }
+.desktop::before { content: ""; position: absolute; inset: 0;
+  background-image: linear-gradient(to right, rgba(148,163,184,.07) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(148,163,184,.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 90% at 50% 0%, #000 30%, transparent 100%); }
+
+/* Glass material */
+.glass { background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--rim-soft), 0 20px 50px -12px rgba(2,6,23,.6); }
+
+/* Top bar */
+.topbar { position: absolute; top: 8px; left: 8px; right: 8px; height: 32px; border-radius: 16px;
+  display: flex; align-items: center; gap: 18px; padding: 0 14px; font-weight: 600; z-index: 5; }
+.topbar .logo { width: 16px; height: 16px; border-radius: 5px; background: linear-gradient(135deg, var(--positive), var(--amber) 60%, var(--orange)); }
+.topbar .menu { color: var(--muted); font-weight: 500; }
+.topbar .spacer { flex: 1; }
+.topbar .tray { display: flex; gap: 14px; color: var(--muted); font-weight: 500; }
+
+/* Window */
+.win { position: absolute; top: 72px; left: 80px; width: 860px; height: 560px; border-radius: 22px; overflow: hidden;
+  background: rgba(15,23,42,.35); }
+.win .bar { position: absolute; top: 0; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 232px; }
+.traffic { position: absolute; top: 20px; left: 22px; display: flex; gap: 8px; z-index: 3; }
+.traffic i { width: 13px; height: 13px; border-radius: 50%; background: var(--control); box-shadow: inset 0 1px 0 var(--rim); }
+.traffic i:nth-child(1) { background: #ef4444; } .traffic i:nth-child(2) { background: var(--amber); } .traffic i:nth-child(3) { background: var(--positive); }
+.side { position: absolute; top: 10px; left: 10px; bottom: 10px; width: 210px; border-radius: 16px; padding: 44px 8px 8px; }
+.side h4 { font-size: 11px; color: var(--muted); font-weight: 600; margin: 10px 10px 4px; }
+.item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 9999px; font-weight: 500; }
+.item img { width: 18px; height: 18px; }
+.item.sel { background: rgba(37,99,235,.85); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
+.content { position: absolute; top: 56px; left: 230px; right: 10px; bottom: 10px; border-radius: 16px; background: var(--base);
+  padding: 18px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; align-content: start; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 14px; }
+.tile img { width: 56px; height: 56px; }
+.tile.sel { background: rgba(37,99,235,.22); box-shadow: inset 0 0 0 1px rgba(56,189,248,.35); }
+.pill { height: 32px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px;
+  background: var(--raised); font-weight: 800; box-shadow: inset 0 1px 0 var(--rim-soft); }
+.pill.icon { width: 32px; padding: 0; font-weight: 600; }
+.crumb { flex: 1; justify-content: flex-start; font-weight: 600; color: var(--muted); }
+.crumb b { color: var(--text); }
+.search { width: 180px; justify-content: flex-start; font-weight: 500; color: var(--muted); background: var(--control); }
+
+/* Context menu */
+.ctx { position: absolute; top: 300px; left: 640px; width: 220px; border-radius: 14px; padding: 6px; z-index: 4; }
+.ctx div { height: 28px; border-radius: 8px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-weight: 500; }
+.ctx div span { color: var(--muted); font-size: 11px; }
+.ctx div.hot { background: var(--accent); }
+.ctx div.hot span { color: #dbeafe; }
+.ctx div.danger { color: #fca5a5; }
+.ctx hr { border: 0; height: 1px; background: rgba(148,163,184,.15); margin: 5px 8px; }
+
+/* Controls window */
+.win2 { position: absolute; top: 120px; left: 980px; width: 330px; height: 600px; border-radius: 22px; padding: 52px 18px 18px; }
+.win2 .title { position: absolute; top: 18px; left: 0; right: 0; text-align: center; font-weight: 600; }
+.win2 .traffic { top: 20px; left: 18px; }
+.win2 .traffic i { background: var(--control); }
+.group { background: rgba(15,23,42,.75); border-radius: 16px; padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.primary { background: var(--accent); }
+.create { background: var(--positive-fill); }
+.danger { background: var(--raised); }
+.danger.hover { background: #b91c1c; }
+.field { height: 32px; border-radius: 9999px; background: var(--control); padding: 0 14px; display: flex; align-items: center; color: var(--muted); width: 100%; }
+.field.focus { box-shadow: 0 0 0 2px var(--base), 0 0 0 4px var(--sky); color: var(--text); }
+.seg { display: flex; background: var(--raised); border-radius: 9999px; padding: 3px; width: 100%; }
+.seg span { flex: 1; text-align: center; height: 26px; line-height: 26px; border-radius: 9999px; font-weight: 600; color: var(--muted); }
+.seg span.on { background: var(--control); color: var(--text); box-shadow: inset 0 1px 0 var(--rim), 0 2px 6px rgba(2,6,23,.4); }
+.switch { width: 40px; height: 24px; border-radius: 9999px; background: var(--positive-fill); position: relative; }
+.switch::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+.switch.off { background: var(--control); } .switch.off::after { left: 3px; right: auto; background: #cbd5e1; }
+.check { width: 18px; height: 18px; border-radius: 6px; background: var(--accent); display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+.slider { position: relative; height: 6px; border-radius: 9999px; background: var(--control); width: 100%; }
+.slider b { position: absolute; inset: 0 40% 0 0; border-radius: 9999px; background: var(--accent); }
+.slider i { position: absolute; top: -7px; left: calc(60% - 10px); width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(2,6,23,.5); }
+.progress { height: 6px; border-radius: 9999px; background: var(--control); overflow: hidden; }
+.progress b { display: block; height: 100%; width: 68%; background: linear-gradient(90deg, var(--positive), var(--amber) 70%, var(--orange)); }
+.lbl { color: var(--muted); font-size: 11px; font-weight: 600; }
+
+/* Dock */
+.dock { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); height: 68px; border-radius: 24px; padding: 8px 12px; display: flex; gap: 8px; align-items: center; z-index: 5; }
+.dock .app { position: relative; width: 50px; height: 50px; display: grid; place-items: center; }
+.dock .app img { width: 46px; height: 46px; }
+.dock .app.run::after { content: ""; position: absolute; bottom: -5px; width: 14px; height: 3px; border-radius: 9999px; background: var(--sky); }
+.dock .sep { width: 1px; height: 40px; background: rgba(148,163,184,.25); margin: 0 4px; }
+
+/* Palette strip */
+.palette { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+.sw { width: 124px; border-radius: 14px; overflow: hidden; background: #0b1222; box-shadow: inset 0 0 0 1px rgba(148,163,184,.15); }
+.sw div { height: 54px; }
+.sw p { padding: 8px 10px; font-size: 11px; color: var(--muted); }
+.sw p b { display: block; color: var(--text); font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>qdrnt Glass</h1>
+<p class="sub">Quadrant's slate, blue and emerald pills on macOS-27-style frosted glass. Icons: Papirus-Dark. Concept mockup, not a screenshot.</p>
+
+<div class="desktop">
+  <div class="topbar glass">
+    <div class="logo"></div><span>Dolphin</span>
+    <span class="menu">File</span><span class="menu">Edit</span><span class="menu">View</span><span class="menu">Go</span>
+    <div class="spacer"></div>
+    <div class="tray"><span>⌁ 84%</span><span>◐</span><span>Mon 21 Dec</span><span style="color:var(--text);font-weight:600">14:32</span></div>
+  </div>
+
+  <div class="win glass">
+    <div class="traffic"><i></i><i></i><i></i></div>
+    <div class="side glass">
+      <h4>Places</h4>
+      <div class="item"><img src="{{icon:places/user-home}}">Home</div>
+      <div class="item sel"><img src="{{icon:places/folder-blue-documents}}">Documents</div>
+      <div class="item"><img src="{{icon:places/folder-blue-download}}">Downloads</div>
+      <div class="item"><img src="{{icon:places/folder-blue-pictures}}">Pictures</div>
+      <div class="item"><img src="{{icon:places/folder-blue-music}}">Music</div>
+      <h4>Devices</h4>
+      <div class="item"><img src="{{icon:places/folder-blue}}">git</div>
+      <div class="item"><img src="{{icon:places/user-trash}}">Trash</div>
+    </div>
+    <div class="bar">
+      <span class="pill icon">‹</span><span class="pill icon">›</span>
+      <span class="pill crumb">Home &nbsp;›&nbsp; <b>Documents</b></span>
+      <span class="pill search">⌕ &nbsp;Search</span>
+    </div>
+    <div class="content">
+      <div class="tile"><img src="{{icon:places/folder-blue}}">Projects</div>
+      <div class="tile sel"><img src="{{icon:places/folder-blue}}">qdrnt-plasma</div>
+      <div class="tile"><img src="{{icon:places/folder-blue-pictures}}">Screenshots</div>
+      <div class="tile"><img src="{{icon:places/folder-blue-music}}">Stems</div>
+      <div class="tile"><img src="{{icon:places/folder-blue-download}}">Inbox</div>
+      <div class="tile"><img src="{{icon:places/folder-blue-documents}}">Notes</div>
+      <div class="tile"><img src="{{icon:places/folder-blue}}">Modpacks</div>
+      <div class="tile"><img src="{{icon:places/folder-blue}}">Archive</div>
+    </div>
+  </div>
+
+  <div class="ctx glass">
+    <div class="hot">Open <span>Enter</span></div>
+    <div>Open in Terminal <span>⇧F4</span></div>
+    <div>Copy Location <span>⌃⌥C</span></div>
+    <hr>
+    <div>Rename… <span>F2</span></div>
+    <div class="danger">Move to Trash <span>Del</span></div>
+  </div>
+
+  <div class="win2 glass">
+    <div class="traffic"><i></i><i></i><i></i></div>
+    <div class="title">Controls</div>
+    <div class="group">
+      <div class="lbl">BUTTONS</div>
+      <div class="row"><span class="pill primary">Update</span><span class="pill create">+ Create</span><span class="pill">Export</span></div>
+      <div class="row"><span class="pill danger">Delete</span><span class="pill danger hover">Delete (hover)</span></div>
+    </div>
+    <div class="group">
+      <div class="lbl">INPUTS</div>
+      <div class="field">Search for modpacks…</div>
+      <div class="field focus">qdrnt Glass|</div>
+      <div class="seg"><span>Light</span><span class="on">Dark</span><span>Auto</span></div>
+    </div>
+    <div class="group">
+      <div class="row" style="justify-content:space-between"><span>Glass transparency</span><span class="lbl">60%</span></div>
+      <div class="slider"><b></b><i></i></div>
+      <div class="row" style="justify-content:space-between"><span>Blur behind menus</span><span class="switch"></span></div>
+      <div class="row" style="justify-content:space-between"><span>Reduce motion</span><span class="switch off"></span></div>
+      <div class="row"><span class="check">✓</span><span>Use Papirus folder colours</span></div>
+      <div class="progress"><b></b></div>
+    </div>
+  </div>
+
+  <div class="dock glass">
+    <div class="app run"><img src="{{icon:apps/org.kde.dolphin}}"></div>
+    <div class="app run"><img src="{{icon:apps/firefox}}"></div>
+    <div class="app"><img src="{{icon:apps/org.kde.konsole}}"></div>
+    <div class="app"><img src="{{icon:apps/systemsettings}}"></div>
+    <div class="sep"></div>
+    <div class="app"><img src="{{icon:places/folder-blue-download}}"></div>
+    <div class="app"><img src="{{icon:places/user-trash}}"></div>
+  </div>
+</div>
+
+<div class="palette">
+  <div class="sw"><div style="background:#0f172a"></div><p><b>base</b>#0f172a</p></div>
+  <div class="sw"><div style="background:#1e293b"></div><p><b>raised</b>#1e293b</p></div>
+  <div class="sw"><div style="background:#334155"></div><p><b>control</b>#334155</p></div>
+  <div class="sw"><div style="background:#2563eb"></div><p><b>accent</b>#2563eb</p></div>
+  <div class="sw"><div style="background:#10b981"></div><p><b>positive</b>#10b981</p></div>
+  <div class="sw"><div style="background:#38bdf8"></div><p><b>focus</b>#38bdf8</p></div>
+  <div class="sw"><div style="background:linear-gradient(90deg,#10b981,#fbbf24,#ea580c)"></div><p><b>warm / brand</b>emerald → amber → orange</p></div>
+  <div class="sw"><div style="background:#dc2626"></div><p><b>destructive</b>#dc2626</p></div>
+  <div class="sw"><div style="background:rgba(15,23,42,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)"></div><p><b>glass</b>slate 55% + rim</p></div>
+</div>
+</body>
+</html>
