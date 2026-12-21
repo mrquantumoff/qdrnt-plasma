@@ -5,19 +5,27 @@
 <title>qdrnt Glass: concept</title>
 <style>
 :root {
-  --base: #151922; --raised: rgba(255, 255, 255, 0.08); --control: rgba(255, 255, 255, 0.13);
-  --text: #f8fafc; --muted: #a3abb8;
-  --accent: #2563eb; --accent-h: #1d4ed8;
+  --base: #121721;
+  --glass: rgba(22, 28, 39, 0.39);
+  --window: rgba(22, 28, 39, 0.21);
+  --surface: rgba(18, 23, 33, 0.86);
+  --group: rgba(20, 25, 36, 0.60);
+  --raised: rgba(255, 255, 255, 0.08);
+  --control: rgba(255, 255, 255, 0.13);
+  --text: #f6f7f9;
+  --muted: #aeb4c2;
+  --accent: #1555e0;
+  --accent-soft: rgba(21, 85, 224, 0.25);
+  --focus: #7ca2f3;
+  --on-accent: #ffffff;
   --positive: #10b981; --positive-fill: #059669;
-  --orange: #ea580c; --amber: #fbbf24; --sky: #38bdf8; --red: #dc2626;
-  --glass: rgba(21, 25, 34, 0.42);
-  --surface: rgba(21, 25, 34, 0.86);
+  --orange: #ea580c; --amber: #fbbf24; --red: #dc2626;
   --rim: rgba(255, 255, 255, 0.14);
   --rim-soft: rgba(255, 255, 255, 0.05);
   --blur: blur(32px) saturate(1.4);
 }
 * { box-sizing: border-box; margin: 0; }
-body { background: #020617; color: var(--text); font: 13px/1.4 Inter, "Inter Variable", system-ui, sans-serif; padding: 32px; }
+body { background: #0b0d12; color: var(--text); font: 13px/1.4 Inter, "Inter Variable", system-ui, sans-serif; padding: 32px; }
 h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 .sub { color: var(--muted); margin-bottom: 20px; }
 
@@ -50,7 +58,7 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 
 /* Window */
 .win { position: absolute; top: 72px; left: 80px; width: 860px; height: 560px; border-radius: 22px; overflow: hidden;
-  background: rgba(21,25,34,.25); }
+  background: var(--window); }
 .win .bar { position: absolute; top: 0; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 232px; }
 .traffic { position: absolute; top: 20px; left: 22px; display: flex; gap: 8px; z-index: 3; }
 .traffic i { width: 13px; height: 13px; border-radius: 50%; background: var(--control); box-shadow: inset 0 1px 0 var(--rim); }
@@ -59,12 +67,12 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 .side h4 { font-size: 11px; color: var(--muted); font-weight: 600; margin: 10px 10px 4px; }
 .item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 9999px; font-weight: 500; }
 .item img { width: 18px; height: 18px; }
-.item.sel { background: rgba(37,99,235,.85); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
+.item.sel { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
 .content { position: absolute; top: 56px; left: 230px; right: 10px; bottom: 10px; border-radius: 16px; background: var(--surface);
   padding: 18px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; align-content: start; }
 .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 14px; }
 .tile img { width: 56px; height: 56px; }
-.tile.sel { background: rgba(37,99,235,.22); box-shadow: inset 0 0 0 1px rgba(56,189,248,.35); }
+.tile.sel { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--focus); }
 .pill { height: 32px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px;
   background: var(--raised); font-weight: 800; box-shadow: inset 0 1px 0 var(--rim-soft); }
 .pill.icon { width: 32px; padding: 0; font-weight: 600; }
@@ -76,8 +84,8 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 .ctx { position: absolute; top: 300px; left: 640px; width: 220px; border-radius: 14px; padding: 6px; z-index: 4; }
 .ctx div { height: 28px; border-radius: 8px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-weight: 500; }
 .ctx div span { color: var(--muted); font-size: 11px; }
-.ctx div.hot { background: var(--accent); }
-.ctx div.hot span { color: #dbeafe; }
+.ctx div.hot { background: var(--accent); color: var(--on-accent); }
+.ctx div.hot span { color: inherit; opacity: .75; }
 .ctx div.danger { color: #fca5a5; }
 .ctx hr { border: 0; height: 1px; background: rgba(148,163,184,.15); margin: 5px 8px; }
 
@@ -86,21 +94,21 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 .win2 .title { position: absolute; top: 18px; left: 0; right: 0; text-align: center; font-weight: 600; }
 .win2 .traffic { top: 20px; left: 18px; }
 .win2 .traffic i { background: var(--control); }
-.group { background: rgba(21,25,34,.6); border-radius: 16px; padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
+.group { background: var(--group); border-radius: 16px; padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.primary { background: var(--accent); }
+.primary { background: var(--accent); color: var(--on-accent); }
 .create { background: var(--positive-fill); }
 .danger { background: var(--raised); }
 .danger.hover { background: #b91c1c; }
 .field { height: 32px; border-radius: 9999px; background: var(--control); padding: 0 14px; display: flex; align-items: center; color: var(--muted); width: 100%; }
-.field.focus { box-shadow: 0 0 0 2px var(--base), 0 0 0 4px var(--sky); color: var(--text); }
+.field.focus { box-shadow: 0 0 0 2px var(--base), 0 0 0 4px var(--focus); color: var(--text); }
 .seg { display: flex; background: var(--raised); border-radius: 9999px; padding: 3px; width: 100%; }
 .seg span { flex: 1; text-align: center; height: 26px; line-height: 26px; border-radius: 9999px; font-weight: 600; color: var(--muted); }
 .seg span.on { background: var(--control); color: var(--text); box-shadow: inset 0 1px 0 var(--rim), 0 2px 6px rgba(2,6,23,.4); }
 .switch { width: 40px; height: 24px; border-radius: 9999px; background: var(--positive-fill); position: relative; }
 .switch::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
 .switch.off { background: var(--control); } .switch.off::after { left: 3px; right: auto; background: #cbd5e1; }
-.check { width: 18px; height: 18px; border-radius: 6px; background: var(--accent); display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+.check { width: 18px; height: 18px; border-radius: 6px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: 12px; font-weight: 800; }
 .slider { position: relative; height: 6px; border-radius: 9999px; background: var(--control); width: 100%; }
 .slider b { position: absolute; inset: 0 40% 0 0; border-radius: 9999px; background: var(--accent); }
 .slider i { position: absolute; top: -7px; left: calc(60% - 10px); width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(2,6,23,.5); }
@@ -112,12 +120,12 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 .dock { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); height: 68px; border-radius: 24px; padding: 8px 12px; display: flex; gap: 8px; align-items: center; z-index: 5; }
 .dock .app { position: relative; width: 50px; height: 50px; display: grid; place-items: center; }
 .dock .app img { width: 46px; height: 46px; }
-.dock .app.run::after { content: ""; position: absolute; bottom: -5px; width: 14px; height: 3px; border-radius: 9999px; background: var(--sky); }
+.dock .app.run::after { content: ""; position: absolute; bottom: -5px; width: 14px; height: 3px; border-radius: 9999px; background: var(--focus); }
 .dock .sep { width: 1px; height: 40px; background: rgba(148,163,184,.25); margin: 0 4px; }
 
 /* Palette strip */
 .palette { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
-.sw { width: 124px; border-radius: 14px; overflow: hidden; background: #0b1222; box-shadow: inset 0 0 0 1px rgba(148,163,184,.15); }
+.sw { width: 124px; border-radius: 14px; overflow: hidden; background: #0b0d12; box-shadow: inset 0 0 0 1px rgba(148,163,184,.15); }
 .sw div { height: 54px; }
 .sw p { padding: 8px 10px; font-size: 11px; color: var(--muted); }
 .sw p b { display: block; color: var(--text); font-size: 12px; }
@@ -127,7 +135,7 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 </head>
 <body>
 <h1>qdrnt Glass</h1>
-<p class="sub">Quadrant's slate, blue and emerald pills on macOS-27-style frosted glass. Icons: Papirus-Dark. Concept mockup, not a screenshot.</p>
+<p class="sub">Quadrant's pill shapes and emerald/red semantics on macOS-27-style frosted glass, tinted from the wallpaper. No wallpaper image: Quadrant blue is the fallback hue. Icons: Papirus-Dark. Concept mockup, not a screenshot.</p>
 
 <div class="desktop ">
   <div class="topbar glass">
@@ -212,15 +220,12 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 </div>
 
 <div class="palette">
-  <div class="sw"><div style="background:#151922"></div><p><b>base</b>#151922 (toned slate)</p></div>
-  <div class="sw"><div style="background:#2c3038"></div><p><b>raised</b>white 8% over base</p></div>
-  <div class="sw"><div style="background:#3a3e46"></div><p><b>control</b>white 13% over base</p></div>
-  <div class="sw"><div style="background:#2563eb"></div><p><b>accent</b>#2563eb</p></div>
-  <div class="sw"><div style="background:#10b981"></div><p><b>positive</b>#10b981</p></div>
-  <div class="sw"><div style="background:#38bdf8"></div><p><b>focus</b>#38bdf8</p></div>
-  <div class="sw"><div style="background:linear-gradient(90deg,#10b981,#fbbf24,#ea580c)"></div><p><b>warm / brand</b>emerald → amber → orange</p></div>
-  <div class="sw"><div style="background:#dc2626"></div><p><b>destructive</b>#dc2626</p></div>
-  <div class="sw"><div style="background:rgba(21,25,34,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)"></div><p><b>glass</b>toned slate 42% + rim</p></div>
+  <div class="sw"><div style="background:var(--base)"></div><p><b>base</b>#121721</p></div>
+  <div class="sw"><div style="background:var(--glass)"></div><p><b>glass</b>rgba(22, 28, 39, 0.39)</p></div>
+  <div class="sw"><div style="background:var(--surface)"></div><p><b>surface</b>rgba(18, 23, 33, 0.86)</p></div>
+  <div class="sw"><div style="background:var(--muted)"></div><p><b>muted</b>#aeb4c2</p></div>
+  <div class="sw"><div style="background:var(--accent)"></div><p><b>accent</b>#1555e0</p></div>
+  <div class="sw"><div style="background:var(--focus)"></div><p><b>focus</b>#7ca2f3</p></div>
 </div>
 </body>
 </html>
