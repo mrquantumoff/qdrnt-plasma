@@ -324,6 +324,12 @@ void Style::polish(QWidget *widget)
         return;
     }
 
+    // qdrnt: before anything below creates the native window (the tools area
+    // manager does), since the alpha channel must be there when it's created
+    if (qobject_cast<QMainWindow *>(widget) || qobject_cast<QDialog *>(widget)) {
+        polishFrostedWindow(widget);
+    }
+
     // register widget to animations
     _animations->registerWidget(widget);
     _windowManager->registerWidget(widget);
@@ -464,12 +470,10 @@ void Style::polish(QWidget *widget)
 
     } else if (qobject_cast<QMainWindow *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
-        polishFrostedWindow(widget);
     } else if (qobject_cast<QDialogButtonBox *>(widget)) {
         addEventFilter(widget);
     } else if (qobject_cast<QDialog *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
-        polishFrostedWindow(widget);
     } else if (auto pushButton = qobject_cast<QPushButton *>(widget)) {
         QDialog *dialog = nullptr;
         auto p = pushButton->parentWidget();
@@ -1716,6 +1720,17 @@ bool Style::event(QEvent *e)
 //_____________________________________________________________________
 bool Style::eventFilter(QObject *object, QEvent *event)
 {
+    // qdrnt: frosted windows, painted before the window's own paint event
+    if (event->type() == QEvent::Paint && object->isWidgetType() && isFrostedWindow(static_cast<QWidget *>(object))) {
+        auto widget = static_cast<QWidget *>(object);
+        QPainter painter(widget);
+        painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());
+        QStyleOption option;
+        option.initFrom(widget);
+        drawWidgetPrimitive(&option, &painter, widget);
+        return false;
+    }
+
     if (auto dockWidget = qobject_cast<QDockWidget *>(object)) {
         return eventFilterDockWidget(dockWidget, event);
     } else if (auto subWindow = qobject_cast<QMdiSubWindow *>(object)) {
@@ -8629,6 +8644,9 @@ void Style::polishFrostedWindow(QWidget *widget)
     widget->setAttribute(Qt::WA_TranslucentBackground);
     widget->setProperty(frostedProperty, true);
     _blurHelper->registerWidget(widget);
+    // translucency also sets WA_NoSystemBackground, so Qt no longer asks the
+    // style for PE_Widget: the event filter paints the frosted background
+    addEventFilter(widget);
 }
 
 //____________________________________________________________________________________
