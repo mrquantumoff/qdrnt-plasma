@@ -382,6 +382,12 @@ private:
     //* translucent background
     void setTranslucentBackground(QWidget *) const;
 
+    //* qdrnt: make a top-level main window or dialog frosted (translucent, blurred behind)
+    void polishFrostedWindow(QWidget *);
+
+    //* qdrnt: true if the widget is a frosted top-level window
+    static bool isFrostedWindow(const QWidget *);
+
     //* create toolbar extension icon
     QIcon toolBarExtensionIcon(StandardPixmap, const QStyleOption *, const QWidget *) const;
 

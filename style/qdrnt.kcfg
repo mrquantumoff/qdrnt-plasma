@@ -182,6 +182,15 @@
         <default>100</default>
     </entry>
 
+    <!-- qdrnt: frosted main windows and dialogs; content areas stay matte -->
+    <entry name="WindowOpacity" type="Int">
+        <default>100</default>
+    </entry>
+
+    <entry name="FrostedWindowsExclude" type="StringList">
+        <default>plasmashell,kwin_wayland,kwin_x11,krunner,krita,kdenlive,obs,vlc,mpv,smplayer,haruna,steam,wine,okular,digikam,gimp</default>
+    </entry>
+
   </group>
 
 </kcfg>

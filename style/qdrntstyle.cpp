@@ -40,6 +40,8 @@
 #include <QItemDelegate>
 #include <QLineEdit>
 #include <QMainWindow>
+#include <QCoreApplication>
+#include <QFileInfo>
 #include <QMdiArea>
 #include <QMenu>
 #include <QMenuBar>
@@ -462,10 +464,12 @@ void Style::polish(QWidget *widget)
 
     } else if (qobject_cast<QMainWindow *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
+        polishFrostedWindow(widget);
     } else if (qobject_cast<QDialogButtonBox *>(widget)) {
         addEventFilter(widget);
     } else if (qobject_cast<QDialog *>(widget)) {
         widget->setAttribute(Qt::WA_StyledBackground);
+        polishFrostedWindow(widget);
     } else if (auto pushButton = qobject_cast<QPushButton *>(widget)) {
         QDialog *dialog = nullptr;
         auto p = pushButton->parentWidget();
@@ -1321,6 +1325,18 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
     Q_UNUSED(option)
     const auto drawBackground = _toolsAreaManager->hasHeaderColors() && _helper->shouldDrawToolsArea(widget);
 
+    // qdrnt: frosted windows paint their own see-through background
+    const bool frosted = isFrostedWindow(widget);
+    const qreal windowAlpha = std::clamp(StyleConfigData::windowOpacity() / 100.0, 0.0, 1.0);
+    if (frosted) {
+        auto color = widget->palette().color(widget->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
+        color.setAlphaF(windowAlpha);
+        painter->save();
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+        painter->fillRect(widget->rect(), color);
+        painter->restore();
+    }
+
     auto mw = qobject_cast<const QMainWindow *>(widget);
     if (mw && mw == mw->window()) {
         painter->save();
@@ -1342,8 +1358,16 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
 
         if (drawBackground) {
             painter->setPen(Qt::transparent);
+            if (frosted) {
+                // header keeps the window's translucency, a touch denser
+                auto c = color.color();
+                c.setAlphaF(std::min(1.0, windowAlpha + 0.04));
+                color = c;
+                painter->setCompositionMode(QPainter::CompositionMode_Source);
+            }
             painter->setBrush(color);
             painter->drawRect(rect);
+            painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
         }
 
         painter->setPen(_helper->separatorColor(_toolsAreaManager->palette()));
@@ -1378,9 +1402,18 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
                 rect.setHeight(rect.height() + widget->devicePixelRatio() + vLayout->contentsMargins().top());
 
                 if (drawBackground) {
+                    painter->save();
                     painter->setPen(Qt::transparent);
-                    painter->setBrush(color);
+                    if (frosted) {
+                        auto c = color.color();
+                        c.setAlphaF(std::min(1.0, windowAlpha + 0.04));
+                        painter->setCompositionMode(QPainter::CompositionMode_Source);
+                        painter->setBrush(c);
+                    } else {
+                        painter->setBrush(color);
+                    }
                     painter->drawRect(rect);
+                    painter->restore();
                 }
 
                 painter->setPen(QPen(_helper->separatorColor(_toolsAreaManager->palette()), widget->devicePixelRatio()));
@@ -8560,6 +8593,42 @@ QColor Style::scrollBarArrowColor(const QStyleOptionSlider *option, const SubCon
     }
 
     return color;
+}
+
+//____________________________________________________________________________________
+static const char frostedProperty[] = "_qdrnt_frosted";
+
+bool Style::isFrostedWindow(const QWidget *widget)
+{
+    return widget && widget->isWindow() && widget->property(frostedProperty).toBool();
+}
+
+void Style::polishFrostedWindow(QWidget *widget)
+{
+    if (StyleConfigData::windowOpacity() >= 100 || !widget->isWindow() || !_helper->compositingActive()) {
+        return;
+    }
+
+    // the alpha channel has to be there when the native window is created
+    if (widget->testAttribute(Qt::WA_WState_Created) || widget->internalWinId()) {
+        return;
+    }
+
+    // apps that paint their own window background, or render video and GL
+    if (widget->testAttribute(Qt::WA_TranslucentBackground) || widget->testAttribute(Qt::WA_NoSystemBackground)
+        || widget->windowFlags().testFlag(Qt::FramelessWindowHint)) {
+        return;
+    }
+    const auto app = QCoreApplication::applicationName();
+    const auto exe = QFileInfo(QCoreApplication::applicationFilePath()).fileName();
+    const auto excluded = StyleConfigData::frostedWindowsExclude();
+    if (excluded.contains(app, Qt::CaseInsensitive) || excluded.contains(exe, Qt::CaseInsensitive)) {
+        return;
+    }
+
+    widget->setAttribute(Qt::WA_TranslucentBackground);
+    widget->setProperty(frostedProperty, true);
+    _blurHelper->registerWidget(widget);
 }
 
 //____________________________________________________________________________________

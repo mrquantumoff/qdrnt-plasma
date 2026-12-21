@@ -229,6 +229,12 @@ def write_style_config(t: dict[str, P.Color]) -> None:
         cfg["Adaptive"] = {}
     cfg["Adaptive"]["GlassOpacity"] = f"{t['glass'][3]:.3f}"
     cfg["Adaptive"]["WindowOpacity"] = f"{t['window'][3]:.3f}"
+    # the style's own keys: menus, popups and tooltips are glass; windows are frosted
+    if "Style" not in cfg:
+        cfg["Style"] = {}
+    if cfg["Adaptive"].get("Manual", "false") != "true":
+        cfg["Style"]["MenuOpacity"] = str(round(t["glass"][3] * 100))
+        cfg["Style"]["WindowOpacity"] = str(round(t["window"][3] * 100))
     with path.open("w") as f:
         cfg.write(f, space_around_delimiters=False)
     for obj, iface in (("/QdrntStyle", "org.kde.Qdrnt.Style"), ("/QdrntDecoration", "org.kde.Qdrnt.Style")):
