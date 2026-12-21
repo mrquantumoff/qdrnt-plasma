@@ -10,7 +10,7 @@ readable.
 
 The mockup is [concept.html](concept.html), built from `concept.template.html`
 by `build-concept.py`, which inlines the Papirus-Dark icons and fills in a
-palette from [`palette.py`](palette.py).
+palette from [`adapt/qdrnt_palette.py`](../adapt/qdrnt_palette.py).
 `build-concept.py --wallpaper <image> --out <file>` renders the same mockup
 over a real wallpaper, with the palette derived from it.
 
@@ -49,7 +49,7 @@ Window buttons stay KDE: Breeze's layout and glyphs, on the right.
 
 ## The palette algorithm
 
-[`palette.py`](palette.py) is the reference. The style will implement the
+[`adapt/qdrnt_palette.py`](../adapt/qdrnt_palette.py) is the reference. The style will implement the
 same steps.
 
 1. **Find the wallpaper's hue.** Shrink the wallpaper to about 64 px wide.

@@ -16,8 +16,8 @@ import re
 import sys
 
 HERE = pathlib.Path(__file__).parent
-sys.path.insert(0, str(HERE))
-import palette  # noqa: E402
+sys.path.insert(0, str(HERE.parent / "adapt"))
+import qdrnt_palette as palette  # noqa: E402
 
 PAPIRUS = pathlib.Path("/usr/share/icons/Papirus-Dark/64x64")
 SWATCHES = ["base", "glass", "surface", "muted", "accent", "focus"]

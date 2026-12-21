@@ -1,0 +1,339 @@
+#!/usr/bin/env python3
+"""Keep qdrnt Glass in step with the wallpaper.
+
+    qdrnt-adapt                 # read the current wallpaper, apply the palette once
+    qdrnt-adapt IMAGE           # use this image instead
+    qdrnt-adapt --watch         # re-apply whenever the wallpaper changes
+    qdrnt-adapt --print         # show the palette, change nothing
+    qdrnt-adapt --scheme-only   # write the colour scheme to stdout
+
+Applying means:
+  1. a colour scheme derived from the wallpaper, applied with
+     plasma-apply-colorscheme (apps, GTK through breeze-gtk, Plasma itself);
+  2. the glass/frosted opacities in ~/.config/qdrntrc, which the style and
+     the window decoration read;
+  3. a small icon theme, "Papirus qdrnt", that inherits Papirus-Dark and
+     points the folder icons at the Papirus colour nearest the accent.
+"""
+import argparse
+import configparser
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.parse
+
+HERE = pathlib.Path(__file__).resolve().parent
+for candidate in (HERE, HERE.parent / "lib" / "qdrnt-plasma", pathlib.Path("/usr/lib/qdrnt-plasma")):
+    if (candidate / "qdrnt_palette.py").exists():
+        sys.path.insert(0, str(candidate))
+        break
+import qdrnt_palette as P  # noqa: E402
+
+HOME = pathlib.Path.home()
+CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
+DATA = pathlib.Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share"))
+APPLETSRC = CONFIG / "plasma-org.kde.plasma.desktop-appletsrc"
+WAYWALLEN_LOGS = HOME / ".var/app/org.waywallen.waywallen/.local/state/waywallen/logs/daemon"
+SCHEME_NAMES = ("QdrntGlass", "QdrntGlassAlt")  # alternated: Plasma won't re-apply the current name
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".jxl", ".bmp"}
+
+# Fixed semantic colours (see docs/concept.md).
+NEGATIVE = (0xf8 / 255, 0x71 / 255, 0x71 / 255, 1.0)
+NEUTRAL = (0xfb / 255, 0xbf / 255, 0x24 / 255, 1.0)
+POSITIVE = (0x34 / 255, 0xd3 / 255, 0x99 / 255, 1.0)
+
+
+# ---------------------------------------------------------------- wallpaper
+
+def _ini_sections(path: pathlib.Path) -> dict[str, dict[str, str]]:
+    """KDE config files: [A][B] headers and key=value lines. configparser chokes on them."""
+    sections: dict[str, dict[str, str]] = {}
+    current = None
+    for line in path.read_text(errors="replace").splitlines():
+        if line.startswith("["):
+            current = sections.setdefault(line.strip(), {})
+        elif current is not None and "=" in line:
+            k, v = line.split("=", 1)
+            current[k] = v
+    return sections
+
+
+def _image_from_package(path: pathlib.Path) -> pathlib.Path | None:
+    """A Plasma wallpaper package: the largest image in contents/images."""
+    images = [f for f in (path / "contents" / "images").glob("*") if f.suffix.lower() in IMAGE_EXT]
+    if not images:
+        return None
+
+    def pixels(f):
+        m = re.match(r"(\d+)x(\d+)", f.stem)
+        return int(m[1]) * int(m[2]) if m else 0
+
+    return max(images, key=pixels)
+
+
+def _waywallen_wallpaper() -> pathlib.Path | None:
+    """The last scene waywallen loaded, as an image: its Wallpaper Engine preview."""
+    if not WAYWALLEN_LOGS.is_dir():
+        return None
+    for log in sorted(WAYWALLEN_LOGS.glob("*.log"), reverse=True):
+        found = re.findall(r"loading (?:scene|video|web)\w*: (\S.*?)\s*$", log.read_text(errors="replace"), re.M)
+        if not found:
+            continue
+        item = pathlib.Path(found[-1])
+        folder = item if item.is_dir() else item.parent
+        project = folder / "project.json"
+        if project.exists():
+            preview = json.loads(project.read_text(errors="replace")).get("preview")
+            if preview and (folder / preview).exists():
+                return folder / preview
+        images = [f for f in folder.glob("*") if f.suffix.lower() in IMAGE_EXT]
+        if images:
+            return max(images, key=lambda f: f.stat().st_size)
+    return None
+
+
+def current_wallpaper() -> pathlib.Path | None:
+    if not APPLETSRC.exists():
+        return None
+    sections = _ini_sections(APPLETSRC)
+    for header, keys in sections.items():
+        if keys.get("plugin") != "org.kde.desktopcontainment":
+            continue
+        plugin = keys.get("wallpaperplugin", "org.kde.image")
+        if plugin == "org.waywallen.kde":
+            found = _waywallen_wallpaper()
+            if found:
+                return found
+            continue
+        image = sections.get(f"{header}[Wallpaper][{plugin}][General]", {}).get("Image")
+        if not image:
+            continue
+        path = pathlib.Path(urllib.parse.unquote(urllib.parse.urlparse(image).path) if image.startswith("file:") else image)
+        if path.is_dir():
+            path = _image_from_package(path)
+        if path and path.exists():
+            return path
+    return None
+
+
+def watched_files() -> list[pathlib.Path]:
+    files = [APPLETSRC]
+    if WAYWALLEN_LOGS.is_dir():
+        logs = sorted(WAYWALLEN_LOGS.glob("*.log"))
+        files += logs[-1:]
+    return files
+
+
+# ---------------------------------------------------------------- colour scheme
+
+def rgb(c: P.Color, below: P.Color | None = None) -> str:
+    if c[3] < 1 and below is not None:
+        c = P.over(c, below)
+    return ",".join(str(round(v * 255)) for v in c[:3])
+
+
+def scheme(t: dict[str, P.Color], name: str) -> str:
+    """A KDE .colors file. Every colour is opaque: translucency is the style's
+    and the decoration's job (qdrntrc), so non-qdrnt apps still look right."""
+    window = P.over(t["window"], t["base"])
+    surface, group = t["surface"], t["group"]
+    button = P.over(t["control"], window)
+    tooltip = P.over(t["glass"], t["base"])
+    alt = P.over((1, 1, 1, 0.03), surface)
+
+    def block(bg, alt_bg, fg=t["text"], inactive=t["muted"]):
+        return {
+            "BackgroundNormal": rgb(bg),
+            "BackgroundAlternate": rgb(alt_bg),
+            "DecorationFocus": rgb(t["focus"]),
+            "DecorationHover": rgb(t["accent"]),
+            "ForegroundActive": rgb(t["focus"]),
+            "ForegroundInactive": rgb(inactive),
+            "ForegroundLink": rgb(t["focus"]),
+            "ForegroundNegative": rgb(NEGATIVE),
+            "ForegroundNeutral": rgb(NEUTRAL),
+            "ForegroundNormal": rgb(fg),
+            "ForegroundPositive": rgb(POSITIVE),
+            "ForegroundVisited": rgb(P.over((1, 1, 1, 0.25), t["accent"])),
+        }
+
+    groups = {
+        "Colors:Window": block(window, group),
+        "Colors:View": block(surface, alt),
+        "Colors:Button": block(button, P.over(t["raised"], window)),
+        "Colors:Header": block(window, group),
+        "Colors:Header][Inactive": block(window, group),
+        "Colors:Tooltip": block(tooltip, window),
+        "Colors:Complementary": block(t["base"], window),
+        "Colors:Selection": block(t["accent"], P.over((1, 1, 1, 0.15), t["accent"]), fg=t["on-accent"],
+                                  inactive=P.over((*t["on-accent"][:3], 0.7), t["accent"])),
+    }
+    lines = []
+    for effects, values in {
+        "ColorEffects:Disabled": dict(Color="56,56,56", ColorAmount="0", ColorEffect="0", ContrastAmount="0.65",
+                                      ContrastEffect="1", IntensityAmount="0.1", IntensityEffect="2"),
+        "ColorEffects:Inactive": dict(ChangeSelectionColor="true", Color="112,111,110", ColorAmount="0.025",
+                                      ColorEffect="2", ContrastAmount="0.1", ContrastEffect="2", Enable="false",
+                                      IntensityAmount="0", IntensityEffect="0"),
+    }.items():
+        lines.append(f"[{effects}]")
+        lines += [f"{k}={v}" for k, v in values.items()] + [""]
+    for header, values in groups.items():
+        lines.append(f"[{header}]")
+        lines += [f"{k}={v}" for k, v in values.items()] + [""]
+    lines += [
+        "[General]", f"ColorScheme={name}", "Name=qdrnt Glass", "shadeSortColumn=true", "",
+        "[KDE]", "contrast=4", "",
+        "[WM]",
+        f"activeBackground={rgb(window)}", f"activeBlend={rgb(t['text'])}", f"activeForeground={rgb(t['text'])}",
+        f"inactiveBackground={rgb(window)}", f"inactiveBlend={rgb(t['muted'])}", f"inactiveForeground={rgb(t['muted'])}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def current_scheme() -> str:
+    kdeglobals = CONFIG / "kdeglobals"
+    if not kdeglobals.exists():
+        return ""
+    return _ini_sections(kdeglobals).get("[General]", {}).get("ColorScheme", "")
+
+
+def apply_scheme(t: dict[str, P.Color]) -> str:
+    name = SCHEME_NAMES[1] if current_scheme() == SCHEME_NAMES[0] else SCHEME_NAMES[0]
+    folder = DATA / "color-schemes"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{name}.colors").write_text(scheme(t, name))
+    subprocess.run(["plasma-apply-colorscheme", name], check=False, capture_output=True)
+    for other in SCHEME_NAMES:  # keep one entry in System Settings
+        if other != name:
+            (folder / f"{other}.colors").unlink(missing_ok=True)
+    return name
+
+
+# ---------------------------------------------------------------- style config
+
+def write_style_config(t: dict[str, P.Color]) -> None:
+    """Opacities the style and decoration apply on top of the scheme colours."""
+    path = CONFIG / "qdrntrc"
+    cfg = configparser.ConfigParser(interpolation=None)
+    cfg.optionxform = str
+    if path.exists():
+        cfg.read(path)
+    if "Adaptive" not in cfg:
+        cfg["Adaptive"] = {}
+    cfg["Adaptive"]["GlassOpacity"] = f"{t['glass'][3]:.3f}"
+    cfg["Adaptive"]["WindowOpacity"] = f"{t['window'][3]:.3f}"
+    with path.open("w") as f:
+        cfg.write(f, space_around_delimiters=False)
+    for obj, iface in (("/QdrntStyle", "org.kde.Qdrnt.Style"), ("/QdrntDecoration", "org.kde.Qdrnt.Style")):
+        subprocess.run(["dbus-send", "--session", "--type=signal", obj, f"{iface}.reparseConfiguration"],
+                       check=False, capture_output=True)
+    subprocess.run(["dbus-send", "--session", "--type=signal", "/KWin", "org.kde.KWin.reloadConfig"],
+                   check=False, capture_output=True)
+
+
+# ---------------------------------------------------------------- icons
+
+def apply_icons(folder: str) -> None:
+    """`Papirus qdrnt`: inherits Papirus-Dark, with folder icons pointed at one colour.
+
+    papirus-folders does the same but rewrites /usr/share/icons as root; this
+    stays in the user's data folder."""
+    base = next((p for p in (DATA / "icons" / "Papirus-Dark", pathlib.Path("/usr/share/icons/Papirus-Dark")) if p.exists()), None)
+    if base is None:
+        return
+    theme = DATA / "icons" / "Papirus-qdrnt"
+    if theme.exists():
+        shutil.rmtree(theme)
+    dirs = []
+    for size_dir in sorted(base.iterdir()):
+        places = size_dir / "places"
+        if not places.is_dir() or size_dir.is_symlink():
+            continue
+        out = theme / size_dir.name / "places"
+        out.mkdir(parents=True)
+        dirs.append(f"{size_dir.name}/places")
+        for icon in places.glob(f"folder-{folder}*.svg"):
+            plain = icon.name.replace(f"folder-{folder}", "folder", 1)
+            (out / plain).symlink_to(icon.resolve())
+            # user-home, user-desktop and the like use their own names in Papirus
+        for alias, target in (("user-home", f"user-{folder}-home"), ("user-desktop", f"user-{folder}-desktop")):
+            src = places / f"{target}.svg"
+            if src.exists():
+                (out / f"{alias}.svg").symlink_to(src.resolve())
+    index = configparser.ConfigParser(interpolation=None)
+    index.optionxform = str
+    index.read(base / "index.theme")
+    lines = ["[Icon Theme]", "Name=Papirus qdrnt", "Comment=Papirus-Dark with folders in the qdrnt accent colour",
+             "Inherits=Papirus-Dark,breeze-dark,hicolor", f"Directories={','.join(dirs)}", ""]
+    for d in dirs:
+        lines.append(f"[{d}]")
+        src = index[d] if d in index else {}
+        for key in ("Context", "Size", "MinSize", "MaxSize", "Type", "Scale"):
+            if key in src:
+                lines.append(f"{key}={src[key]}")
+        lines.append("")
+    (theme / "index.theme").write_text("\n".join(lines))
+    subprocess.run(["dbus-send", "--session", "--type=signal", "/KIconLoader", "org.kde.KIconLoader.iconChanged", "int32:0"],
+                   check=False, capture_output=True)
+
+
+# ---------------------------------------------------------------- main
+
+def palette_for(image: pathlib.Path | None):
+    if image is None:
+        return P.tokens(P.FALLBACK_HUE, P.FALLBACK_SAT, 0.08), (P.FALLBACK_HUE, P.FALLBACK_SAT, 0.08)
+    found = P.dominant(P.sample(image))
+    return P.tokens(*found), found
+
+
+def run_once(args) -> None:
+    image = pathlib.Path(args.image) if args.image else current_wallpaper()
+    t, (hue, sat, lum) = palette_for(image)
+    folder = P.folder_color(hue, sat)
+    if args.scheme_only:
+        print(scheme(t, SCHEME_NAMES[0]))
+        return
+    print(f"wallpaper: {image or 'none (Quadrant blue fallback)'}")
+    print(f"hue {hue * 360:.0f}°, saturation {sat:.0%}, brightness {lum:.0%}, accent {P.css(t['accent'])}, folders {folder}")
+    if args.print:
+        return
+    write_style_config(t)
+    name = apply_scheme(t)
+    apply_icons(folder)
+    print(f"applied colour scheme {name}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("image", nargs="?")
+    parser.add_argument("--watch", action="store_true", help="re-apply when the wallpaper changes")
+    parser.add_argument("--print", action="store_true", help="show the palette only")
+    parser.add_argument("--scheme-only", action="store_true", help="print the colour scheme")
+    args = parser.parse_args()
+    if not args.watch:
+        run_once(args)
+        return
+    last_wallpaper, last_mtimes = None, None
+    while True:
+        mtimes = tuple((str(f), f.stat().st_mtime_ns) for f in watched_files() if f.exists())
+        if mtimes != last_mtimes:  # only look for the wallpaper when its config or log changed
+            last_mtimes = mtimes
+            wallpaper = str(current_wallpaper())
+            if wallpaper != last_wallpaper:
+                try:
+                    run_once(args)
+                except Exception as e:  # keep watching; one bad image shouldn't stop the service
+                    print(f"qdrnt-adapt: {e}", file=sys.stderr, flush=True)
+                last_wallpaper = wallpaper
+        time.sleep(3)
+
+
+if __name__ == "__main__":
+    main()

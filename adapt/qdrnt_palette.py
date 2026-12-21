@@ -78,42 +78,60 @@ def dominant(pixels) -> tuple[float, float, float]:
     return hue, sat / sw, mean_lum
 
 
-def hsl(h, s, l, a=1.0) -> str:
-    r, g, b = colorsys.hls_to_rgb(h, l, s)
-    if a >= 1:
-        return "#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
-    return "rgba(%d, %d, %d, %.2f)" % (round(r * 255), round(g * 255), round(b * 255), a)
+Color = tuple[float, float, float, float]  # r, g, b, alpha, each 0..1
 
 
-def derive(hue: float, sat: float, mean_lum: float) -> dict[str, str]:
+def hsla(h, s, l, a=1.0) -> Color:
+    return (*colorsys.hls_to_rgb(h, l, s), a)
+
+
+def css(c: Color) -> str:
+    r, g, b = (round(v * 255) for v in c[:3])
+    a = c[3]
+    return "#%02x%02x%02x" % (r, g, b) if a >= 1 else "rgba(%d, %d, %d, %.2f)" % (r, g, b, a)
+
+
+def over(top: Color, below: Color) -> Color:
+    """`top` composited over an opaque `below`."""
+    a = top[3]
+    return (*(t * a + b * (1 - a) for t, b in zip(top[:3], below[:3])), 1.0)
+
+
+def tokens(hue: float, sat: float, mean_lum: float) -> dict[str, Color]:
     tint_sat = min(sat, 0.5) * 0.55          # neutrals lean toward the hue, never loud
     # Brighter wallpapers get denser glass, so text on it stays readable.
     # The blur is light (6 px), so the tint carries most of the readability.
     glass_a = min(max(0.55 + 0.6 * mean_lum, 0.55), 0.85)
     accent_sat = min(max(sat, 0.6), 0.85)
-    accent_rgb = colorsys.hls_to_rgb(hue, ACCENT_L, accent_sat)
+    accent = hsla(hue, accent_sat, ACCENT_L)
     # White text like macOS, unless it falls under 4.5:1 on a light accent.
-    lum = luminance(accent_rgb)
-    on_accent = "#ffffff" if 1.05 / (lum + 0.05) >= 4.5 else "#0b0d12"
+    lum = luminance(accent[:3])
+    white = (1.0, 1.0, 1.0, 1.0)
+    on_accent = white if 1.05 / (lum + 0.05) >= 4.5 else (11 / 255, 13 / 255, 18 / 255, 1.0)
     return {
-        "base": hsl(hue, tint_sat, 0.10),
-        "glass": hsl(hue, tint_sat, 0.12, glass_a),
+        "base": hsla(hue, tint_sat, 0.10),
+        "glass": hsla(hue, tint_sat, 0.12, glass_a),
         # Window chrome: mostly opaque over a light blur, denser on bright wallpapers.
-        "window": hsl(hue, tint_sat, 0.13, min(0.8 + 0.3 * mean_lum, 0.92)),
-        "surface": hsl(hue, tint_sat, 0.10),
+        "window": hsla(hue, tint_sat, 0.13, min(0.8 + 0.3 * mean_lum, 0.92)),
+        "surface": hsla(hue, tint_sat, 0.10),
         # Matte: what you read or type in.
-        "group": hsl(hue, tint_sat, 0.105),
-        "matte-control": hsl(hue, tint_sat * 0.8, 0.2),
-        "raised": "rgba(255, 255, 255, 0.08)",
-        "control": "rgba(255, 255, 255, 0.13)",
-        "text": hsl(hue, 0.2, 0.97),
-        "muted": hsl(hue, 0.14, 0.72),
-        "accent": hsl(hue, accent_sat, ACCENT_L),
-        "accent-soft": hsl(hue, accent_sat, ACCENT_L, 0.25),
-        "accent-faint": hsl(hue, accent_sat, ACCENT_L, 0.12),
-        "focus": hsl(hue, accent_sat, 0.72),
+        "group": hsla(hue, tint_sat, 0.105),
+        "matte-control": hsla(hue, tint_sat * 0.8, 0.2),
+        "raised": (1.0, 1.0, 1.0, 0.08),
+        "control": (1.0, 1.0, 1.0, 0.13),
+        "text": hsla(hue, 0.2, 0.97),
+        "muted": hsla(hue, 0.14, 0.72),
+        "accent": accent,
+        "accent-soft": hsla(hue, accent_sat, ACCENT_L, 0.25),
+        "accent-faint": hsla(hue, accent_sat, ACCENT_L, 0.12),
+        "focus": hsla(hue, accent_sat, 0.72),
         "on-accent": on_accent,
     }
+
+
+def derive(hue: float, sat: float, mean_lum: float) -> dict[str, str]:
+    """The tokens as CSS colours, for the mockup."""
+    return {k: css(v) for k, v in tokens(hue, sat, mean_lum).items()}
 
 
 # Papirus folder colours and the hue each one is closest to.
