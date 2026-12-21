@@ -110,6 +110,7 @@ def derive(hue: float, sat: float, mean_lum: float) -> dict[str, str]:
         "muted": hsl(hue, 0.14, 0.72),
         "accent": hsl(hue, accent_sat, ACCENT_L),
         "accent-soft": hsl(hue, accent_sat, ACCENT_L, 0.25),
+        "accent-faint": hsl(hue, accent_sat, ACCENT_L, 0.12),
         "focus": hsl(hue, accent_sat, 0.72),
         "on-accent": on_accent,
     }

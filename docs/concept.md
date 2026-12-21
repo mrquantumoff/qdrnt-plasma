@@ -69,10 +69,11 @@ same steps.
 | `group` | hsl(*h*, same, 10.5 %), opaque | Matte: cards and settings groups |
 | `matte-control` | hsl(*h*, 0.8 × same, 20 %), opaque | Matte: text fields, search, breadcrumbs |
 | `surface` | hsl(*h*, same, 10 %), opaque | Matte: lists, editors |
-| `raised` / `control` | white at 8 % / 13 % | Buttons, segmented controls |
+| `raised` / `control` | white at 8 % / 13 % | Buttons. Segmented controls are flat: a `raised` track with the selected segment in `control`, no shadow or rim |
 | `text` / `muted` | hsl(*h*, 20 %, 97 %) / hsl(*h*, 14 %, 72 %) | Text |
 | `accent` | hsl(*h*, clamp(*s*, 60 %, 85 %), 48 %) | Selection, default button, checkboxes, slider fill |
-| `focus` | Accent at 72 % lightness, 2 px ring, 2 px offset | Focus rings, run indicators |
+| `focus` | Accent at 72 % lightness, 2 px ring, 2 px offset | Focus rings on fields, run indicators |
+| `accent-faint` | Accent at 12 % | Fill inside the hover/focus ring of menu and list items: a 1.5 px accent ring, not a solid fill |
 | `on-accent` | White, or `#0b0d12` if white is under 4.5:1 | Text on accent |
 | Papirus folders | The nearest `papirus-folders` colour to *h* | Folder icons |
 
@@ -85,7 +86,7 @@ Fixed tokens:
 | `brand` | `#10b981` → `#fbbf24` → `#ea580c`: progress bars and the logo only |
 | `glass.rim` | white at 14 % on the top edge, 5 % elsewhere |
 | `glass.blur` | 6 px radius, saturation boosted 1.1×. Behind `glass` and `window` only |
-| Radii | window 22, card 16, control: full pill, menu 14, menu item 8 |
+| Radii | window 22, card 16, menu 20, control and menu item: full pill |
 | Spacing | 4 px grid. Controls 32 px tall, 36 px in touch mode |
 | Font | Inter: 13 px body, 800 weight on buttons, 600 on headings |
 
