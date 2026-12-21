@@ -20,18 +20,18 @@ Window buttons stay KDE: Breeze's layout and glyphs, on the right.
 
 | From Quadrant | From macOS 27 |
 |---|---|
-| Pills everywhere, `font-extrabold` on buttons | Windows, sidebars, menus and panels made of lightly blurred, translucent glass |
+| Pills everywhere, `font-extrabold` on buttons | Lightly blurred glass for the panel, dock and menus |
 | Emerald for create/confirm (`#10b981`), red only for destructive actions on hover or confirm | Accent colour drives selection, focus and the default action |
 | The brand gradient (emerald → amber → orange) for progress and the logo | A thin bright rim on the top edge of glass, like light catching it |
-| Inter | Large, matching corner radii: window → card → control step down evenly |
+| Inter | Large, matching corner radii: window → card → control step down evenly. Sidebars as an inset card |
 | The website's haze and block grid, as the fallback wallpaper | Floating sidebar and toolbar. A transparency slider (macOS 27) |
 
 ## Principles
 
-1. **Glass is a layer, not decoration.** Only things that float get glass: the
-   panel, the dock, menus, popups, the sidebar, tooltips, the titlebar.
-   Content areas (lists, editors, text) are nearly opaque, so text never sits
-   on raw wallpaper.
+1. **Blur is rare.** Only the desktop shell and short-lived popups are
+   blurred glass: the panel, the dock, menus, combo popups, tooltips and OSDs.
+   Windows, including titlebars, toolbars and sidebars, are solid, tinted from
+   the wallpaper. Text in apps never sits on anything see-through.
 2. **The wallpaper sets the colour.** One hue is taken from the wallpaper.
    Every neutral is a very dark, low-saturation shade of it, and the accent is
    the same hue made vivid. Raised surfaces and controls are translucent white,
@@ -60,8 +60,9 @@ same steps.
 | Token | Value | Used for |
 |---|---|---|
 | `base` | hsl(*h*, 0.55·min(*s*, 0.5), 10 %) | Darkest neutral |
-| `glass` | hsl(*h*, same, 12 %) at alpha 0.5 + 0.6·*Y* (capped at 0.8), scaled by the transparency setting. The blur is light, so the tint does more of the work | Panel, dock, menus, sidebar |
-| `surface` | hsl(*h*, same, 10 %) at 86 % | Lists, editors |
+| `glass` | hsl(*h*, same, 12 %) at alpha 0.55 + 0.6·*Y* (capped at 0.85), scaled by the transparency setting. The blur is light, so the tint does most of the work | Panel, dock, menus, tooltips, OSDs |
+| `window` | hsl(*h*, same, 13 %), solid | Window background, titlebar, toolbar |
+| `surface` | hsl(*h*, same, 10 %), solid | Lists, editors |
 | `raised` / `control` | white at 8 % / 13 % | Buttons, fields, segmented controls |
 | `text` / `muted` | hsl(*h*, 20 %, 97 %) / hsl(*h*, 14 %, 72 %) | Text |
 | `accent` | hsl(*h*, clamp(*s*, 60 %, 85 %), 48 %) | Selection, default button, checkboxes, slider fill |
@@ -77,7 +78,7 @@ Fixed tokens:
 | `destructive` | `#dc2626`, only on hover or confirm |
 | `brand` | `#10b981` → `#fbbf24` → `#ea580c`: progress bars and the logo only |
 | `glass.rim` | white at 14 % on the top edge, 5 % elsewhere |
-| `glass.blur` | Subtle: 12 px radius, saturation boosted 1.15×. Shapes behind stay recognisable |
+| `glass.blur` | 6 px radius, saturation boosted 1.1×. Only on the elements listed under `glass` |
 | Radii | window 22, card 16, control: full pill, menu 14, menu item 8 |
 | Spacing | 4 px grid. Controls 32 px tall, 36 px in touch mode |
 | Font | Inter: 13 px body, 800 weight on buttons, 600 on headings |
@@ -105,8 +106,8 @@ palette changed.
 
 | Part | What it looks like | How it's built |
 |---|---|---|
-| **Application style** (`style/`) | Pill buttons. Translucent pill text fields. Glass menus, combo popups and tooltips with a rim. Thin overlay scrollbars. Sidebars (`QListView` in a dock/side panel) as a floating, inset glass card | Breeze fork. Breeze already supports translucent menus with KWin blur, which is extended here to sidebars and toolbars |
-| **Window decoration** (`decoration/`) | No visible titlebar edge: the titlebar is the same glass as the toolbar. Breeze-style buttons on the right: plain minimise (chevron down), maximise (chevron up) and close (×) glyphs. A circle appears on hover, red for close | KDecoration3 fork of Breeze's decoration |
+| **Application style** (`style/`) | Pill buttons. Translucent pill text fields. Glass menus, combo popups and tooltips with a rim. Solid windows. Thin overlay scrollbars. Sidebars (`QListView` in a dock/side panel) as an inset card, slightly lighter than the window | Breeze fork. Breeze already supports translucent menus with KWin blur, so blur stays where Breeze puts it |
+| **Window decoration** (`decoration/`) | Solid, no visible edge between titlebar and toolbar. Breeze-style buttons on the right: plain minimise (chevron down), maximise (chevron up) and close (×) glyphs. A circle appears on hover, red for close | KDecoration3 fork of Breeze's decoration |
 | **Colour schemes** (`colors/`) | `qdrnt Glass Dark` (main) and `qdrnt Glass Light`, both with accent tinting on | `.colors` files. GTK follows through breeze-gtk |
 | **Plasma style** (`desktoptheme/`) | Floating panel and a separate dock, both glass with a rim. Pill-shaped task indicators. Applets in glass cards | SVGs + `metadata.json`, blur on via `contrast`/`blur` hints. Colours come from the scheme, so it follows the accent |
 | **Global theme** (`look-and-feel/`) | Ties the parts together and sets Papirus-Dark icons, Inter, accent-from-wallpaper, and the fallback wallpaper | Look-and-feel package |
@@ -124,8 +125,8 @@ palette changed.
   checked. Without it, the rim highlight and a soft inner shadow give most of
   the impression.
 - **Transparency slider:** the style scales the `glass` alpha by a setting in
-  its KCM, like macOS 27's slider. 0 % gives solid surfaces for anyone who
-  wants them, including when blur is off.
+  its KCM, like macOS 27's slider. 0 % makes menus and popups solid too, which
+  is also what happens when blur is off.
 
 Blur is currently disabled in your KWin config (`blurEnabled=false`). The
 theme will need it on, or Better Blur DX.
@@ -141,8 +142,6 @@ theme will need it on, or Better Blur DX.
    emerald *create* colour are close (try Plasma's *Path* wallpaper). Options: accept
    it, keep *create* buttons emerald but outlined, or push the accent's hue
    away from emerald and red.
-2. Should apps get **glass sidebars** (like Dolphin's places panel)? This looks
-   most like macOS but takes the most work in the style.
-3. Should the panel be a **top bar + bottom dock** (macOS), or a single
+2. Should the panel be a **top bar + bottom dock** (macOS), or a single
    floating bottom panel?
-4. **Light variant** now, or dark only for the first version? (Quadrant is dark only.)
+3. **Light variant** now, or dark only for the first version? (Quadrant is dark only.)

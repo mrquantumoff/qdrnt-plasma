@@ -6,9 +6,9 @@
 <style>
 :root {
   --base: #121721;
-  --glass: rgba(22, 28, 39, 0.55);
-  --window: rgba(22, 28, 39, 0.41);
-  --surface: rgba(18, 23, 33, 0.86);
+  --glass: rgba(22, 28, 39, 0.60);
+  --window: #181e2a;
+  --surface: #121721;
   --group: rgba(20, 25, 36, 0.60);
   --raised: rgba(255, 255, 255, 0.08);
   --control: rgba(255, 255, 255, 0.13);
@@ -22,7 +22,7 @@
   --orange: #ea580c; --amber: #fbbf24; --red: #dc2626;
   --rim: rgba(255, 255, 255, 0.14);
   --rim-soft: rgba(255, 255, 255, 0.05);
-  --blur: blur(12px) saturate(1.15);
+  --blur: blur(6px) saturate(1.1);
 }
 * { box-sizing: border-box; margin: 0; }
 body { background: #0b0d12; color: var(--text); font: 13px/1.4 Inter, "Inter Variable", system-ui, sans-serif; padding: 32px; }
@@ -45,8 +45,12 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
   mask-image: radial-gradient(ellipse 80% 90% at 50% 0%, #000 30%, transparent 100%); }
 
 /* Glass material */
+/* Blur only on the shell and on short-lived popups: panel, dock, menus,
+   tooltips, OSDs. Windows are solid, tinted from the wallpaper. */
 .glass { background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
   box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--rim-soft), 0 20px 50px -12px rgba(2,6,23,.6); }
+.solid { background: var(--window);
+  box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--rim-soft), 0 24px 60px -16px rgba(2,6,23,.7); }
 
 /* Top bar */
 .topbar { position: absolute; top: 8px; left: 8px; right: 8px; height: 32px; border-radius: 16px;
@@ -58,7 +62,7 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 
 /* Window */
 .win { position: absolute; top: 72px; left: 80px; width: 860px; height: 596px; border-radius: 22px; overflow: hidden;
-  background: var(--window); }
+}
 .win .bar { position: absolute; top: 36px; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 232px; }
 /* Window decoration: Breeze-style buttons on the right. Plain glyphs; a
    circle appears on hover, red for close. */
@@ -67,7 +71,7 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 .wbtns span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--text); }
 .wbtns svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .wbtns span.close.hover { background: #da4453; color: #fff; }
-.side { position: absolute; top: 46px; left: 10px; bottom: 10px; width: 210px; border-radius: 16px; padding: 8px; }
+.side { position: absolute; top: 46px; left: 10px; bottom: 10px; width: 210px; border-radius: 16px; padding: 8px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px var(--rim-soft); }
 .side h4 { font-size: 11px; color: var(--muted); font-weight: 600; margin: 10px 10px 4px; }
 .item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 9999px; font-weight: 500; }
 .item img { width: 18px; height: 18px; }
@@ -148,10 +152,10 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
     <div class="tray"><span>⌁ 84%</span><span>◐</span><span>Mon 21 Dec</span><span style="color:var(--text);font-weight:600">14:32</span></div>
   </div>
 
-  <div class="win glass">
+  <div class="win solid">
     <div class="titlebar">Documents — Dolphin</div>
     <div class="wbtns"><span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4"/></svg></span><span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 8l4-4 4 4"/></svg></span><span class="close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></span></div>
-    <div class="side glass">
+    <div class="side">
       <h4>Places</h4>
       <div class="item"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmVyc2lvbj0iMSI+CiA8cmVjdCBzdHlsZT0ib3BhY2l0eTowLjIiIHdpZHRoPSI1NiIgaGVpZ2h0PSIzNiIgeD0iNCIgeT0iMjIiIHJ4PSIyLjgiIHJ5PSIyLjgiLz4KIDxwYXRoIHN0eWxlPSJmaWxsOiM0ODc3YjEiIGQ9Ik0gNCw0Ni4yIEMgNCw0Ny43NTEgNS4yNDg4LDQ5IDYuOCw0OSBIIDU3LjIgQyA1OC43NTEsNDkgNjAsNDcuNzUxIDYwLDQ2LjIgViAxNS44IEMgNjAsMTQuMjQ5IDU4Ljc1MSwxMyA1Ny4yLDEzIEggMzIgQyAyNy44LDEzIDI2LjQsNyAyMi4yLDcgSCA2LjggQyA1LjI0ODgsNyA0LDguMjQ4OCA0LDkuOCIvPgogPHJlY3Qgc3R5bGU9Im9wYWNpdHk6MC4yIiB3aWR0aD0iNTYiIGhlaWdodD0iMzYiIHg9IjQiIHk9IjIwIiByeD0iMi44IiByeT0iMi44Ii8+CiA8cmVjdCBzdHlsZT0iZmlsbDojZTRlNGU0IiB3aWR0aD0iNDgiIGhlaWdodD0iMjIiIHg9IjgiIHk9IjE2IiByeD0iMi44IiByeT0iMi44Ii8+CiA8cmVjdCBzdHlsZT0iZmlsbDojNTI5NGUyIiB3aWR0aD0iNTYiIGhlaWdodD0iMzYiIHg9IjQiIHk9IjIxIiByeD0iMi44IiByeT0iMi44Ii8+CiA8cGF0aCBzdHlsZT0ib3BhY2l0eTowLjE7ZmlsbDojZmZmZmZmIiBkPSJNIDYuODAwOCw3IEMgNS4yNDk2LDcgNCw4LjI0OTYgNCw5LjgwMDggViAxMC44MDEgQyA0LDkuMjQ5NiA1LjI0OTYsOCA2LjgwMDgsOCBIIDIyLjE5OSBDIDI2LjM5OSw4IDI3LjgsMTQgMzIsMTQgSCA1Ny4xOTkgQyA1OC43NSwxNCA2MCwxNS4yNSA2MCwxNi44MDEgViAxNS44MDEgQyA2MCwxNC4yNSA1OC43NSwxMyA1Ny4xOTksMTMgSCAzMiBDIDI3LjgsMTMgMjYuMzk5LDcgMjIuMTk5LDcgWiIvPgogPHBhdGggc3R5bGU9ImZpbGw6IzFkMzQ0ZiIgZD0iTSAyMiw0MCBIIDI0IFYgNDggSCAzMCBWIDQyIEggMzQgViA0OCBIIDQwIFYgNDAgSCA0MiBMIDMyLDMwIFoiLz4KPC9zdmc+Cg==">Home</div>
       <div class="item sel"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmVyc2lvbj0iMSI+CiA8cmVjdCBzdHlsZT0ib3BhY2l0eTowLjIiIHdpZHRoPSI1NiIgaGVpZ2h0PSIzNiIgeD0iNCIgeT0iMjIiIHJ4PSIyLjgiIHJ5PSIyLjgiLz4KIDxwYXRoIHN0eWxlPSJmaWxsOiM0ODc3YjEiIGQ9Ik0gNCw0Ni4yIEMgNCw0Ny43NTEgNS4yNDg4LDQ5IDYuOCw0OSBIIDU3LjIgQyA1OC43NTEsNDkgNjAsNDcuNzUxIDYwLDQ2LjIgViAxNS44IEMgNjAsMTQuMjQ5IDU4Ljc1MSwxMyA1Ny4yLDEzIEggMzIgQyAyNy44LDEzIDI2LjQsNyAyMi4yLDcgSCA2LjggQyA1LjI0ODgsNyA0LDguMjQ4OCA0LDkuOCIvPgogPHJlY3Qgc3R5bGU9Im9wYWNpdHk6MC4yIiB3aWR0aD0iNTYiIGhlaWdodD0iMzYiIHg9IjQiIHk9IjIwIiByeD0iMi44IiByeT0iMi44Ii8+CiA8cmVjdCBzdHlsZT0iZmlsbDojZTRlNGU0IiB3aWR0aD0iNDgiIGhlaWdodD0iMjIiIHg9IjgiIHk9IjE2IiByeD0iMi44IiByeT0iMi44Ii8+CiA8cmVjdCBzdHlsZT0iZmlsbDojNTI5NGUyIiB3aWR0aD0iNTYiIGhlaWdodD0iMzYiIHg9IjQiIHk9IjIxIiByeD0iMi44IiByeT0iMi44Ii8+CiA8cGF0aCBzdHlsZT0ib3BhY2l0eTowLjE7ZmlsbDojZmZmZmZmIiBkPSJNIDYuODAwOCw3IEMgNS4yNDk2LDcgNCw4LjI0OTYgNCw5LjgwMDggViAxMC44MDEgQyA0LDkuMjQ5NiA1LjI0OTYsOCA2LjgwMDgsOCBIIDIyLjE5OSBDIDI2LjM5OSw4IDI3LjgsMTQgMzIsMTQgSCA1Ny4xOTkgQyA1OC43NSwxNCA2MCwxNS4yNSA2MCwxNi44MDEgViAxNS44MDEgQyA2MCwxNC4yNSA1OC43NSwxMyA1Ny4xOTksMTMgSCAzMiBDIDI3LjgsMTMgMjYuMzk5LDcgMjIuMTk5LDcgWiIvPgogPHBhdGggc3R5bGU9ImZpbGw6IzFkMzQ0ZiIgZD0iTSAyNS41IDI5IEMgMjQuNjY5IDI5IDI0IDI5LjY2OSAyNCAzMC41IEwgMjQgNDcuNSBDIDI0IDQ4LjMzMSAyNC42NjkgNDkgMjUuNSA0OSBMIDM4LjUgNDkgQyAzOS4zMzEgNDkgNDAgNDguMzMxIDQwIDQ3LjUgTCA0MCAzNCBMIDM1IDI5IEwgMjUuNSAyOSB6Ii8+Cjwvc3ZnPgo=">Documents</div>
@@ -188,7 +192,7 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
     <div class="danger">Move to Trash <span>Del</span></div>
   </div>
 
-  <div class="win2 glass">
+  <div class="win2 solid">
     <div class="title">Controls</div>
     <div class="wbtns"><span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4"/></svg></span><span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 8l4-4 4 4"/></svg></span><span class="close hover"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></span></div>
     <div class="group">
@@ -225,8 +229,8 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 
 <div class="palette">
   <div class="sw"><div style="background:var(--base)"></div><p><b>base</b>#121721</p></div>
-  <div class="sw"><div style="background:var(--glass)"></div><p><b>glass</b>rgba(22, 28, 39, 0.55)</p></div>
-  <div class="sw"><div style="background:var(--surface)"></div><p><b>surface</b>rgba(18, 23, 33, 0.86)</p></div>
+  <div class="sw"><div style="background:var(--glass)"></div><p><b>glass</b>rgba(22, 28, 39, 0.60)</p></div>
+  <div class="sw"><div style="background:var(--surface)"></div><p><b>surface</b>#121721</p></div>
   <div class="sw"><div style="background:var(--muted)"></div><p><b>muted</b>#aeb4c2</p></div>
   <div class="sw"><div style="background:var(--accent)"></div><p><b>accent</b>#1555e0</p></div>
   <div class="sw"><div style="background:var(--focus)"></div><p><b>focus</b>#7ca2f3</p></div>

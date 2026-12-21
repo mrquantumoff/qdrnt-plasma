@@ -88,8 +88,8 @@ def hsl(h, s, l, a=1.0) -> str:
 def derive(hue: float, sat: float, mean_lum: float) -> dict[str, str]:
     tint_sat = min(sat, 0.5) * 0.55          # neutrals lean toward the hue, never loud
     # Brighter wallpapers get denser glass, so text on it stays readable.
-    # The blur is light (12 px), so the tint carries more of the readability.
-    glass_a = min(max(0.5 + 0.6 * mean_lum, 0.5), 0.8)
+    # The blur is light (6 px), so the tint carries most of the readability.
+    glass_a = min(max(0.55 + 0.6 * mean_lum, 0.55), 0.85)
     accent_sat = min(max(sat, 0.6), 0.85)
     accent_rgb = colorsys.hls_to_rgb(hue, ACCENT_L, accent_sat)
     # White text like macOS, unless it falls under 4.5:1 on a light accent.
@@ -98,8 +98,8 @@ def derive(hue: float, sat: float, mean_lum: float) -> dict[str, str]:
     return {
         "base": hsl(hue, tint_sat, 0.10),
         "glass": hsl(hue, tint_sat, 0.12, glass_a),
-        "window": hsl(hue, tint_sat, 0.12, glass_a * 0.75),
-        "surface": hsl(hue, tint_sat, 0.10, 0.86),
+        "window": hsl(hue, tint_sat, 0.13),      # windows are solid, not blurred
+        "surface": hsl(hue, tint_sat, 0.10),
         "group": hsl(hue, tint_sat, 0.11, 0.6),
         "raised": "rgba(255, 255, 255, 0.08)",
         "control": "rgba(255, 255, 255, 0.13)",
