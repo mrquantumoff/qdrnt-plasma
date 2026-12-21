@@ -40,6 +40,7 @@ struct Metrics {
     // frames
     static constexpr int Frame_FrameWidth = 2;
     static constexpr int Frame_FrameRadius = 8; // qdrnt: rounder cards and frames
+    static constexpr int Frame_CardRadius = 14; // qdrnt: group boxes as matte cards
 
     // layout
     static constexpr int Layout_TopLevelMarginWidth = 10;

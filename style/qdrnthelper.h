@@ -278,6 +278,9 @@ public:
     void renderProgressBarGroove(QPainter *, const QRectF &, const QColor &fg, const QColor &bg) const;
 
     //* progress bar contents (animated)
+    //* qdrnt: progress bar contents in the brand gradient
+    void renderProgressBarBrand(QPainter *, const QRectF &, bool horizontal, bool reverse) const;
+
     void renderProgressBarBusyContents(QPainter *painter,
                                        const QRectF &rect,
                                        const QColor &first,

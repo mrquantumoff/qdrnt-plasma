@@ -4216,8 +4216,8 @@ bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *pai
 
     // normal frame
     const auto &palette(option->palette);
-    const auto background(_helper->frameBackgroundColor(palette));
-    const auto outline(_helper->frameOutlineColor(palette));
+    // qdrnt: matte card, no outline
+    const auto background(KColorUtils::mix(palette.color(QPalette::Window), palette.color(QPalette::WindowText), 0.045));
 
     /*
      * need to reset painter's clip region in order to paint behind textbox label
@@ -4225,7 +4225,7 @@ bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *pai
      */
 
     painter->setClipRegion(option->rect);
-    _helper->renderFrame(painter, option->rect, background, outline);
+    _helper->renderPill(painter, QRectF(option->rect), background, QColor(), 0, Metrics::Frame_CardRadius);
 
     return true;
 }
@@ -5362,8 +5362,6 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     const State &state(option->state);
     const bool enabled(state & State_Enabled);
     const bool sunken(state & (State_On | State_Sunken));
-    const bool mouseOver(enabled && (option->state & State_MouseOver));
-    const bool hasFocus(enabled && !mouseOver && (option->state & State_HasFocus));
     const bool flat(buttonOption->features & QStyleOptionButton::Flat);
 
     // content
@@ -6314,9 +6312,11 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
             }
         }
 
-        auto contentsColor(option->state.testFlag(QStyle::State_Selected) ? palette.color(QPalette::HighlightedText) : palette.color(HighlightColor));
-
-        _helper->renderProgressBarGroove(painter, rect, contentsColor, palette.color(QPalette::Window));
+        if (option->state.testFlag(QStyle::State_Selected)) {
+            _helper->renderProgressBarGroove(painter, rect, palette.color(QPalette::HighlightedText), palette.color(QPalette::Window));
+        } else {
+            _helper->renderProgressBarBrand(painter, rect, horizontal, reverse);
+        }
         painter->setClipRegion(oldClipRegion);
     }
 
@@ -8001,11 +8001,8 @@ bool Style::drawSpinBoxComplexControl(const QStyleOptionComplex *option, QPainte
         bool flat(!spinBoxOption->frame);
         flat |= (rect.height() < 2 * Metrics::Frame_FrameWidth + Metrics::SpinBox_ArrowButtonWidth);
         if (flat) {
-            const auto &background = palette.color(QPalette::Base);
-
-            painter->setBrush(background);
-            painter->setPen(Qt::NoPen);
-            painter->drawRect(rect);
+            // qdrnt: compact spin boxes are still pills
+            _helper->renderPill(painter, QRectF(rect), _helper->inputBackgroundColor(palette, (option->state & State_Enabled) ? QPalette::Active : QPalette::Disabled));
 
         } else {
             drawPrimitive(PE_FrameLineEdit, option, painter, widget);
@@ -8174,12 +8171,14 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
         const qreal opacity(_animations->widgetStateEngine().buttonOpacity(widget));
 
         // define colors
-        const auto &background = palette.color(QPalette::Button);
-        auto outline(_helper->sliderOutlineColor(palette, handleActive && mouseOver, hasFocus, opacity, mode));
+        // qdrnt: light knob, accent ring only on hover/focus
+        const QColor background = sunken ? QColor(0xe4, 0xe4, 0xe7) : QColor(0xfa, 0xfa, 0xfa);
+        QColor outline;
         if (hasFocus || (handleActive && mouseOver)) {
             outline = hasHighlightNeutral(widget, option, handleActive && mouseOver, hasFocus)
-                ? _helper->neutralText(palette).lighter(mouseOver || hasFocus ? 150 : 100)
-                : outline;
+                ? _helper->neutralText(palette).lighter(150)
+                : _helper->alphaColor(palette.color(QPalette::Highlight), hasFocus ? 1.0 : 0.7);
+            Q_UNUSED(opacity) Q_UNUSED(mode)
         }
         const auto shadow(_helper->shadowColor(palette));
 

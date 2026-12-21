@@ -24,6 +24,7 @@
 #include <QMainWindow>
 #include <QMdiArea>
 #include <QMenuBar>
+#include <QLinearGradient>
 #include <QPainter>
 #include <QStyleOption>
 #include <QTreeView>
@@ -195,7 +196,8 @@ void Helper::renderPill(QPainter *painter, const QRectF &rect, const QBrush &fil
 //____________________________________________________________________
 QColor Helper::inputBackgroundColor(const QPalette &palette, QPalette::ColorGroup group) const
 {
-    return KColorUtils::mix(palette.color(group, QPalette::Base), palette.color(group, QPalette::Text), 0.08);
+    // qdrnt: a step above both the window and the matte cards, so fields read on either
+    return KColorUtils::mix(palette.color(group, QPalette::Window), palette.color(group, QPalette::WindowText), 0.11);
 }
 
 //____________________________________________________________________
@@ -1095,8 +1097,9 @@ void Helper::renderSliderGroove(QPainter *painter, const QRectF &rect, const QCo
     // content
     // content
     if (fg.isValid()) {
-        painter->setPen(QPen(transparentize(fg, frameIntensityBias()), PenWidth::Frame));
-        painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.7)));
+        // qdrnt: flat groove, no outline
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.85)));
         painter->drawRoundedRect(baseRect, radius, radius);
     }
 }
@@ -1180,10 +1183,11 @@ void Helper::renderSliderHandle(QPainter *painter, const QRectF &rect, const QCo
     QRectF frameRect(rect);
     frameRect.adjust(1, 1, -1, -1);
 
-    // shadow
-    if (!sunken) {
-        renderEllipseShadow(painter, frameRect, shadow);
-    }
+    // qdrnt: soft drop shadow only, no outline unless hovered/focused
+    Q_UNUSED(sunken)
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(alphaColor(shadow, 0.35));
+    painter->drawEllipse(frameRect.translated(0, 1));
 
     // set pen
     if (outline.isValid()) {
@@ -1217,10 +1221,31 @@ void Helper::renderProgressBarGroove(QPainter *painter, const QRectF &rect, cons
 
     // content
     if (fg.isValid()) {
-        painter->setPen(QPen(transparentize(fg, frameIntensityBias()), PenWidth::Frame));
-        painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.7)));
+        // qdrnt: flat groove, no outline
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.85)));
         painter->drawRoundedRect(baseRect, radius, radius);
     }
+}
+
+//______________________________________________________________________________
+void Helper::renderProgressBarBrand(QPainter *painter, const QRectF &rect, bool horizontal, bool reverse) const
+{
+    // qdrnt: the Quadrant brand gradient, emerald -> amber -> orange
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    const qreal radius(0.5 * Metrics::ProgressBar_Thickness);
+    QLinearGradient gradient;
+    if (horizontal) {
+        gradient = reverse ? QLinearGradient(rect.topRight(), rect.topLeft()) : QLinearGradient(rect.topLeft(), rect.topRight());
+    } else {
+        gradient = reverse ? QLinearGradient(rect.topLeft(), rect.bottomLeft()) : QLinearGradient(rect.bottomLeft(), rect.topLeft());
+    }
+    gradient.setColorAt(0.0, QColor(0x10, 0xb9, 0x81));
+    gradient.setColorAt(0.55, QColor(0xfb, 0xbf, 0x24));
+    gradient.setColorAt(1.0, QColor(0xea, 0x58, 0x0c));
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(gradient);
+    painter->drawRoundedRect(rect, radius, radius);
 }
 
 //______________________________________________________________________________
