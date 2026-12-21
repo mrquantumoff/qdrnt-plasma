@@ -16,9 +16,11 @@ over a real wallpaper, with the palette derived from it.
 
 ## Where each half comes from
 
+Window buttons stay KDE: Breeze's layout and glyphs, on the right.
+
 | From Quadrant | From macOS 27 |
 |---|---|
-| Pills everywhere, `font-extrabold` on buttons | Windows, sidebars, menus and panels made of blurred, translucent glass |
+| Pills everywhere, `font-extrabold` on buttons | Windows, sidebars, menus and panels made of lightly blurred, translucent glass |
 | Emerald for create/confirm (`#10b981`), red only for destructive actions on hover or confirm | Accent colour drives selection, focus and the default action |
 | The brand gradient (emerald → amber → orange) for progress and the logo | A thin bright rim on the top edge of glass, like light catching it |
 | Inter | Large, matching corner radii: window → card → control step down evenly |
@@ -58,7 +60,7 @@ same steps.
 | Token | Value | Used for |
 |---|---|---|
 | `base` | hsl(*h*, 0.55·min(*s*, 0.5), 10 %) | Darkest neutral |
-| `glass` | hsl(*h*, same, 12 %) at alpha 0.34 + 0.6·*Y* (capped at 0.72), scaled by the transparency setting | Panel, dock, menus, sidebar |
+| `glass` | hsl(*h*, same, 12 %) at alpha 0.5 + 0.6·*Y* (capped at 0.8), scaled by the transparency setting. The blur is light, so the tint does more of the work | Panel, dock, menus, sidebar |
 | `surface` | hsl(*h*, same, 10 %) at 86 % | Lists, editors |
 | `raised` / `control` | white at 8 % / 13 % | Buttons, fields, segmented controls |
 | `text` / `muted` | hsl(*h*, 20 %, 97 %) / hsl(*h*, 14 %, 72 %) | Text |
@@ -75,7 +77,7 @@ Fixed tokens:
 | `destructive` | `#dc2626`, only on hover or confirm |
 | `brand` | `#10b981` → `#fbbf24` → `#ea580c`: progress bars and the logo only |
 | `glass.rim` | white at 14 % on the top edge, 5 % elsewhere |
-| `glass.blur` | 32 px radius, saturation boosted 1.4× |
+| `glass.blur` | Subtle: 12 px radius, saturation boosted 1.15×. Shapes behind stay recognisable |
 | Radii | window 22, card 16, control: full pill, menu 14, menu item 8 |
 | Spacing | 4 px grid. Controls 32 px tall, 36 px in touch mode |
 | Font | Inter: 13 px body, 800 weight on buttons, 600 on headings |
@@ -104,7 +106,7 @@ palette changed.
 | Part | What it looks like | How it's built |
 |---|---|---|
 | **Application style** (`style/`) | Pill buttons. Translucent pill text fields. Glass menus, combo popups and tooltips with a rim. Thin overlay scrollbars. Sidebars (`QListView` in a dock/side panel) as a floating, inset glass card | Breeze fork. Breeze already supports translucent menus with KWin blur, which is extended here to sidebars and toolbars |
-| **Window decoration** (`decoration/`) | No visible titlebar edge: the titlebar is the same glass as the toolbar. Round buttons drawn in `control`, which show their colour on hover (close red, max emerald, min amber) | KDecoration3 fork of Breeze's decoration |
+| **Window decoration** (`decoration/`) | No visible titlebar edge: the titlebar is the same glass as the toolbar. Breeze-style buttons on the right: plain minimise (chevron down), maximise (chevron up) and close (×) glyphs. A circle appears on hover, red for close | KDecoration3 fork of Breeze's decoration |
 | **Colour schemes** (`colors/`) | `qdrnt Glass Dark` (main) and `qdrnt Glass Light`, both with accent tinting on | `.colors` files. GTK follows through breeze-gtk |
 | **Plasma style** (`desktoptheme/`) | Floating panel and a separate dock, both glass with a rim. Pill-shaped task indicators. Applets in glass cards | SVGs + `metadata.json`, blur on via `contrast`/`blur` hints. Colours come from the scheme, so it follows the accent |
 | **Global theme** (`look-and-feel/`) | Ties the parts together and sets Papirus-Dark icons, Inter, accent-from-wallpaper, and the fallback wallpaper | Look-and-feel package |

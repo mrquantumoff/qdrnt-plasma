@@ -6,8 +6,8 @@
 <style>
 :root {
   --base: #121721;
-  --glass: rgba(22, 28, 39, 0.39);
-  --window: rgba(22, 28, 39, 0.21);
+  --glass: rgba(22, 28, 39, 0.55);
+  --window: rgba(22, 28, 39, 0.41);
   --surface: rgba(18, 23, 33, 0.86);
   --group: rgba(20, 25, 36, 0.60);
   --raised: rgba(255, 255, 255, 0.08);
@@ -22,7 +22,7 @@
   --orange: #ea580c; --amber: #fbbf24; --red: #dc2626;
   --rim: rgba(255, 255, 255, 0.14);
   --rim-soft: rgba(255, 255, 255, 0.05);
-  --blur: blur(32px) saturate(1.4);
+  --blur: blur(12px) saturate(1.15);
 }
 * { box-sizing: border-box; margin: 0; }
 body { background: #0b0d12; color: var(--text); font: 13px/1.4 Inter, "Inter Variable", system-ui, sans-serif; padding: 32px; }
@@ -57,18 +57,22 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 .topbar .tray { display: flex; gap: 14px; color: var(--muted); font-weight: 500; }
 
 /* Window */
-.win { position: absolute; top: 72px; left: 80px; width: 860px; height: 560px; border-radius: 22px; overflow: hidden;
+.win { position: absolute; top: 72px; left: 80px; width: 860px; height: 596px; border-radius: 22px; overflow: hidden;
   background: var(--window); }
-.win .bar { position: absolute; top: 0; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 232px; }
-.traffic { position: absolute; top: 20px; left: 22px; display: flex; gap: 8px; z-index: 3; }
-.traffic i { width: 13px; height: 13px; border-radius: 50%; background: var(--control); box-shadow: inset 0 1px 0 var(--rim); }
-.traffic i:nth-child(1) { background: #ef4444; } .traffic i:nth-child(2) { background: var(--amber); } .traffic i:nth-child(3) { background: var(--positive); }
-.side { position: absolute; top: 10px; left: 10px; bottom: 10px; width: 210px; border-radius: 16px; padding: 44px 8px 8px; }
+.win .bar { position: absolute; top: 36px; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 232px; }
+/* Window decoration: Breeze-style buttons on the right. Plain glyphs; a
+   circle appears on hover, red for close. */
+.titlebar { position: absolute; top: 0; left: 0; right: 0; height: 36px; display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--muted); }
+.wbtns { position: absolute; top: 7px; right: 12px; display: flex; gap: 6px; z-index: 3; }
+.wbtns span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--text); }
+.wbtns svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.wbtns span.close.hover { background: #da4453; color: #fff; }
+.side { position: absolute; top: 46px; left: 10px; bottom: 10px; width: 210px; border-radius: 16px; padding: 8px; }
 .side h4 { font-size: 11px; color: var(--muted); font-weight: 600; margin: 10px 10px 4px; }
 .item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 9999px; font-weight: 500; }
 .item img { width: 18px; height: 18px; }
 .item.sel { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
-.content { position: absolute; top: 56px; left: 230px; right: 10px; bottom: 10px; border-radius: 16px; background: var(--surface);
+.content { position: absolute; top: 92px; left: 230px; right: 10px; bottom: 10px; border-radius: 16px; background: var(--surface);
   padding: 18px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; align-content: start; }
 .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 14px; }
 .tile img { width: 56px; height: 56px; }
@@ -92,8 +96,7 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 /* Controls window */
 .win2 { position: absolute; top: 120px; left: 980px; width: 330px; height: 600px; border-radius: 22px; padding: 52px 18px 18px; }
 .win2 .title { position: absolute; top: 18px; left: 0; right: 0; text-align: center; font-weight: 600; }
-.win2 .traffic { top: 20px; left: 18px; }
-.win2 .traffic i { background: var(--control); }
+.win2 .title { top: 0; height: 36px; line-height: 36px; }
 .group { background: var(--group); border-radius: 16px; padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .primary { background: var(--accent); color: var(--on-accent); }
@@ -146,7 +149,8 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
   </div>
 
   <div class="win glass">
-    <div class="traffic"><i></i><i></i><i></i></div>
+    <div class="titlebar">Documents — Dolphin</div>
+    <div class="wbtns"><span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4"/></svg></span><span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 8l4-4 4 4"/></svg></span><span class="close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></span></div>
     <div class="side glass">
       <h4>Places</h4>
       <div class="item"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmVyc2lvbj0iMSI+CiA8cmVjdCBzdHlsZT0ib3BhY2l0eTowLjIiIHdpZHRoPSI1NiIgaGVpZ2h0PSIzNiIgeD0iNCIgeT0iMjIiIHJ4PSIyLjgiIHJ5PSIyLjgiLz4KIDxwYXRoIHN0eWxlPSJmaWxsOiM0ODc3YjEiIGQ9Ik0gNCw0Ni4yIEMgNCw0Ny43NTEgNS4yNDg4LDQ5IDYuOCw0OSBIIDU3LjIgQyA1OC43NTEsNDkgNjAsNDcuNzUxIDYwLDQ2LjIgViAxNS44IEMgNjAsMTQuMjQ5IDU4Ljc1MSwxMyA1Ny4yLDEzIEggMzIgQyAyNy44LDEzIDI2LjQsNyAyMi4yLDcgSCA2LjggQyA1LjI0ODgsNyA0LDguMjQ4OCA0LDkuOCIvPgogPHJlY3Qgc3R5bGU9Im9wYWNpdHk6MC4yIiB3aWR0aD0iNTYiIGhlaWdodD0iMzYiIHg9IjQiIHk9IjIwIiByeD0iMi44IiByeT0iMi44Ii8+CiA8cmVjdCBzdHlsZT0iZmlsbDojZTRlNGU0IiB3aWR0aD0iNDgiIGhlaWdodD0iMjIiIHg9IjgiIHk9IjE2IiByeD0iMi44IiByeT0iMi44Ii8+CiA8cmVjdCBzdHlsZT0iZmlsbDojNTI5NGUyIiB3aWR0aD0iNTYiIGhlaWdodD0iMzYiIHg9IjQiIHk9IjIxIiByeD0iMi44IiByeT0iMi44Ii8+CiA8cGF0aCBzdHlsZT0ib3BhY2l0eTowLjE7ZmlsbDojZmZmZmZmIiBkPSJNIDYuODAwOCw3IEMgNS4yNDk2LDcgNCw4LjI0OTYgNCw5LjgwMDggViAxMC44MDEgQyA0LDkuMjQ5NiA1LjI0OTYsOCA2LjgwMDgsOCBIIDIyLjE5OSBDIDI2LjM5OSw4IDI3LjgsMTQgMzIsMTQgSCA1Ny4xOTkgQyA1OC43NSwxNCA2MCwxNS4yNSA2MCwxNi44MDEgViAxNS44MDEgQyA2MCwxNC4yNSA1OC43NSwxMyA1Ny4xOTksMTMgSCAzMiBDIDI3LjgsMTMgMjYuMzk5LDcgMjIuMTk5LDcgWiIvPgogPHBhdGggc3R5bGU9ImZpbGw6IzFkMzQ0ZiIgZD0iTSAyMiw0MCBIIDI0IFYgNDggSCAzMCBWIDQyIEggMzQgViA0OCBIIDQwIFYgNDAgSCA0MiBMIDMyLDMwIFoiLz4KPC9zdmc+Cg==">Home</div>
@@ -185,8 +189,8 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
   </div>
 
   <div class="win2 glass">
-    <div class="traffic"><i></i><i></i><i></i></div>
     <div class="title">Controls</div>
+    <div class="wbtns"><span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4"/></svg></span><span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 8l4-4 4 4"/></svg></span><span class="close hover"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></span></div>
     <div class="group">
       <div class="lbl">BUTTONS</div>
       <div class="row"><span class="pill primary">Update</span><span class="pill create">+ Create</span><span class="pill">Export</span></div>
@@ -221,7 +225,7 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 
 <div class="palette">
   <div class="sw"><div style="background:var(--base)"></div><p><b>base</b>#121721</p></div>
-  <div class="sw"><div style="background:var(--glass)"></div><p><b>glass</b>rgba(22, 28, 39, 0.39)</p></div>
+  <div class="sw"><div style="background:var(--glass)"></div><p><b>glass</b>rgba(22, 28, 39, 0.55)</p></div>
   <div class="sw"><div style="background:var(--surface)"></div><p><b>surface</b>rgba(18, 23, 33, 0.86)</p></div>
   <div class="sw"><div style="background:var(--muted)"></div><p><b>muted</b>#aeb4c2</p></div>
   <div class="sw"><div style="background:var(--accent)"></div><p><b>accent</b>#1555e0</p></div>
