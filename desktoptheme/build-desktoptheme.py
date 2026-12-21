@@ -258,6 +258,95 @@ def soft_shadow(id_: str, cx: float, cy: float, size: float, alpha: float = 0.35
                                                f'<circle cx="{cx}" cy="{cy + 1}" r="{size / 2}" fill="url(#{gid})"/>'))
 
 
+
+def task_cell(prefix: str, ox: float, oy: float, *, edge: str = "bottom", corner: float = 16,
+              radius: float = 10, fill: Paint | None = None, ring: Paint | None = None,
+              line: Paint | None = None, line_h: float = 3, margin: float = 4) -> str:
+    """A task manager cell: an optional rounded fill, and a short running
+    indicator on the panel's screen edge. The indicator spans the cell minus
+    the two corner tiles, so `corner` sets how short it is."""
+    W, c, r = corner, 10.0, min(radius, corner)
+    def paint(q: Paint) -> str:
+        return f'class="ColorScheme-{q[0]}" fill="currentColor" fill-opacity="{q[1]:.3f}"'
+    pre = f"{prefix}-" if prefix else ""
+    top = edge == "top"
+    X = (ox, ox + W, ox + W + c)
+    Y = (oy, oy + W, oy + W + c)
+    # the indicator's centre line, measured inside the edge row
+    def line_y(row_y: float) -> float:
+        return row_y + 2 + line_h / 2 if top else row_y + W - 2 - line_h / 2
+    out = []
+
+    def corner_tile(name, x, y, flip_x, flip_y, cap):
+        # drawn as the top-left corner, then mirrored into place
+        body = ""
+        if fill:
+            body += f'<path {paint(fill)} d="M{x},{y + r} A{r},{r} 0 0 1 {x + r},{y} H{x + W} V{y + W} H{x} Z"/>'
+        if ring:
+            ri = r - 1
+            body += (f'<path {paint(ring)} d="M{x},{y + r} A{r},{r} 0 0 1 {x + r},{y} H{x + W} V{y + 1} H{x + r} '
+                     f'A{ri},{ri} 0 0 0 {x + 1},{y + r} V{y + W} H{x} Z"/>')
+        t = []
+        if flip_x:
+            t.append(f"translate({2 * x + W},0) scale(-1,1)")
+        if flip_y:
+            t.append(f"translate(0,{2 * y + W}) scale(1,-1)")
+        g = f'<g transform="{" ".join(t)}">{body}</g>' if t and body else body
+        if line and cap:
+            # a half disc closing the indicator, at the tile's inner edge
+            yc = line_y(y)
+            h = line_h / 2
+            cx = x if flip_x else x + W
+            sweep = 1 if flip_x else 0
+            g += f'<path {paint(line)} d="M{cx},{yc - h} A{h},{h} 0 0 {sweep} {cx},{yc + h} Z"/>'
+        return _tile(pre + name, x, y, W, W, g)
+
+    out += [corner_tile("topleft", X[0], Y[0], False, False, top),
+            corner_tile("topright", X[2], Y[0], True, False, top),
+            corner_tile("bottomleft", X[0], Y[2], False, True, not top),
+            corner_tile("bottomright", X[2], Y[2], True, True, not top)]
+
+    def edge_tile(name, x, y, w, h, indicator):
+        body = f'<rect {paint(fill)} x="{x}" y="{y}" width="{w}" height="{h}"/>' if fill else ""
+        if ring and name in ("top", "bottom", "left", "right"):
+            bx, by, bw, bh = {"top": (x, y, w, 1), "bottom": (x, y + h - 1, w, 1),
+                              "left": (x, y, 1, h), "right": (x + w - 1, y, 1, h)}[name]
+            body += f'<rect {paint(ring)} x="{bx}" y="{by}" width="{bw}" height="{bh}"/>'
+        if line and indicator:
+            body += f'<rect {paint(line)} x="{x}" y="{line_y(y) - line_h / 2}" width="{w}" height="{line_h}"/>'
+        return _tile(pre + name, x, y, w, h, body)
+
+    out += [edge_tile("top", X[1], Y[0], c, W, top), edge_tile("bottom", X[1], Y[2], c, W, not top),
+            edge_tile("left", X[0], Y[1], W, c, False), edge_tile("right", X[2], Y[1], W, c, False),
+            edge_tile("center", X[1], Y[1], c, c, False)]
+    hx = ox + 2 * W + c + 2
+    m = margin
+    out += [_hint(pre + "hint-top-margin", hx, oy, 1, m), _hint(pre + "hint-bottom-margin", hx + 2, oy, 1, m),
+            _hint(pre + "hint-left-margin", hx, oy + m + 2, m, 1), _hint(pre + "hint-right-margin", hx, oy + m + 4, m, 1)]
+    return "\n".join(out)
+
+
+def tasks_svg() -> str:
+    """Running apps get a short pill on the screen edge, the active one a
+    longer accent pill over a tinted cell; launchers have no frame at all."""
+    states = {
+        "normal": dict(line=(TEXT, 0.55)),
+        "minimized": dict(line=(TEXT, 0.30)),
+        "hover": dict(fill=(TEXT, 0.10), line=(TEXT, 0.55)),
+        "focus": dict(fill=(ACCENT, 0.18), ring=(ACCENT, 0.45), line=(ACCENT, 1.0), corner=11),
+        "attention": dict(fill=("NegativeText", 0.20), line=("NegativeText", 1.0)),
+        "progress": dict(fill=("PositiveText", 0.22)),
+    }
+    parts, y = [], 2.0
+    for loc, edge in (("", "bottom"), ("south", "bottom"), ("north", "top"), ("east", "bottom"), ("west", "bottom")):
+        for state, kw in states.items():
+            name = f"{loc}-{state}" if loc else state
+            parts.append(task_cell(name, 2, y, edge=edge, **kw))
+            y += 2 * kw.get("corner", 16) + 24
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="900" height="{int(y) + 10}" viewBox="0 0 900 {int(y) + 10}">\n'
+            f'<defs>{STYLE}</defs>\n' + "\n".join(parts) + "\n</svg>\n")
+
+
 KNOB = "#fafafa"
 KNOB_DOWN = "#e4e4e7"
 
@@ -305,19 +394,7 @@ def controls() -> dict[str, str]:
     # flat segmented tabs: the active tab is a faint pill
     tabs = [(f"{d}-active-tab", 12, dict(fill=(TEXT, 0.13), margin=6)) for d in ("north", "south", "east", "west")]
     files["widgets/tabbar"] = svg(grid(*tabs))
-    # task manager: the active window a tinted pill, hover a faint one
-    cells = []
-    for d in ("", "north", "east", "west"):
-        pre = f"{d}-" if d else ""
-        cells += [(pre + "normal", 10, dict(fill=(TEXT, 0.0), margin=4)),
-                  (pre + "minimized", 10, dict(fill=(TEXT, 0.0), margin=4)),
-                  (pre + "hover", 10, dict(fill=(TEXT, 0.10), margin=4)),
-                  (pre + "focus", 10, dict(fill=(ACCENT, 0.20), ring=(ACCENT, 0.55), ring_w=1, margin=4)),
-                  (pre + "attention", 10, dict(fill=("NegativeText", 0.25), margin=4)),
-                  (pre + "progress", 10, dict(fill=("PositiveText", 0.25), margin=4))]
-    files["widgets/tasks"] = svg(grid(*cells[:12]))  # second svg column below avoids running off the canvas
-    files["widgets/tasks"] = ('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="3600" viewBox="0 0 900 3600">\n'
-                              f'<defs>{STYLE}</defs>\n' + grid(*cells) + "\n</svg>\n")
+    files["widgets/tasks"] = tasks_svg()
     files["widgets/menubaritem"] = svg(grid(
         ("normal", 10, dict(fill=(TEXT, 0.0), margin=4)),
         ("hover", 10, dict(fill=(TEXT, 0.10), margin=4)),
