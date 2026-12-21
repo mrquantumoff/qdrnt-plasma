@@ -1,0 +1,27 @@
+# Builds the working tree this PKGBUILD sits in: makepkg -si in packaging/arch
+pkgname=qdrnt-plasma
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="qdrnt Glass: an adaptive Plasma theme (application style, window decoration, Plasma style, global theme)"
+arch=(x86_64)
+license=(GPL-2.0-or-later GPL-3.0-or-later)
+depends=(qt6-base qt6-declarative qt6-svg kdecoration frameworkintegration kcmutils kcolorscheme
+         kconfig kcoreaddons kguiaddons ki18n kiconthemes kwindowsystem
+         python libvips papirus-icon-theme)
+makedepends=(cmake extra-cmake-modules ninja)
+optdepends=('kwin-effects-better-blur-dx: stronger, configurable blur behind glass')
+conflicts=(breeze-qdrnt)
+
+_src() { realpath "$startdir/../.."; }
+
+build() {
+  cmake -B build -S "$(_src)" -G Ninja \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_TESTING=OFF
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}
