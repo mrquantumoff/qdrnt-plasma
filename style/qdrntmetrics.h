@@ -39,7 +39,7 @@ struct Metrics {
 
     // frames
     static constexpr int Frame_FrameWidth = 2;
-    static constexpr int Frame_FrameRadius = 5;
+    static constexpr int Frame_FrameRadius = 8; // qdrnt: rounder cards and frames
 
     // layout
     static constexpr int Layout_TopLevelMarginWidth = 10;
@@ -50,7 +50,8 @@ struct Metrics {
     static constexpr int LineEdit_FrameWidth = 6;
 
     // menu items
-    static constexpr int Menu_FrameWidth = 0;
+    static constexpr int Menu_FrameWidth = 5; // qdrnt: room between the rounded menu and its pill items
+    static constexpr int Menu_Radius = 18;
     static constexpr int MenuItem_MarginWidth = 4;
     static constexpr int MenuItem_HighlightGap = 4;
     static constexpr int MenuItem_ExtraLeftMargin = 4;
@@ -87,7 +88,7 @@ struct Metrics {
     static constexpr int CheckBox_Size = 20;
     static constexpr int CheckBox_FocusMarginWidth = 2;
     static constexpr int CheckBox_ItemSpacing = 4;
-    static constexpr int CheckBox_Radius = Frame_FrameRadius - 1;
+    static constexpr int CheckBox_Radius = 5;
 
     // menubar items
     static constexpr int MenuBarItem_MarginWidth = 10;

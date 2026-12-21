@@ -4073,11 +4073,21 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
         const AnimationMode mode(_animations->inputWidgetEngine().frameAnimationMode(widget));
         const qreal opacity(_animations->inputWidgetEngine().frameOpacity(widget));
 
-        // render
-        const auto &background = palette.color(QPalette::Base);
-        const auto outline(hasHighlightNeutral(widget, option, mouseOver, hasFocus) ? _helper->neutralText(palette).lighter(mouseOver || hasFocus ? 150 : 100)
-                                                                                    : _helper->frameOutlineColor(palette, mouseOver, hasFocus, opacity, mode));
-        _helper->renderFrame(painter, rect, background, outline);
+        // qdrnt: a matte pill; focus is a 2 px ring in the focus colour, hover a faint one
+        Q_UNUSED(mode)
+        Q_UNUSED(opacity)
+        const auto background = _helper->inputBackgroundColor(palette, enabled ? QPalette::Active : QPalette::Disabled);
+        QColor ring;
+        qreal ringWidth = 2.0;
+        if (hasHighlightNeutral(widget, option, mouseOver, hasFocus)) {
+            ring = _helper->neutralText(palette);
+        } else if (hasFocus) {
+            ring = _helper->focusOutlineColor(palette);
+        } else if (mouseOver) {
+            ring = _helper->alphaColor(palette.color(QPalette::Text), 0.18);
+            ringWidth = 1.0;
+        }
+        _helper->renderPill(painter, rect, background, ring, ringWidth);
     }
 
     return true;
@@ -4886,6 +4896,23 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     // render
     painter->setBrush(color);
     const auto isTable = qobject_cast<const QTableView *>(viewItemOption->widget);
+
+    // qdrnt: single items (lists, sidebars, icon grids) are pills: rows fully
+    // rounded, tall tiles at 12 px. Selection is filled with the accent; hover
+    // is a faint accent fill with an accent ring.
+    const bool singleItem = viewItemPosition == QStyleOptionViewItem::OnlyOne || viewItemPosition == QStyleOptionViewItem::Invalid;
+    if (!isTable && singleItem && !hasCustomBackground) {
+        const QColor accent = palette.color(colorGroup, QPalette::Highlight);
+        const QRectF itemRect = QRectF(rect).adjusted(1, 1, -1, -1);
+        const qreal radius = itemRect.height() <= 40 ? -1 : 12;
+        if (selected) {
+            _helper->renderPill(painter, itemRect, mouseOver ? accent.lighter(108) : accent, QColor(), 0, radius);
+        } else {
+            _helper->renderPill(painter, itemRect, _helper->alphaColor(accent, 0.12), _helper->alphaColor(accent, 0.7), 1.5, radius);
+        }
+        return true;
+    }
+
     // We want table cells to not be rounded
     if (isTable) {
         _helper->renderViewItemPosition(painter, QStyleOptionViewItem::ViewItemPosition::Invalid, viewItemOption->direction, rect, color, focusColor);
@@ -5349,14 +5376,9 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     // color role
     QPalette::ColorRole textRole;
     if (flat) {
-        if (hasFocus && sunken) {
-            textRole = QPalette::WindowText;
-        } else {
-            textRole = QPalette::WindowText;
-        }
-
-    } else if (hasFocus) {
-        textRole = QPalette::ButtonText;
+        textRole = QPalette::WindowText;
+    } else if ((buttonOption->features & QStyleOptionButton::DefaultButton) && enabled) {
+        textRole = QPalette::HighlightedText; // qdrnt: default buttons are accent-filled
     } else {
         textRole = QPalette::ButtonText;
     }
@@ -6017,8 +6039,14 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         return true;
     }
 
-    // render hover and focus
-    if (useStrongFocus && (selected || sunken)) {
+    // qdrnt: the highlighted item is a pill with an accent ring and a faint accent fill
+    Q_UNUSED(useStrongFocus)
+    if (selected || sunken) {
+        const auto accent = palette.color(QPalette::Active, QPalette::Highlight);
+        const QRectF itemRect = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5);
+        _helper->renderPill(painter, itemRect, _helper->alphaColor(accent, sunken ? 0.3 : 0.14), accent, 1.5);
+    }
+    if (false) {
         auto color = _helper->focusColor(palette);
         // When clicking, use the same background color
         auto outlineColor = color;
@@ -7220,6 +7248,33 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
     const bool verticalTabs(isVerticalTab(tabOption));
     const auto tabBar = qobject_cast<const QTabBar *>(widget);
     const bool isStatic = tabOption->documentMode && tabBar && !tabBar->tabsClosable() && !tabBar->isMovable() && (tabBar->expanding() || verticalTabs);
+
+    // qdrnt: static horizontal tab bars are flat segmented controls: a faint
+    // pill track, the selected segment a flat pill on it. No shadow, no rim.
+    if (isStatic && !verticalTabs) {
+        const QColor text = option->palette.color(enabled ? QPalette::Active : QPalette::Disabled, QPalette::WindowText);
+        const QRectF trackRect = QRectF(rect).adjusted(0, 3, 0, -3);
+        Corners trackCorners;
+        if (isFirst) {
+            trackCorners |= option->direction == Qt::RightToLeft ? CornersRight : CornersLeft;
+        }
+        if (isLast) {
+            trackCorners |= option->direction == Qt::RightToLeft ? CornersLeft : CornersRight;
+        }
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(_helper->alphaColor(text, 0.07));
+        painter->drawPath(_helper->roundedPath(trackRect, trackCorners, trackRect.height() / 2));
+        painter->restore();
+        const QRectF segment = trackRect.adjusted(2, 2, -2, -2);
+        if (selected) {
+            _helper->renderPill(painter, segment, _helper->alphaColor(text, 0.13), visualFocus ? _helper->focusOutlineColor(option->palette) : QColor(), 1.5);
+        } else if (enabled && (hovered || down)) {
+            _helper->renderPill(painter, segment, _helper->alphaColor(text, down ? 0.1 : 0.05 * std::max<qreal>(animation, 0.0) + (hovered ? 0.03 : 0.0)));
+        }
+        return true;
+    }
 
     // true if widget is aligned to the frame
     // need to check for 'isRightOfSelected' because for some reason the isFirst flag is set when active tab is being moved

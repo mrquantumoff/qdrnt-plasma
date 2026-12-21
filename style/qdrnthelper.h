@@ -117,6 +117,12 @@ public:
     //* focus outline color, using animations
     QColor focusOutlineColor(const QPalette &) const;
 
+    // qdrnt: pills and rings
+    //* fill a fully rounded rect (or one with the given radius), with an optional ring drawn inside its edge
+    void renderPill(QPainter *, const QRectF &, const QBrush &fill, const QColor &ring = QColor(), qreal ringWidth = 1.5, qreal radius = -1) const;
+    //* background of text fields: matte, a little lighter than views
+    QColor inputBackgroundColor(const QPalette &palette, QPalette::ColorGroup group = QPalette::Active) const;
+
     //* hover outline color, using animations
     QColor hoverOutlineColor(const QPalette &) const;
 
@@ -375,7 +381,9 @@ public:
 
 protected:
     //* return rounded path in a given rect, with only selected corners rounded, and for a given radius
+public: // qdrnt: used by the style for segmented tab tracks
     QPainterPath roundedPath(const QRectF &, Corners, qreal) const;
+protected:
 
 private:
     //* configuration

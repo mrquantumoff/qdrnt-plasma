@@ -175,6 +175,30 @@ QColor Helper::focusOutlineColor(const QPalette &palette) const
 }
 
 //____________________________________________________________________
+void Helper::renderPill(QPainter *painter, const QRectF &rect, const QBrush &fill, const QColor &ring, qreal ringWidth, qreal radius) const
+{
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    QRectF r(rect);
+    if (ring.isValid()) {
+        r.adjust(ringWidth / 2, ringWidth / 2, -ringWidth / 2, -ringWidth / 2);
+        painter->setPen(QPen(ring, ringWidth));
+    } else {
+        painter->setPen(Qt::NoPen);
+    }
+    painter->setBrush(fill);
+    const qreal rad = radius < 0 ? std::min(r.width(), r.height()) / 2 : std::min({radius, r.width() / 2, r.height() / 2});
+    painter->drawRoundedRect(r, rad, rad);
+    painter->restore();
+}
+
+//____________________________________________________________________
+QColor Helper::inputBackgroundColor(const QPalette &palette, QPalette::ColorGroup group) const
+{
+    return KColorUtils::mix(palette.color(group, QPalette::Base), palette.color(group, QPalette::Text), 0.08);
+}
+
+//____________________________________________________________________
 QColor Helper::hoverOutlineColor(const QPalette &palette) const
 {
     return KColorUtils::mix(hoverColor(palette), palette.color(QPalette::WindowText), 0.15);
@@ -565,7 +589,7 @@ void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor
         painter->setRenderHint(QPainter::Antialiasing);
         QRectF frameRect(rect);
 
-        qreal radius(Metrics::Frame_FrameRadius);
+        qreal radius(Metrics::Menu_Radius);
 
         frameRect.adjust( //
             seamlessEdges.testFlag(Qt::LeftEdge) ? -radius : 0,
@@ -623,7 +647,7 @@ QRegion Helper::menuFrameRegion(const QMenu *widget)
     if (roundCorners) {
         QRectF frameRect(widget->rect());
 
-        qreal radius(Metrics::Frame_FrameRadius);
+        qreal radius(Metrics::Menu_Radius);
 
         frameRect.adjust( //
             seamlessEdges.testFlag(Qt::LeftEdge) ? -radius : 0,
@@ -667,76 +691,57 @@ void Helper::renderButtonFrame(QPainter *painter,
         return;
     }
 
-    QRectF shadowedRect = this->shadowedRect(rect);
-    QRectF frameRect = strokedRect(shadowedRect);
-    // setting color group to work around KColorScheme feature
-    const QColor &highlightColor = palette.color(!enabled ? QPalette::Disabled : QPalette::Active, QPalette::Highlight);
-    QBrush bgBrush;
-    QBrush penBrush;
+    // qdrnt: buttons are pills with no outline and no shadow. The default
+    // button is filled with the accent; focus is a ring in the focus colour.
+    Q_UNUSED(roundButton)
+    Q_UNUSED(isActiveWindow)
+    const QRectF frameRect = shadowedRect(rect);
+    const auto group = enabled ? QPalette::Active : QPalette::Disabled;
+    const QColor highlight = palette.color(group, QPalette::Highlight);
+    const QColor text = palette.color(group, flat ? QPalette::WindowText : QPalette::ButtonText);
+    const QColor button = palette.color(group, QPalette::Button);
 
-    // Colors
+    QColor bg;
     if (flat) {
         if (down && enabled) {
-            bgBrush = alphaColor(highlightColor, highlightBackgroundAlpha);
+            bg = alphaColor(text, 0.16);
         } else if (checked) {
-            bgBrush = hasNeutralHighlight ? alphaColor(neutralText(palette), highlightBackgroundAlpha) : alphaColor(palette.buttonText().color(), 0.125);
-            penBrush =
-                hasNeutralHighlight ? neutralText(palette) : KColorUtils::mix(palette.button().color(), palette.buttonText().color(), frameIntensityBias());
-        } else if (isActiveWindow && defaultButton) {
-            bgBrush = alphaColor(highlightColor, 0.125);
-            penBrush = KColorUtils::mix(highlightColor, KColorUtils::mix(palette.button().color(), palette.buttonText().color(), frameIntensityBias()), 0.5);
+            bg = hasNeutralHighlight ? alphaColor(neutralText(palette), 0.2) : alphaColor(text, 0.12);
+        } else if (hovered && enabled) {
+            bg = alphaColor(text, 0.08);
         } else {
-            bgBrush = alphaColor(highlightColor, 0);
-            penBrush = hasNeutralHighlight ? neutralText(palette) : bgBrush;
+            bg = Qt::transparent;
+        }
+        if (bgAnimation != AnimationData::OpacityInvalid && enabled && !down && !checked) {
+            bg = alphaColor(text, 0.08 * bgAnimation);
+        }
+    } else if (defaultButton && enabled) {
+        bg = highlight;
+        if (down) {
+            bg = KColorUtils::mix(highlight, palette.color(group, QPalette::Shadow), 0.2);
+        } else if (hovered) {
+            bg = KColorUtils::mix(highlight, palette.color(group, QPalette::HighlightedText), 0.12);
         }
     } else {
+        bg = button;
         if (down && enabled) {
-            bgBrush = KColorUtils::mix(palette.button().color(), highlightColor, Metrics::Blend_Value);
+            bg = KColorUtils::mix(button, highlight, 0.3);
         } else if (checked) {
-            bgBrush = hasNeutralHighlight ? KColorUtils::mix(palette.button().color(), neutralText(palette), Metrics::Blend_Value)
-                                          : KColorUtils::mix(palette.button().color(), palette.buttonText().color(), 0.125);
-            penBrush =
-                hasNeutralHighlight ? neutralText(palette) : KColorUtils::mix(palette.button().color(), palette.buttonText().color(), frameIntensityBias());
-        } else if (isActiveWindow && defaultButton) {
-            bgBrush = KColorUtils::mix(palette.button().color(), highlightColor, 0.2);
-            penBrush = KColorUtils::mix(highlightColor, KColorUtils::mix(palette.button().color(), palette.buttonText().color(), frameIntensityBias()), 0.5);
-        } else {
-            bgBrush = palette.button().color();
-            penBrush =
-                hasNeutralHighlight ? neutralText(palette) : KColorUtils::mix(palette.button().color(), palette.buttonText().color(), frameIntensityBias());
+            bg = hasNeutralHighlight ? KColorUtils::mix(button, neutralText(palette), 0.3) : KColorUtils::mix(button, text, 0.18);
+        } else if (enabled) {
+            const qreal hover = bgAnimation != AnimationData::OpacityInvalid ? bgAnimation : (hovered ? 1.0 : 0.0);
+            bg = KColorUtils::mix(button, text, 0.08 * hover);
         }
     }
 
-    if ((hovered || visualFocus || down) && enabled) {
-        penBrush = highlightColor;
+    QColor ring;
+    if (visualFocus && enabled) {
+        ring = focusOutlineColor(palette);
+    } else if (hasNeutralHighlight) {
+        ring = neutralText(palette);
     }
-
-    // Animations
-    if (bgAnimation != AnimationData::OpacityInvalid && enabled) {
-        QColor color1 = bgBrush.color();
-        QColor color2 =
-            flat ? alphaColor(highlightColor, highlightBackgroundAlpha) : KColorUtils::mix(palette.button().color(), highlightColor, Metrics::Blend_Value);
-        bgBrush = KColorUtils::mix(color1, color2, bgAnimation);
-    }
-    if (penAnimation != AnimationData::OpacityInvalid && enabled) {
-        QColor color1 = penBrush.color();
-        QColor color2 = highlightColor;
-        penBrush = KColorUtils::mix(color1, color2, penAnimation);
-    }
-
-    const qreal roundRadius = std::max(rect.width(), rect.height()) / 2;
-    // Shadow
-    if (isActiveWindow && !(flat || down || checked) && enabled) {
-        const qreal shadowRadius = roundButton ? roundRadius : Metrics::Frame_FrameRadius - PenWidth::Shadow / 2;
-        renderRoundedRectShadow(painter, shadowedRect, shadowColor(palette), shadowRadius);
-    }
-
-    // Render button
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setBrush(bgBrush);
-    painter->setPen(QPen(penBrush, PenWidth::Frame));
-    const qreal radius = roundButton ? roundRadius : frameRadius(PenWidth::Frame);
-    painter->drawRoundedRect(frameRect, radius, radius);
+    Q_UNUSED(penAnimation)
+    renderPill(painter, frameRect, bg, ring, 2.0);
 }
 
 //______________________________________________________________________________
