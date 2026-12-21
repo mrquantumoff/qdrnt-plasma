@@ -197,11 +197,14 @@ def scheme(t: dict[str, P.Color], name: str) -> str:
     return "\n".join(lines)
 
 
+def _kread(file: str, group: str, key: str, default: str = "") -> str:
+    """One value through KConfig's cascade (kdedefaults included), as Plasma sees it."""
+    return subprocess.run(["kreadconfig6", "--file", file, "--group", group, "--key", key, "--default", default],
+                          capture_output=True, text=True, check=False).stdout.strip()
+
+
 def current_scheme() -> str:
-    kdeglobals = CONFIG / "kdeglobals"
-    if not kdeglobals.exists():
-        return ""
-    return _ini_sections(kdeglobals).get("[General]", {}).get("ColorScheme", "")
+    return _kread("kdeglobals", "General", "ColorScheme")
 
 
 def apply_scheme(t: dict[str, P.Color]) -> str:
@@ -309,9 +312,8 @@ def apply_plasma_theme(glass: float) -> None:
     The colours already follow the scheme; only the opacity is baked into the
     SVGs. Rebuilt when it moves by more than 3 %, and only while qdrnt Glass is
     the Plasma style in use."""
-    rc = CONFIG / "plasmarc"
-    plasmarc = _ini_sections(rc) if rc.exists() else {}
-    if plasmarc.get("[Theme]", {}).get("name", "default") != PLASMA_THEME:
+    # kreadconfig6 sees the whole cascade, including ~/.config/kdedefaults from the global theme
+    if _kread("plasmarc", "Theme", "name", "default") != PLASMA_THEME:
         return
     path = CONFIG / "qdrntrc"
     cfg = configparser.ConfigParser(interpolation=None)
