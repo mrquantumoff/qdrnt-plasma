@@ -28,10 +28,14 @@ Window buttons stay KDE: Breeze's layout and glyphs, on the right.
 
 ## Principles
 
-1. **Blur is rare.** Only the desktop shell and short-lived popups are
-   blurred glass: the panel, the dock, menus, combo popups, tooltips and OSDs.
-   Windows, including titlebars, toolbars and sidebars, are solid, tinted from
-   the wallpaper. Text in apps never sits on anything see-through.
+1. **Three materials.**
+   - *Glass*: the desktop shell and short-lived popups (panel, dock, menus,
+     combo popups, tooltips, OSDs). Light blur, clearly see-through.
+   - *Frosted*: window chrome (titlebar, toolbar, sidebar, window background).
+     The same light blur, but 80–92 % opaque, so the wallpaper only shows as a
+     faint hint.
+   - *Matte*: what you read or type in (lists, editors, text fields, cards,
+     settings groups). Opaque, so text never sits on anything see-through.
 2. **The wallpaper sets the colour.** One hue is taken from the wallpaper.
    Every neutral is a very dark, low-saturation shade of it, and the accent is
    the same hue made vivid. Raised surfaces and controls are translucent white,
@@ -61,9 +65,11 @@ same steps.
 |---|---|---|
 | `base` | hsl(*h*, 0.55·min(*s*, 0.5), 10 %) | Darkest neutral |
 | `glass` | hsl(*h*, same, 12 %) at alpha 0.55 + 0.6·*Y* (capped at 0.85), scaled by the transparency setting. The blur is light, so the tint does most of the work | Panel, dock, menus, tooltips, OSDs |
-| `window` | hsl(*h*, same, 13 %), solid | Window background, titlebar, toolbar |
-| `surface` | hsl(*h*, same, 10 %), solid | Lists, editors |
-| `raised` / `control` | white at 8 % / 13 % | Buttons, fields, segmented controls |
+| `window` | hsl(*h*, same, 13 %) at alpha 0.8 + 0.3·*Y* (capped at 0.92), over the same blur | Frosted: window background, titlebar, toolbar, sidebar |
+| `group` | hsl(*h*, same, 10.5 %), opaque | Matte: cards and settings groups |
+| `matte-control` | hsl(*h*, 0.8 × same, 20 %), opaque | Matte: text fields, search, breadcrumbs |
+| `surface` | hsl(*h*, same, 10 %), opaque | Matte: lists, editors |
+| `raised` / `control` | white at 8 % / 13 % | Buttons, segmented controls |
 | `text` / `muted` | hsl(*h*, 20 %, 97 %) / hsl(*h*, 14 %, 72 %) | Text |
 | `accent` | hsl(*h*, clamp(*s*, 60 %, 85 %), 48 %) | Selection, default button, checkboxes, slider fill |
 | `focus` | Accent at 72 % lightness, 2 px ring, 2 px offset | Focus rings, run indicators |
@@ -78,7 +84,7 @@ Fixed tokens:
 | `destructive` | `#dc2626`, only on hover or confirm |
 | `brand` | `#10b981` → `#fbbf24` → `#ea580c`: progress bars and the logo only |
 | `glass.rim` | white at 14 % on the top edge, 5 % elsewhere |
-| `glass.blur` | 6 px radius, saturation boosted 1.1×. Only on the elements listed under `glass` |
+| `glass.blur` | 6 px radius, saturation boosted 1.1×. Behind `glass` and `window` only |
 | Radii | window 22, card 16, control: full pill, menu 14, menu item 8 |
 | Spacing | 4 px grid. Controls 32 px tall, 36 px in touch mode |
 | Font | Inter: 13 px body, 800 weight on buttons, 600 on headings |
@@ -106,8 +112,8 @@ palette changed.
 
 | Part | What it looks like | How it's built |
 |---|---|---|
-| **Application style** (`style/`) | Pill buttons. Translucent pill text fields. Glass menus, combo popups and tooltips with a rim. Solid windows. Thin overlay scrollbars. Sidebars (`QListView` in a dock/side panel) as an inset card, slightly lighter than the window | Breeze fork. Breeze already supports translucent menus with KWin blur, so blur stays where Breeze puts it |
-| **Window decoration** (`decoration/`) | Solid, no visible edge between titlebar and toolbar. Breeze-style buttons on the right: plain minimise (chevron down), maximise (chevron up) and close (×) glyphs. A circle appears on hover, red for close | KDecoration3 fork of Breeze's decoration |
+| **Application style** (`style/`) | Pill buttons. Translucent pill text fields. Glass menus, combo popups and tooltips with a rim. Frosted window chrome with matte content, fields and cards. Thin overlay scrollbars. Sidebars (`QListView` in a dock/side panel) as an inset card, slightly lighter than the window | Breeze fork. Breeze already supports translucent menus with KWin blur. Frosted windows need the style to mark the window as translucent and request blur behind it, as Breeze's transparency option does (and Lightly/Darkly), while painting content areas opaque |
+| **Window decoration** (`decoration/`) | Frosted like the window, no visible edge between titlebar and toolbar. Breeze-style buttons on the right: plain minimise (chevron down), maximise (chevron up) and close (×) glyphs. A circle appears on hover, red for close | KDecoration3 fork of Breeze's decoration |
 | **Colour schemes** (`colors/`) | `qdrnt Glass Dark` (main) and `qdrnt Glass Light`, both with accent tinting on | `.colors` files. GTK follows through breeze-gtk |
 | **Plasma style** (`desktoptheme/`) | Floating panel and a separate dock, both glass with a rim. Pill-shaped task indicators. Applets in glass cards | SVGs + `metadata.json`, blur on via `contrast`/`blur` hints. Colours come from the scheme, so it follows the accent |
 | **Global theme** (`look-and-feel/`) | Ties the parts together and sets Papirus-Dark icons, Inter, accent-from-wallpaper, and the fallback wallpaper | Look-and-feel package |

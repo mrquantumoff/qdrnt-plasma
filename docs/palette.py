@@ -98,9 +98,12 @@ def derive(hue: float, sat: float, mean_lum: float) -> dict[str, str]:
     return {
         "base": hsl(hue, tint_sat, 0.10),
         "glass": hsl(hue, tint_sat, 0.12, glass_a),
-        "window": hsl(hue, tint_sat, 0.13),      # windows are solid, not blurred
+        # Window chrome: mostly opaque over a light blur, denser on bright wallpapers.
+        "window": hsl(hue, tint_sat, 0.13, min(0.8 + 0.3 * mean_lum, 0.92)),
         "surface": hsl(hue, tint_sat, 0.10),
-        "group": hsl(hue, tint_sat, 0.11, 0.6),
+        # Matte: what you read or type in.
+        "group": hsl(hue, tint_sat, 0.105),
+        "matte-control": hsl(hue, tint_sat * 0.8, 0.2),
         "raised": "rgba(255, 255, 255, 0.08)",
         "control": "rgba(255, 255, 255, 0.13)",
         "text": hsl(hue, 0.2, 0.97),
