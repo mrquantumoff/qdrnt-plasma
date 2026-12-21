@@ -156,15 +156,44 @@ void Decoration::setOpacity(qreal value)
 //________________________________________________________________
 QColor Decoration::titleBarColor() const
 {
+    QColor color;
     if (hideTitleBar()) {
-        return window()->color(ColorGroup::Inactive, ColorRole::TitleBar);
+        color = window()->color(ColorGroup::Inactive, ColorRole::TitleBar);
     } else if (m_animation->state() == QAbstractAnimation::Running) {
-        return KColorUtils::mix(window()->color(ColorGroup::Inactive, ColorRole::TitleBar),
-                                window()->color(ColorGroup::Active, ColorRole::TitleBar),
-                                m_opacity);
+        color = KColorUtils::mix(window()->color(ColorGroup::Inactive, ColorRole::TitleBar),
+                                 window()->color(ColorGroup::Active, ColorRole::TitleBar),
+                                 m_opacity);
     } else {
-        return window()->color(window()->isActive() ? ColorGroup::Active : ColorGroup::Inactive, ColorRole::TitleBar);
+        color = window()->color(window()->isActive() ? ColorGroup::Active : ColorGroup::Inactive, ColorRole::TitleBar);
     }
+
+    // qdrnt: frosted chrome, matching the style's frosted window background
+    if (m_titleAlpha < 1.0 && settings()->isAlphaChannelSupported()) {
+        color.setAlphaF(color.alphaF() * m_titleAlpha);
+    }
+    return color;
+}
+
+//________________________________________________________________
+void Decoration::updateBlur()
+{
+    if (m_titleAlpha >= 1.0 || hideTitleBar() || !settings()->isAlphaChannelSupported()) {
+        setBlurRegion(QRegion());
+        setOpaque(isMaximized());
+        return;
+    }
+    setOpaque(false);
+
+    const QRectF bar(QPointF(0, 0), QSizeF(size().width(), borderTop()));
+    QPainterPath path;
+    const bool isTiled = isTopEdge() || isLeftEdge() || isBottomEdge() || isRightEdge();
+    if (isMaximized() || isTiled) {
+        path.addRect(bar);
+    } else {
+        path.addRoundedRect(bar.adjusted(0, 0, 0, m_scaledCornerRadius), m_scaledCornerRadius, m_scaledCornerRadius);
+        path = path.intersected([&] { QPainterPath p; p.addRect(bar); return p; }());
+    }
+    setBlurRegion(QRegion(path.toFillPolygon().toPolygon()));
 }
 
 //________________________________________________________________
@@ -244,7 +273,10 @@ bool Decoration::init()
     connect(window(), &KDecoration3::DecoratedWindow::adjacentScreenEdgesChanged, this, &Decoration::updateTitleBar);
     connect(window(), &KDecoration3::DecoratedWindow::widthChanged, this, &Decoration::updateTitleBar);
     connect(window(), &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::updateTitleBar);
-    connect(window(), &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::setOpaque);
+    connect(window(), &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::updateBlur);
+    connect(window(), &KDecoration3::DecoratedWindow::widthChanged, this, &Decoration::updateBlur);
+    connect(this, &KDecoration3::Decoration::bordersChanged, this, &Decoration::updateBlur);
+    connect(window(), &KDecoration3::DecoratedWindow::adjacentScreenEdgesChanged, this, &Decoration::updateBlur);
 
     connect(window(), &KDecoration3::DecoratedWindow::widthChanged, this, &Decoration::updateButtonsGeometry);
     connect(window(), &KDecoration3::DecoratedWindow::maximizedChanged, this, &Decoration::updateButtonsGeometry);
@@ -255,6 +287,7 @@ bool Decoration::init()
 
     createButtons();
     updateShadow();
+    updateBlur();
     return true;
 }
 
@@ -373,6 +406,15 @@ void Decoration::reconfigure()
 {
     m_internalSettings = SettingsProvider::self()->internalSettings(this);
 
+    // qdrnt: adaptive title bar opacity, written by qdrnt-adapt
+    {
+        KSharedConfig::Ptr qdrnt = KSharedConfig::openConfig(QStringLiteral("qdrntrc"));
+        qdrnt->reparseConfiguration();
+        const KConfigGroup adaptive(qdrnt, QStringLiteral("Adaptive"));
+        const qreal windowOpacity = adaptive.readEntry("WindowOpacity", 1.0);
+        m_titleAlpha = windowOpacity >= 1.0 ? 1.0 : std::clamp(windowOpacity + 0.04, 0.3, 1.0);
+    }
+
     setScaledCornerRadius();
 
     // animation
@@ -393,6 +435,7 @@ void Decoration::reconfigure()
 
     // shadow
     updateShadow();
+    updateBlur();
 }
 
 QMarginsF Decoration::bordersFor(qreal scale) const
@@ -656,6 +699,8 @@ void Decoration::paintTitleBar(QPainter *painter, const QRectF &repaintRegion)
         frontBrush = titleBarColor();
 
         painter->setBrush(titleBarColor());
+        // qdrnt: draw the translucent colour once, not twice
+        backBrush = Qt::NoBrush;
     }
 
     if (isMaximized() || isTiled || !settings()->isAlphaChannelSupported()) {

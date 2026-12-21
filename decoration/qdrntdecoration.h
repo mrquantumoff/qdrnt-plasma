@@ -131,6 +131,12 @@ private:
 
     //*frame corner radius, scaled according to DPI
     qreal m_scaledCornerRadius = 3;
+
+    //* qdrnt: title bar alpha from qdrnt-adapt (qdrntrc [Adaptive] WindowOpacity)
+    qreal m_titleAlpha = 1.0;
+
+    //* qdrnt: blur behind the translucent title bar
+    void updateBlur();
 };
 
 bool Decoration::hasBorders() const
