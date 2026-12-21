@@ -4,6 +4,7 @@ PartOf=graphical-session.target
 After=plasma-workspace.target
 
 [Service]
+Environment=PYTHONUNBUFFERED=1
 ExecStart=@KDE_INSTALL_FULL_BINDIR@/qdrnt-adapt --watch
 Restart=on-failure
 RestartSec=5

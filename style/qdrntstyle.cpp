@@ -1363,9 +1363,9 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
         if (drawBackground) {
             painter->setPen(Qt::transparent);
             if (frosted) {
-                // header keeps the window's translucency, a touch denser
+                // the header is solid even in a frosted window
                 auto c = color.color();
-                c.setAlphaF(std::min(1.0, windowAlpha + 0.04));
+                c.setAlphaF(1.0); // qdrnt: toolbars stay solid, like the title bar above them
                 color = c;
                 painter->setCompositionMode(QPainter::CompositionMode_Source);
             }
@@ -1410,7 +1410,7 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
                     painter->setPen(Qt::transparent);
                     if (frosted) {
                         auto c = color.color();
-                        c.setAlphaF(std::min(1.0, windowAlpha + 0.04));
+                        c.setAlphaF(1.0); // qdrnt: toolbars stay solid, like the title bar above them
                         painter->setCompositionMode(QPainter::CompositionMode_Source);
                         painter->setBrush(c);
                     } else {

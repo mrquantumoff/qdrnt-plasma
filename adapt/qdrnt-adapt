@@ -212,7 +212,15 @@ def apply_scheme(t: dict[str, P.Color]) -> str:
     folder = DATA / "color-schemes"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{name}.colors").write_text(scheme(t, name))
-    subprocess.run(["plasma-apply-colorscheme", name], check=False, capture_output=True)
+    # plasma-apply-colorscheme can report success and not switch (seen after a
+    # global theme change); check, and try again once
+    for _ in range(2):
+        subprocess.run(["plasma-apply-colorscheme", name], check=False, capture_output=True)
+        if current_scheme() == name:
+            break
+        time.sleep(1)
+    else:
+        print(f"qdrnt-adapt: could not switch to {name}", file=sys.stderr)
     for other in SCHEME_NAMES:  # keep one entry in System Settings
         if other != name:
             (folder / f"{other}.colors").unlink(missing_ok=True)
@@ -280,7 +288,16 @@ def apply_icons(folder: str) -> None:
     index.optionxform = str
     index.read(base / "index.theme")
     lines = ["[Icon Theme]", "Name=Papirus qdrnt", "Comment=Papirus-Dark with folders in the qdrnt accent colour",
-             "Inherits=Papirus-Dark,breeze-dark,hicolor", f"Directories={','.join(dirs)}", ""]
+             "Inherits=Papirus-Dark,breeze-dark,hicolor", f"Directories={','.join(dirs)}"]
+    # KDE recolours symbolic icons only if the *active* theme says so; without
+    # this Papirus' dark-grey symbolic icons stay dark on a dark scheme
+    head = index["Icon Theme"] if "Icon Theme" in index else {}
+    for key in ("FollowsColorScheme", "Example", "DesktopDefault", "DesktopSizes", "ToolbarDefault", "ToolbarSizes",
+                "MainToolbarDefault", "MainToolbarSizes", "SmallDefault", "SmallSizes", "PanelDefault", "PanelSizes",
+                "DialogDefault", "DialogSizes"):
+        if key in head:
+            lines.append(f"{key}={head[key]}")
+    lines.append("")
     for d in dirs:
         lines.append(f"[{d}]")
         src = index[d] if d in index else {}

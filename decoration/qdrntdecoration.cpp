@@ -406,14 +406,9 @@ void Decoration::reconfigure()
 {
     m_internalSettings = SettingsProvider::self()->internalSettings(this);
 
-    // qdrnt: adaptive title bar opacity, written by qdrnt-adapt
-    {
-        KSharedConfig::Ptr qdrnt = KSharedConfig::openConfig(QStringLiteral("qdrntrc"));
-        qdrnt->reparseConfiguration();
-        const KConfigGroup adaptive(qdrnt, QStringLiteral("Adaptive"));
-        const qreal windowOpacity = adaptive.readEntry("WindowOpacity", 1.0);
-        m_titleAlpha = windowOpacity >= 1.0 ? 1.0 : std::clamp(windowOpacity + 0.04, 0.3, 1.0);
-    }
+    // qdrnt: the title bar stays solid. Most windows (GTK, Electron, games)
+    // have solid contents, and a see-through bar above them never matches.
+    m_titleAlpha = 1.0;
 
     setScaledCornerRadius();
 
@@ -917,7 +912,7 @@ void Decoration::setScaledCornerRadius()
     // On X11, the smallSpacing value is used for scaling.
     // On Wayland, this value has constant factor of 2.
     // Removing it will break radius scaling on X11.
-    m_scaledCornerRadius = KDecoration3::snapToPixelGrid(Metrics::Frame_FrameRadius * settings()->smallSpacing(), window()->nextScale());
+    m_scaledCornerRadius = KDecoration3::snapToPixelGrid(Metrics::Frame_CornerRadius * settings()->smallSpacing(), window()->nextScale());
 }
 
 void Decoration::updateScale()
