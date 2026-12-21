@@ -4,7 +4,7 @@ pkgver=0.1.0
 pkgrel=3
 pkgdesc="qdrnt Glass: an adaptive Plasma theme (application style, window decoration, Plasma style, global theme)"
 arch=(x86_64)
-license=(GPL-2.0-or-later GPL-3.0-or-later)
+license=(GPL-3.0-or-later GPL-2.0-or-later MIT)
 depends=(qt6-base qt6-declarative qt6-svg kdecoration frameworkintegration kcmutils kcolorscheme
          kconfig kcoreaddons kguiaddons ki18n kiconthemes kwindowsystem
          python libvips papirus-icon-theme)
