@@ -380,6 +380,9 @@ private:
     //* translucent background
     void setTranslucentBackground(QWidget *) const;
 
+    //* qdrnt: a card's fill, see-through when its window is frosted
+    static QColor cardColor(QColor, const QWidget *);
+
     //* qdrnt: make a top-level main window or dialog frosted (translucent, blurred behind)
     void polishFrostedWindow(QWidget *);
 

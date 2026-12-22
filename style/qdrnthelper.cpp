@@ -633,8 +633,8 @@ void Helper::renderRim(QPainter *painter, const QRectF &rect, qreal radius, cons
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
     QLinearGradient gradient(rect.topLeft(), QPointF(rect.left(), rect.top() + std::min(radius, rect.height() / 2)));
-    gradient.setColorAt(0, alphaColor(light, 0.16));
-    gradient.setColorAt(1, alphaColor(light, 0.07));
+    gradient.setColorAt(0, alphaColor(light, 0.32));
+    gradient.setColorAt(1, alphaColor(light, 0.10));
     painter->setBrush(Qt::NoBrush);
     painter->setPen(QPen(gradient, PenWidth::Frame));
     painter->drawRoundedRect(strokedRect(rect), radius - 0.5, radius - 0.5);

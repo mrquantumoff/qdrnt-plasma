@@ -6,8 +6,8 @@
 <style>
 :root {
   --base: #121721;
-  --glass: rgba(22, 28, 39, 0.60);
-  --window: rgba(24, 30, 42, 0.82);
+  --glass: rgba(22, 28, 39, 0.50);
+  --window: rgba(24, 30, 42, 0.59);
   --surface: #121721;
   --group: #131822;
   --matte-control: #282f3e;
@@ -22,9 +22,9 @@
   --on-accent: #ffffff;
   --positive: #10b981; --positive-fill: #059669;
   --orange: #ea580c; --amber: #fbbf24; --red: #dc2626;
-  --rim: rgba(255, 255, 255, 0.14);
-  --rim-soft: rgba(255, 255, 255, 0.05);
-  --blur: blur(6px) saturate(1.1);
+  --rim: rgba(255, 255, 255, 0.28);
+  --rim-soft: rgba(255, 255, 255, 0.09);
+  --blur: blur(6px) saturate(1.6) brightness(.7);
 }
 * { box-sizing: border-box; margin: 0; }
 body { background: #0b0d12; color: var(--text); font: 13px/1.4 Inter, "Inter Variable", system-ui, sans-serif; padding: 32px; }
@@ -234,7 +234,7 @@ h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
 
 <div class="palette">
   <div class="sw"><div style="background:var(--base)"></div><p><b>base</b>#121721</p></div>
-  <div class="sw"><div style="background:var(--glass)"></div><p><b>glass</b>rgba(22, 28, 39, 0.60)</p></div>
+  <div class="sw"><div style="background:var(--glass)"></div><p><b>glass</b>rgba(22, 28, 39, 0.50)</p></div>
   <div class="sw"><div style="background:var(--surface)"></div><p><b>surface</b>#121721</p></div>
   <div class="sw"><div style="background:var(--muted)"></div><p><b>muted</b>#aeb4c2</p></div>
   <div class="sw"><div style="background:var(--accent)"></div><p><b>accent</b>#1555e0</p></div>

@@ -99,9 +99,10 @@ def over(top: Color, below: Color) -> Color:
 
 def tokens(hue: float, sat: float, mean_lum: float) -> dict[str, Color]:
     tint_sat = min(sat, 0.5) * 0.55          # neutrals lean toward the hue, never loud
-    # Brighter wallpapers get denser glass, so text on it stays readable.
-    # The blur is light (6 px), so the tint carries most of the readability.
-    glass_a = min(max(0.55 + 0.6 * mean_lum, 0.55), 0.85)
+    # Brighter wallpapers get denser glass, so text on it stays readable. The
+    # blur dims what is behind (see README), so white text holds about 4.5:1 even
+    # over a white page.
+    glass_a = min(0.46 + 0.45 * mean_lum, 0.75)
     accent_sat = min(max(sat, 0.6), 0.85)
     accent = hsla(hue, accent_sat, ACCENT_L)
     # White text like macOS, unless it falls under 4.5:1 on a light accent.
@@ -111,8 +112,8 @@ def tokens(hue: float, sat: float, mean_lum: float) -> dict[str, Color]:
     return {
         "base": hsla(hue, tint_sat, 0.10),
         "glass": hsla(hue, tint_sat, 0.12, glass_a),
-        # Window chrome: mostly opaque over a light blur, denser on bright wallpapers.
-        "window": hsla(hue, tint_sat, 0.13, min(0.8 + 0.3 * mean_lum, 0.92)),
+        # Window chrome: denser than glass, and denser again on bright wallpapers.
+        "window": hsla(hue, tint_sat, 0.13, min(0.55 + 0.5 * mean_lum, 0.8)),
         "surface": hsla(hue, tint_sat, 0.10),
         # Matte: what you read or type in.
         "group": hsla(hue, tint_sat, 0.105),

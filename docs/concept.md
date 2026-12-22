@@ -28,14 +28,15 @@ Window buttons stay KDE: Breeze's layout and glyphs, on the right.
 
 ## Principles
 
-1. **Three materials.**
+1. **Four materials.**
    - *Glass*: the desktop shell and short-lived popups (panel, dock, menus,
      combo popups, tooltips, OSDs). Light blur, clearly see-through.
    - *Frosted*: window chrome (titlebar, toolbar, sidebar, window background).
-     The same light blur, but 80–92 % opaque, so the wallpaper only shows as a
-     faint hint.
-   - *Matte*: what you read or type in (lists, editors, text fields, cards,
-     settings groups). Opaque, so text never sits on anything see-through.
+     The same blur, but 55–80 % opaque, so the wallpaper colours the window
+     without competing with it.
+   - *Cards*: lists and settings groups. A 45 % layer over the frosted window,
+     so they are darker than it but still let its colour through.
+   - *Matte*: what you type in (editors, text fields). Opaque.
 2. **The wallpaper sets the colour.** One hue is taken from the wallpaper.
    Every neutral is a very dark, low-saturation shade of it, and the accent is
    the same hue made vivid. Raised surfaces and controls are translucent white,
@@ -67,11 +68,11 @@ same steps.
 | Token | Value | Used for |
 |---|---|---|
 | `base` | hsl(*h*, 0.55·min(*s*, 0.5), 10 %) | Darkest neutral |
-| `glass` | hsl(*h*, same, 12 %) at alpha 0.55 + 0.6·*Y* (capped at 0.85), scaled by the transparency setting. The blur is light, so the tint does most of the work | Panel, dock, menus, tooltips, OSDs |
-| `window` | hsl(*h*, same, 13 %) at alpha 0.8 + 0.3·*Y* (capped at 0.92), over the same blur | Frosted: window background, titlebar, toolbar, sidebar |
-| `group` | hsl(*h*, same, 10.5 %), opaque | Matte: cards and settings groups |
+| `glass` | hsl(*h*, same, 12 %) at alpha 0.46 + 0.45·*Y* (capped at 0.75), scaled by the transparency setting. The blur dims what is behind, so the tint can stay thin | Panel, dock, menus, tooltips, OSDs |
+| `window` | hsl(*h*, same, 13 %) at alpha 0.55 + 0.5·*Y* (capped at 0.8), over the same blur | Frosted: window background, titlebar, toolbar, sidebar |
+| `group` | hsl(*h*, same, 10.5 %), 45 % over a frosted window | Cards and settings groups |
 | `matte-control` | hsl(*h*, 0.8 × same, 20 %), opaque | Matte: text fields, search, breadcrumbs |
-| `surface` | hsl(*h*, same, 10 %), opaque | Matte: lists, editors |
+| `surface` | hsl(*h*, same, 10 %), 45 % over a frosted window, opaque in editors | Lists, editors |
 | `raised` / `control` | white at 8 % / 13 % | Buttons. Segmented controls are flat: a `raised` track with the selected segment in `control`, no shadow or rim |
 | `text` / `muted` | hsl(*h*, 20 %, 97 %) / hsl(*h*, 14 %, 72 %) | Text |
 | `accent` | hsl(*h*, clamp(*s*, 60 %, 85 %), 48 %) | Selection, default button, checkboxes, slider fill |
@@ -87,8 +88,8 @@ Fixed tokens:
 | `positive` | `#10b981`, button fill `#059669` |
 | `destructive` | `#dc2626`, only on hover or confirm |
 | `brand` | `#10b981` → `#fbbf24` → `#ea580c`: progress bars and the logo only |
-| `glass.rim` | white at 14 % on the top edge, 5 % elsewhere |
-| `glass.blur` | 6 px radius, saturation boosted 1.1×. Behind `glass` and `window` only |
+| `glass.rim` | white at 28 % on the top edge, 9 % elsewhere |
+| `glass.blur` | 6 px radius, saturation boosted 1.6×, brightness cut to 0.7× so text keeps its contrast over white. Behind `glass` and `window` only |
 | Radii | window 22, card 16, menu 20, control and menu item: full pill |
 | Spacing | 4 px grid. Controls 32 px tall, 36 px in touch mode |
 | Font | Inter: 13 px body, 800 weight on buttons, 600 on headings |
@@ -116,7 +117,7 @@ palette changed.
 
 | Part | What it looks like | How it's built |
 |---|---|---|
-| **Application style** (`style/`) | Pill buttons. Translucent pill text fields. Glass menus, combo popups and tooltips with a rim. Frosted window chrome with matte content, fields and cards. Thin overlay scrollbars. Sidebars (`QListView` in a dock/side panel) as an inset card, slightly lighter than the window | Breeze fork. Breeze already supports translucent menus with KWin blur. Frosted windows need the style to mark the window as translucent and request blur behind it, as the Lightly and Darkly forks of Breeze do, while painting content areas opaque |
+| **Application style** (`style/`) | Pill buttons. Translucent pill text fields. Glass menus, combo popups and tooltips with a rim. Frosted window chrome and cards with matte fields and editors. Thin overlay scrollbars. Sidebars (`QListView` in a dock/side panel) as an inset card, slightly lighter than the window | Breeze fork. Breeze already supports translucent menus with KWin blur. Frosted windows need the style to mark the window as translucent and request blur behind it, as the Lightly and Darkly forks of Breeze do, while painting editors and fields opaque |
 | **Window decoration** (`decoration/`) | Frosted like the window, no visible edge between titlebar and toolbar. Breeze-style buttons on the right: plain minimise (chevron down), maximise (chevron up) and close (×) glyphs. A circle appears on hover, red for close | KDecoration3 fork of Breeze's decoration |
 | **Colour schemes** (`colors/`) | `qdrnt Glass Dark` (main) and `qdrnt Glass Light`, both with accent tinting on | `.colors` files. GTK follows through breeze-gtk |
 | **Plasma style** (`desktoptheme/`) | Floating panel and a separate dock, both glass with a rim. Pill-shaped task indicators. Applets in glass cards | SVGs + `metadata.json`, blur on via `contrast`/`blur` hints. Colours come from the scheme, so it follows the accent |

@@ -38,7 +38,7 @@ def _hint(id_: str, x: float, y: float, w: float, h: float) -> str:
     return f'<rect id="{id_}" x="{x}" y="{y}" width="{w}" height="{h}" fill="none"/>'
 
 
-def frame(radius: float, alpha: float, margin: float, *, rim: float = 0.05, rim_light: float = 0.14,
+def frame(radius: float, alpha: float, margin: float, *, rim: float = 0.09, rim_light: float = 0.28,
           shadow: float = 0.0, shadow_alpha: float = 0.28, prefix: str = "",
           ox: float = 0.0, oy: float = 0.0) -> str:
     """The nine tiles of one rounded frame, plus margins and an optional shadow.
@@ -499,13 +499,13 @@ def build(out: pathlib.Path, glass: float) -> None:
     (out / "plasmarc").write_text(
         "[Settings]\nFallbackTheme=default\n\n"
         "[AdaptiveTransparency]\nenabled=true\n\n"
-        # subtle: a touch of saturation, no contrast boost
-        "[ContrastEffect]\nenabled=true\ncontrast=1.0\nintensity=1.0\nsaturation=1.1\n")
+        # vivid and dimmed: colour comes through the glass, glare does not
+        "[ContrastEffect]\nenabled=true\ncontrast=1.0\nintensity=0.7\nsaturation=1.6\n")
 
     # three variants: translucent (blur available), plain (compositing, no blur), opaque
     variants = {
         "translucent": glass,
-        "": min(0.9, glass + 0.08),
+        "": min(0.9, glass + 0.35),
         "opaque": 1.0,
     }
     for folder, alpha in variants.items():
@@ -533,7 +533,7 @@ def build(out: pathlib.Path, glass: float) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out", type=pathlib.Path)
-    ap.add_argument("--glass", type=float, default=0.70, help="glass opacity, 0-1 (default 0.70)")
+    ap.add_argument("--glass", type=float, default=0.50, help="glass opacity, 0-1 (default 0.50)")
     a = ap.parse_args()
     build(a.out, max(0.3, min(1.0, a.glass)))
 

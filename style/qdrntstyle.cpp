@@ -361,6 +361,11 @@ void Style::polish(QWidget *widget)
         // enable mouse over effects in the viewport of the itemview
         itemView->viewport()->setAttribute(Qt::WA_Hover);
 
+        // qdrnt: the frame paints the list's card, which is see-through in a frosted window
+        if (itemView->frameShape() == QFrame::StyledPanel && itemView->styleSheet().isEmpty()) {
+            itemView->viewport()->setAutoFillBackground(false);
+        }
+
     } else if (auto groupBox = qobject_cast<QGroupBox *>(widget)) {
         // checkable group boxes
         if (groupBox->isCheckable()) {
@@ -1913,7 +1918,7 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
             painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());
             _helper->renderPill(&painter,
                                 QRectF(scrollArea->contentsRect()),
-                                canvas->palette().color(canvas->backgroundRole()),
+                                cardColor(canvas->palette().color(canvas->backgroundRole()), scrollArea),
                                 QColor(),
                                 0,
                                 Metrics::Frame_CardRadius);
@@ -4220,7 +4225,8 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
         const auto rest = _helper->alphaColor(palette.color(QPalette::Text), 0.06);
         const auto outline = focus > 0 ? KColorUtils::mix(rest, _helper->focusOutlineColor(palette), focus) : rest;
         const qreal radius = std::min<qreal>(Metrics::Frame_ViewRadius, rect.height() / 2.0);
-        _helper->renderFrame(painter, rect, palette.base().color(), outline, radius);
+        const auto fill = editor ? palette.base().color() : cardColor(palette.base().color(), widget);
+        _helper->renderFrame(painter, rect, fill, outline, radius);
     }
 
     return true;
@@ -4468,7 +4474,7 @@ bool Style::drawFrameMenuPrimitive(const QStyleOption *option, QPainter *painter
 }
 
 //______________________________________________________________
-bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *) const
+bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     // cast option and check
     const auto frameOption(qstyleoption_cast<const QStyleOptionFrame *>(option));
@@ -4484,7 +4490,7 @@ bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *pai
     // normal frame
     const auto &palette(option->palette);
     // qdrnt: matte card, no outline
-    const auto background(KColorUtils::mix(palette.color(QPalette::Window), palette.color(QPalette::Base), 0.8));
+    const auto background(cardColor(KColorUtils::mix(palette.color(QPalette::Window), palette.color(QPalette::Base), 0.8), widget));
 
     /*
      * need to reset painter's clip region in order to paint behind textbox label
@@ -4514,7 +4520,7 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
 
     // qdrnt: a matte card under free-standing tabs
     const auto &palette(option->palette);
-    const auto background(KColorUtils::mix(palette.color(QPalette::Window), palette.color(QPalette::Base), 0.8));
+    const auto background(cardColor(KColorUtils::mix(palette.color(QPalette::Window), palette.color(QPalette::Base), 0.8), widget));
     _helper->renderPill(painter, QRectF(option->rect), background, QColor(), 0, Metrics::Frame_CardRadius);
 
     return true;
@@ -8493,6 +8499,14 @@ static const char frostedProperty[] = "_qdrnt_frosted";
 bool Style::isFrostedWindow(const QWidget *widget)
 {
     return widget && widget->isWindow() && widget->property(frostedProperty).toBool();
+}
+
+QColor Style::cardColor(QColor color, const QWidget *widget)
+{
+    if (widget && isFrostedWindow(widget->window())) {
+        color.setAlphaF(0.45);
+    }
+    return color;
 }
 
 void Style::polishFrostedWindow(QWidget *widget)

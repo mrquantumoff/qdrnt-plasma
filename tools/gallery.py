@@ -35,7 +35,8 @@ def launch(args) -> None:
             + f"\n[KDE]\nwidgetStyle={args.style}\n\n[Icons]\nTheme=Papirus-Dark\n"
             + "\n[General]\nfont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n")
         pathlib.Path(cfg, "qdrntrc").write_text(
-            f"[Adaptive]\nGlassOpacity={t['glass'][3]:.3f}\nWindowOpacity={t['window'][3]:.3f}\n")
+            f"[Adaptive]\nGlassOpacity={t['glass'][3]:.3f}\nWindowOpacity={t['window'][3]:.3f}\n"
+            f"[Style]\nMenuOpacity={t['glass'][3] * 100:.0f}\nWindowOpacity={t['window'][3] * 100:.0f}\n")
         # the build puts the plugin straight into bin/; Qt wants it under styles/
         plugins = pathlib.Path(cfg, "plugins")
         (plugins / "styles").mkdir(parents=True)
@@ -114,7 +115,7 @@ def settle(ms: int = 700) -> None:
 def render(args) -> None:
     from PyQt6.QtCore import QPoint, QRect, QSize, Qt
     from PyQt6.QtGui import QAction, QColor, QIcon, QImage, QPainter, QPixmap
-    from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGroupBox, QHBoxLayout, QLabel,
+    from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFrame, QGroupBox, QHBoxLayout, QLabel,
                                  QLineEdit, QListView, QListWidget, QListWidgetItem, QMainWindow, QMenu,
                                  QProgressBar, QPushButton, QRadioButton, QSlider, QSpinBox, QTabBar, QTextEdit, QToolBar,
                                  QToolButton, QVBoxLayout, QWidget)
@@ -132,6 +133,7 @@ def render(args) -> None:
 
     # ---- Dolphin-like window
     win = QMainWindow()
+    win.ensurePolished()  # frosted windows get their alpha before the native window exists
     win.setWindowTitle("Documents — Dolphin")
     tb = QToolBar()
     tb.setMovable(False)
@@ -173,7 +175,8 @@ def render(args) -> None:
     win.resize(860, 520)
 
     # ---- controls
-    ctl = QWidget()
+    ctl = QDialog()
+    ctl.ensurePolished()
     ctl.setWindowTitle("Controls")
     v = QVBoxLayout(ctl)
     g1 = QGroupBox("Buttons")

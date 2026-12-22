@@ -14,7 +14,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 
 | Directory | Component |
 |---|---|
-| `style/` | Application style (`QStyle` plugin, forked from Breeze 6.8.4): pill buttons, fields and tabs, round menus with a ring highlight, matte cards, sidebars as inset cards, frosted main windows and dialogs with solid content |
+| `style/` | Application style (`QStyle` plugin, forked from Breeze 6.8.4): pill buttons, fields and tabs, round menus with a ring highlight, see-through cards, sidebars as inset cards, frosted main windows and dialogs with solid fields and editors |
 | `decoration/` | Window decoration (KDecoration3, forked from Breeze): Breeze-style buttons on the right, 22 px corners that the content follows |
 | `kwin/qdrnt-spring/` | KWin effect: windows and popups spring open, windows shrink away when closed |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
@@ -73,7 +73,21 @@ cmake --build build
 sudo cmake --install build
 ```
 
-Frosted windows need a compositor with blur. Apps that render video, games
+Frosted windows need a compositor with blur. The glass is thin, so it relies on
+the blur to dim and saturate what is behind it. With Better Blur DX, set this
+in the `[Effect-better-blur-dx]` group of `~/.config/kwinrc`:
+
+```ini
+BlurStrength=9
+Brightness=70
+Saturation=160
+ForceContrastParams=true
+RefractionStrength=12
+RefractionEdgeSize=20
+RefractionCornerRadius=20
+```
+
+Apps that render video, games
 or GL are excluded (`FrostedWindowsExclude` in `~/.config/qdrntrc`).
 
 ## Targets
