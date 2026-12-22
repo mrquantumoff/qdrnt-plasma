@@ -5845,9 +5845,6 @@ bool Style::drawComboBoxLabelControl(const QStyleOption *option, QPainter *paint
     if (!comboBoxOption) {
         return false;
     }
-    if (comboBoxOption->editable) {
-        return false;
-    }
 
     // need to alter palette for focused buttons
     const State &state(option->state);
@@ -5892,9 +5889,6 @@ bool Style::drawComboBoxLabelControl(const QStyleOption *option, QPainter *paint
             auto iconRect(editRect);
             iconRect.setWidth(cb->iconSize.width() + 4);
             iconRect = alignedRect(cb->direction, Qt::AlignLeft | Qt::AlignVCenter, iconRect.size(), editRect);
-            if (cb->editable) {
-                painter->fillRect(iconRect, option->palette.brush(QPalette::Base));
-            }
             proxy()->drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
 
             if (cb->direction == Qt::RightToLeft) {
