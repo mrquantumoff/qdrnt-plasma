@@ -91,6 +91,7 @@ void TaskIndicators::setMagnification(int percent)
     for (auto dock : std::as_const(_lists)) {
         dock->setProperty("zoom", _zoom);
     }
+    placeToolTip();
 }
 
 void TaskIndicators::watch(QQuickWindow *window)
@@ -110,27 +111,12 @@ void TaskIndicators::watch(QQuickWindow *window)
     timer->setInterval(1000);
     connect(timer, &QTimer::timeout, this, [this, window] {
         scan(window->contentItem());
-        follow(window);
     });
     connect(window, &QQuickWindow::afterAnimating, timer, [timer] {
         if (!timer->isActive()) {
             timer->start();
         }
     });
-}
-
-void TaskIndicators::follow(QQuickWindow *panel)
-{
-    for (auto dock : std::as_const(_lists)) {
-        if (dock->property("panel").value<QObject *>() != panel) {
-            continue;
-        }
-        dock->setProperty("pixelRatio", panel->devicePixelRatio());
-        const auto stage = dock->property("stage").value<QQuickWindow *>();
-        if (stage && stage->screen() != panel->screen()) {
-            stage->setScreen(panel->screen());
-        }
-    }
 }
 
 void TaskIndicators::scan(QQuickItem *item)
@@ -183,6 +169,9 @@ void TaskIndicators::attach(QQuickItem *frame)
             return;
         }
         dock->setParent(list);
+        if (const auto stage = dock->property("stage").value<QQuickWindow *>()) {
+            stage->setParent(frame->window());
+        }
         _lists.insert(list, dock);
         connect(list, &QObject::destroyed, this, [this](QObject *gone) {
             _lists.remove(gone);

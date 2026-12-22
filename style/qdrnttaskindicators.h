@@ -22,7 +22,7 @@ A Plasma style is made of still SVGs and the task manager is compiled into
 Plasma, so neither can animate the line under a running app or the icon above it. This style is
 loaded into plasmashell for its menus anyway: here it finds the task manager's
 cells in the panels and puts a live indicator into each. Where it finds none, the
-line of the SVG stays. The magnified icons are on a window of their own, see Dock.qml.
+line of the SVG stays. The magnified icons are on a window inside the panel's, see Dock.qml.
 */
 class TaskIndicators : public QObject
 {
@@ -44,8 +44,6 @@ private:
     //* tells a panel's docks where the pointer is, or that it left
     void point(QObject *panel, const QMouseEvent *event);
     void watch(QQuickWindow *window);
-    //* docks are drawn on the screen of their panel, at its scale
-    void follow(QQuickWindow *panel);
     void scan(QQuickItem *item);
     void attach(QQuickItem *frame);
 
