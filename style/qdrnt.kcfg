@@ -46,8 +46,9 @@
       <default>true</default>
     </entry>
 
+    <!-- qdrnt: 0 = every frame; springs need the in-between values -->
     <entry name="AnimationSteps" type = "Int">
-       <default>10</default>
+       <default>0</default>
     </entry>
 
     <entry name="AnimationsDuration" type="Int">

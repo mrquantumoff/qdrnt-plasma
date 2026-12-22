@@ -34,6 +34,15 @@ public:
         return state() == Animation::Running;
     }
 
+    //* qdrnt: run from wherever the value is now, so an interrupted spring turns around without a jump
+    void runTo(qreal from, qreal to)
+    {
+        stop();
+        setStartValue(from);
+        setEndValue(to);
+        start();
+    }
+
     //* restart
     void restart()
     {

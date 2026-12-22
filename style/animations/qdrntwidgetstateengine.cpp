@@ -26,7 +26,9 @@ bool WidgetStateEngine::registerWidget(QObject *target, AnimationModes modes)
         _enableData.insert(target, new EnableData(this, target, duration()), enabled());
     }
     if (modes & AnimationPressed && !_pressedData.contains(target)) {
-        _pressedData.insert(target, new WidgetStateData(this, target, duration()), enabled());
+        auto data = new WidgetStateData(this, target, duration() * Spring::PopDuration / Spring::Duration);
+        data->animation().data()->setEasingCurve(Spring::pop());
+        _pressedData.insert(target, data, enabled());
     }
 
     // connect destruction signal

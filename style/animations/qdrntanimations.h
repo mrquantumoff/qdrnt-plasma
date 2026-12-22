@@ -10,6 +10,7 @@
 #include "qdrntdialengine.h"
 #include "qdrntheaderviewengine.h"
 #include "qdrntscrollbarengine.h"
+#include "qdrntslideengine.h"
 #include "qdrntspinboxengine.h"
 #include "qdrntstackedwidgetengine.h"
 #include "qdrnttabbarengine.h"
@@ -102,6 +103,12 @@ public:
         return *_tabBarEngine;
     }
 
+    //* qdrnt: things that travel: tab pill, menu highlight, progress
+    [[nodiscard]] SlideEngine &slideEngine() const
+    {
+        return *_slideEngine;
+    }
+
     //* toolbox
     [[nodiscard]] ToolBoxEngine &toolBoxEngine() const
     {
@@ -158,6 +165,9 @@ private:
 
     //* toolbar engine
     ToolBoxEngine *_toolBoxEngine = nullptr;
+
+    //* slides
+    SlideEngine *_slideEngine = nullptr;
 
     //* keep list of existing engines
     QList<BaseEngine::Pointer> _engines;

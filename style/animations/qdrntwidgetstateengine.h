@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <algorithm>
+
 #include "qdrnt.h"
 #include "qdrntbaseengine.h"
 #include "qdrntdatamap.h"
@@ -39,7 +41,13 @@ public:
     // void* because object is just used as key for lookup
     qreal opacity(const void *object, AnimationMode mode)
     {
-        return isAnimated(object, mode) ? data(object, mode).data()->opacity() : AnimationData::OpacityInvalid;
+        return isAnimated(object, mode) ? std::clamp(data(object, mode).data()->opacity(), 0.0, 1.0) : AnimationData::OpacityInvalid;
+    }
+
+    //* qdrnt: how far the widget is into a state, 0 to 1 and a little past either end while the spring swings
+    qreal progress(const void *object, AnimationMode mode, bool state)
+    {
+        return isAnimated(object, mode) ? data(object, mode).data()->opacity() : (state ? 1.0 : 0.0);
     }
 
     //* animation mode
@@ -62,11 +70,11 @@ public:
     qreal frameOpacity(const QObject *object)
     {
         if (isAnimated(object, AnimationEnable)) {
-            return data(object, AnimationEnable).data()->opacity();
+            return opacity(object, AnimationEnable);
         } else if (isAnimated(object, AnimationFocus)) {
-            return data(object, AnimationFocus).data()->opacity();
+            return opacity(object, AnimationFocus);
         } else if (isAnimated(object, AnimationHover)) {
-            return data(object, AnimationHover).data()->opacity();
+            return opacity(object, AnimationHover);
         } else {
             return AnimationData::OpacityInvalid;
         }
@@ -92,11 +100,11 @@ public:
     qreal buttonOpacity(const QObject *object)
     {
         if (isAnimated(object, AnimationEnable)) {
-            return data(object, AnimationEnable).data()->opacity();
+            return opacity(object, AnimationEnable);
         } else if (isAnimated(object, AnimationHover)) {
-            return data(object, AnimationHover).data()->opacity();
+            return opacity(object, AnimationHover);
         } else if (isAnimated(object, AnimationFocus)) {
-            return data(object, AnimationFocus).data()->opacity();
+            return opacity(object, AnimationFocus);
         } else {
             return AnimationData::OpacityInvalid;
         }
@@ -119,7 +127,7 @@ public:
         _hoverData.setDuration(value);
         _focusData.setDuration(value);
         _enableData.setDuration(value);
-        _pressedData.setDuration(value / 2);
+        _pressedData.setDuration(value * Spring::PopDuration / Spring::Duration);
     }
 
 public Q_SLOTS:

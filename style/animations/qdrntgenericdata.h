@@ -56,6 +56,13 @@ public:
         setDirty();
     }
 
+protected:
+    //* qdrnt: set the resting value without asking for a repaint
+    void initializeOpacity(qreal value)
+    {
+        _opacity = value;
+    }
+
 private:
     //* animation handling
     Animation::Pointer _animation;

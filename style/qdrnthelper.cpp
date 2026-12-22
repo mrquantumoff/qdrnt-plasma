@@ -374,8 +374,9 @@ QPalette Helper::disabledPalette(const QPalette &source, qreal ratio) const
 //____________________________________________________________________
 QColor Helper::alphaColor(QColor color, qreal alpha) const
 {
-    if (alpha >= 0 && alpha < 1.0) {
-        color.setAlphaF(alpha * color.alphaF());
+    // qdrnt: springs swing below 0; AnimationData::OpacityInvalid (-1) still means "leave it"
+    if (alpha > -0.9 && alpha < 1.0) {
+        color.setAlphaF(std::max(alpha, 0.0) * color.alphaF());
     }
     return color;
 }

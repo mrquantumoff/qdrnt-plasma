@@ -35,6 +35,7 @@ Animations::Animations()
     _toolButtonEngine = new WidgetStateEngine(this);
     _spinBoxEngine = new SpinBoxEngine(this);
     _toolBoxEngine = new ToolBoxEngine(this);
+    _slideEngine = new SlideEngine(this);
 
     registerEngine(_headerViewEngine = new HeaderViewEngine(this));
     registerEngine(_widgetStateEngine = new WidgetStateEngine(this));
@@ -60,18 +61,26 @@ void Animations::setupEngines()
     _spinBoxEngine->setEnabled(animationsEnabled);
     _toolBoxEngine->setEnabled(animationsEnabled);
 
-    _widgetEnabilityEngine->setDuration(animationsDuration);
-    _comboBoxEngine->setDuration(animationsDuration);
-    _toolButtonEngine->setDuration(animationsDuration);
     _spinBoxEngine->setDuration(animationsDuration);
     _stackedWidgetEngine->setDuration(animationsDuration);
     _toolBoxEngine->setDuration(animationsDuration);
+
+    // qdrnt: Plasma's animation speed is relative to 100 ms fades; springs need longer to settle
+    const auto springDuration = [animationsDuration](int duration) {
+        return animationsDuration * duration / 100;
+    };
+    for (BaseEngine *engine : std::initializer_list<BaseEngine *>{_widgetEnabilityEngine, _comboBoxEngine, _toolButtonEngine, _slideEngine}) {
+        engine->setDuration(springDuration(Spring::Duration));
+    }
+    _slideEngine->setEnabled(animationsEnabled);
 
     // registered engines
     for (const BaseEngine::Pointer &engine : std::as_const(_engines)) {
         engine.data()->setEnabled(animationsEnabled);
         engine.data()->setDuration(animationsDuration);
     }
+    _widgetStateEngine->setDuration(springDuration(Spring::Duration));
+    _inputWidgetEngine->setDuration(springDuration(Spring::Duration));
 
     // stacked widget transition has an extra flag for animations
     _stackedWidgetEngine->setEnabled(animationsEnabled && StyleConfigData::stackedWidgetTransitionsEnabled());
@@ -209,6 +218,7 @@ void Animations::unregisterWidget(QObject *widget) const
     _spinBoxEngine->unregisterWidget(widget);
     _comboBoxEngine->unregisterWidget(widget);
     _busyIndicatorEngine->unregisterWidget(widget);
+    _slideEngine->unregisterWidget(widget);
 
     // the following allows some optimization of widget unregistration
     // it assumes that a widget can be registered atmost in one of the

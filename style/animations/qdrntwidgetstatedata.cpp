@@ -14,6 +14,7 @@ bool WidgetStateData::updateState(bool value)
     if (!_initialized) {
         _state = value;
         _initialized = true;
+        initializeOpacity(value ? 1.0 : 0.0);
         return false;
 
     } else if (_state == value) {
@@ -21,10 +22,7 @@ bool WidgetStateData::updateState(bool value)
 
     } else {
         _state = value;
-        animation().data()->setDirection(_state ? Animation::Forward : Animation::Backward);
-        if (!animation().data()->isRunning()) {
-            animation().data()->start();
-        }
+        animation().data()->runTo(opacity(), _state ? 1.0 : 0.0);
         return true;
     }
 }

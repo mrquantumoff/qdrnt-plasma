@@ -7,6 +7,7 @@
 #pragma once
 
 #include "qdrntgenericdata.h"
+#include "qdrntspring.h"
 
 namespace Qdrnt
 {
@@ -22,6 +23,7 @@ public:
         , _initialized(false)
         , _state(state)
     {
+        animation().data()->setEasingCurve(Spring::snappy());
     }
 
     //* destructor

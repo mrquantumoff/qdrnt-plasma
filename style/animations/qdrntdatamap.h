@@ -29,6 +29,10 @@ public:
         if (value) {
             value.data()->setEnabled(enabled);
         }
+        // qdrnt: find() caches misses too
+        if (key == _lastKey) {
+            _lastValue = value;
+        }
         return QMap<Key, Value>::insert(key, value);
     }
 
