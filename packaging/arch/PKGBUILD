@@ -1,12 +1,12 @@
 # Builds the working tree this PKGBUILD sits in: makepkg -si in packaging/arch
 pkgname=qdrnt-plasma
-pkgver=0.4.0
+pkgver=0.5.0
 pkgrel=1
 pkgdesc="qdrnt Glass: an adaptive Plasma theme (application style, window decoration, Plasma style, global theme)"
 arch=(x86_64)
 license=(GPL-3.0-or-later GPL-2.0-or-later MIT)
 depends=(qt6-base qt6-declarative qt6-svg kdecoration frameworkintegration kcmutils kcolorscheme
-         kconfig kcoreaddons kguiaddons ki18n kiconthemes kwindowsystem
+         kconfig kcoreaddons kguiaddons ki18n kiconthemes kwindowsystem layer-shell-qt
          python libvips papirus-icon-theme)
 makedepends=(cmake extra-cmake-modules ninja)
 optdepends=('kwin-effects-better-blur-dx: stronger, configurable blur behind glass')
