@@ -218,7 +218,8 @@ def shape(prefix: str, r: float, ox: float, oy: float, *, fill: Paint | None = N
             edge("left", X[0], Y[1], r, c, (X[0], Y[1], w, c)),
             edge("right", X[2], Y[1], r, c, (X[2] + r - w, Y[1], w, c)),
             edge("center", X[1], Y[1], c, c, None)]
-    m = r * 0.6 if margin is None else margin
+    # an empty hint can count as missing, and then the border width is the margin
+    m = max(r * 0.6 if margin is None else margin, 0.001)
     hx = ox + 2 * r + c + 2
     out += [_hint(pre + "hint-top-margin", hx, oy, 1, m), _hint(pre + "hint-bottom-margin", hx + 2, oy, 1, m),
             _hint(pre + "hint-left-margin", hx, oy + m + 2, m, 1), _hint(pre + "hint-right-margin", hx, oy + m + 4, m, 1)]
@@ -355,20 +356,24 @@ def controls() -> dict[str, str]:
     files: dict[str, str] = {}
     pill = 14  # pill radius for controls ~28-36 px tall
 
+    # Plasma grows these overlays outwards by their own margins, so a non-zero
+    # margin detaches the ring from the control it belongs to
+    overlay = dict(margin=0)
+
     files["widgets/button"] = svg(grid(
         ("normal", pill, dict(fill=(TEXT, 0.10), margin=6)),
         ("pressed", pill, dict(fill=(ACCENT, 0.32), margin=6)),
-        ("hover", pill, dict(fill=(ACCENT, 0.10), ring=(ACCENT, 0.75), margin=6)),
-        ("focus", pill, dict(ring=(ACCENT, 1.0), ring_w=2, margin=6)),
+        ("hover", pill, dict(fill=(ACCENT, 0.10), ring=(ACCENT, 0.75), **overlay)),
+        ("focus", pill, dict(ring=(ACCENT, 1.0), ring_w=2, **overlay)),
         ("toolbutton-hover", pill, dict(fill=(TEXT, 0.10), margin=6)),
         ("toolbutton-pressed", pill, dict(fill=(ACCENT, 0.28), margin=6)),
-        ("toolbutton-focus", pill, dict(ring=(ACCENT, 1.0), ring_w=2, margin=6)),
+        ("toolbutton-focus", pill, dict(ring=(ACCENT, 1.0), ring_w=2, **overlay)),
     ))
     files["widgets/lineedit"] = svg(_hint("hint-focus-over-base", 880, 0, 1, 1) + grid(
         ("base", pill, dict(fill=(TEXT, 0.08), margin=8)),
-        ("hover", pill, dict(ring=(TEXT, 0.20), ring_w=1, margin=8)),
-        ("focus", pill, dict(ring=(ACCENT, 1.0), ring_w=2, margin=8)),
-        ("focusframe", pill, dict(ring=(ACCENT, 1.0), ring_w=2, margin=8)),
+        ("hover", pill, dict(ring=(TEXT, 0.20), ring_w=1, **overlay)),
+        ("focus", pill, dict(ring=(ACCENT, 1.0), ring_w=2, **overlay)),
+        ("focusframe", pill, dict(ring=(ACCENT, 1.0), ring_w=2, **overlay)),
     ))
     item = dict(margin=6)
     files["widgets/viewitem"] = svg(grid(
