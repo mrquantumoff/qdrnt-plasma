@@ -487,6 +487,9 @@ private:
     static QColor glass(QColor color);
 
     //* qdrnt: docks at the sides of a window
+    bool isFileArea(const QAbstractScrollArea *scrollArea) const;
+    static QWidget *fileCanvas(const QAbstractScrollArea *scrollArea);
+    void placeStatusBubble(QWidget *bubble) const;
     static bool isSidebar(const QDockWidget *dockWidget);
 
     //* qdrnt: tab bars drawn as a segmented control

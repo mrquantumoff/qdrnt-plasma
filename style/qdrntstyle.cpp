@@ -227,6 +227,9 @@ ToolButtonMenuArrowStyle toolButtonMenuArrowStyle(const QStyleOption *option)
 
 namespace Qdrnt
 {
+//* Dolphin's status bubble is this much lower than its widget, above and below
+static constexpr int StatusBubbleInset = 3;
+
 //______________________________________________________________
 Style::Style()
     : _helper(std::make_shared<Helper>(StyleConfigData::self()->sharedConfig()))
@@ -383,6 +386,13 @@ void Style::polish(QWidget *widget)
 
     } else if (widget->parent() && widget->parent()->inherits("QComboBoxListView")) {
         widget->setAutoFillBackground(false);
+
+    } else if (widget->inherits("DolphinStatusBar")) {
+        // qdrnt: no square of window colour behind the bubble, see drawFramePrimitive
+        QPalette palette;
+        palette.setColor(QPalette::Window, Qt::transparent);
+        widget->setPalette(palette);
+        addEventFilter(widget);
 
     } else if (widget->inherits("KTextEditor::View") || widget->inherits("KUrlNavigator")) {
         addEventFilter(widget);
@@ -550,6 +560,24 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
 
     // add event filter, to make sure proper background is rendered behind scrollbars
     addEventFilter(scrollArea);
+
+    // qdrnt: the card with Dolphin's files is painted by the container, with the gap the sidebar card has
+    if (isFileArea(scrollArea)) {
+        scrollArea->setFrameShape(QFrame::NoFrame);
+        // on the view's container, so that its floating status bubble moves along
+        auto host = scrollArea->parentWidget();
+        if (host && host->parentWidget() && host->parentWidget()->inherits("DolphinViewContainer")) {
+            host = host->parentWidget();
+        }
+        if (const auto layout = host ? host->layout() : nullptr) {
+            layout->setContentsMargins(0, 2, Metrics::Frame_CardGap, Metrics::Frame_CardGap);
+        }
+        scrollArea->viewport()->setAutoFillBackground(false);
+        if (auto canvas = fileCanvas(scrollArea)) {
+            canvas->setAutoFillBackground(false);
+            addEventFilter(canvas);
+        }
+    }
 
     // force side panels as flat, on option
     if (scrollArea->inherits("KDEPrivate::KPageListView") || scrollArea->inherits("KDEPrivate::KPageTreeView")) {
@@ -1770,6 +1798,21 @@ bool Style::eventFilter(QObject *object, QEvent *event)
     if (object->isWidgetType()) {
         QWidget *widget = static_cast<QWidget *>(object);
 
+        if ((event->type() == QEvent::Move || event->type() == QEvent::Resize || event->type() == QEvent::Show) && widget->inherits("DolphinStatusBar")) {
+            placeStatusBubble(widget);
+            return false;
+        }
+
+        // qdrnt: Dolphin turns the square fill of its files back on with every change of colours
+        if (event->type() == QEvent::Paint && widget->autoFillBackground()) {
+            const auto view = widget->parentWidget();
+            const auto scrollArea = view ? qobject_cast<QAbstractScrollArea *>(view->parentWidget()) : nullptr;
+            if (scrollArea && isFileArea(scrollArea) && fileCanvas(scrollArea) == widget) {
+                widget->setAutoFillBackground(false);
+                scrollArea->update();
+            }
+        }
+
         // qdrnt: the first arrow keeps clear of the pill's round end. The location bar brings its own pill
         if (widget->inherits("KUrlNavigator") && (event->type() == QEvent::Show || event->type() == QEvent::LayoutRequest)) {
             const auto editor = widget->findChild<QComboBox *>();
@@ -1861,6 +1904,19 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
         auto scrollArea(qobject_cast<QAbstractScrollArea *>(widget));
         QWidget *viewport;
         if (!(scrollArea && (viewport = scrollArea->viewport()))) {
+            break;
+        }
+
+        // qdrnt: Dolphin's files lie on a matte card, beside the sidebar's
+        if (const auto canvas = isFileArea(scrollArea) ? fileCanvas(scrollArea) : nullptr) {
+            QPainter painter(scrollArea);
+            painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());
+            _helper->renderPill(&painter,
+                                QRectF(scrollArea->contentsRect()),
+                                canvas->palette().color(canvas->backgroundRole()),
+                                QColor(),
+                                0,
+                                Metrics::Frame_CardRadius);
             break;
         }
 
@@ -2005,6 +2061,49 @@ bool Style::eventFilterComboBoxContainer(QWidget *widget, QEvent *event)
 }
 
 //____________________________________________________________________________
+bool Style::isFileArea(const QAbstractScrollArea *scrollArea) const
+{
+    // the sidebar's places are such a container too
+    return scrollArea->inherits("KItemListContainer") && !hasParent(scrollArea, "QDockWidget");
+}
+
+//____________________________________________________________________________
+QWidget *Style::fileCanvas(const QAbstractScrollArea *scrollArea)
+{
+    // a graphics view inside the container, whose own viewport has the fill
+    const auto view = qobject_cast<QAbstractScrollArea *>(scrollArea->viewport());
+    return view ? view->viewport() : nullptr;
+}
+
+//____________________________________________________________________________
+void Style::placeStatusBubble(QWidget *bubble) const
+{
+    // Dolphin's layout puts it right into the corner of the card. Keep it as far from the side as from the bottom
+    const auto host = bubble->parentWidget();
+    if (!host) {
+        return;
+    }
+    const auto areas = host->findChildren<QAbstractScrollArea *>();
+    for (const auto area : areas) {
+        if (!isFileArea(area)) {
+            continue;
+        }
+        const QRect card(area->mapTo(host, QPoint()), area->size());
+        // a status bar as wide as the window is none
+        if (bubble->width() >= card.width() || bubble->geometry().top() > card.bottom()) {
+            return;
+        }
+        constexpr int gap = Metrics::Frame_CardGap;
+        const int x = bubble->layoutDirection() == Qt::RightToLeft ? card.right() + 1 - gap - bubble->width() : card.left() + gap;
+        const QPoint place(x, card.bottom() + 1 - gap + StatusBubbleInset - bubble->height());
+        if (bubble->pos() != place) {
+            bubble->move(place);
+        }
+        return;
+    }
+}
+
+//____________________________________________________________________________
 bool Style::isSidebar(const QDockWidget *dockWidget)
 {
     const auto window = qobject_cast<QMainWindow *>(dockWidget->parentWidget());
@@ -2019,7 +2118,7 @@ bool Style::isSidebar(const QDockWidget *dockWidget)
 bool Style::eventFilterDockWidget(QDockWidget *dockWidget, QEvent *event)
 {
     // qdrnt: sidebars are inset cards, a little lighter than the window
-    constexpr int gap = 6;
+    constexpr int gap = Metrics::Frame_CardGap;
     if (event->type() == QEvent::Show || event->type() == QEvent::Resize || event->type() == QEvent::WindowStateChange) {
         constexpr int margin = gap + 4;
         const QMargins margins = isSidebar(dockWidget) ? QMargins(margin, 6, margin, margin) : QMargins();
@@ -4065,6 +4164,12 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
     // copy palette and rect
     const auto &palette(option->palette);
     const auto &rect(option->rect);
+
+    // qdrnt: Dolphin's status bubble floats in the corner of the card with the files
+    if (widget && widget->inherits("DolphinStatusBar")) {
+        _helper->renderPill(painter, QRectF(widget->rect()).adjusted(0, StatusBubbleInset, 0, -StatusBubbleInset), _helper->inputBackgroundColor(widget->window()->palette()));
+        return true;
+    }
 
     // copy state
     const State &state(option->state);
@@ -7449,8 +7554,13 @@ bool Style::drawDockWidgetTitleControl(const QStyleOption *option, QPainter *pai
 }
 
 //______________________________________________________________
-bool Style::drawSplitterControl(const QStyleOption *option, QPainter *painter, [[maybe_unused]] const QWidget *widget) const
+bool Style::drawSplitterControl(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
+    // qdrnt: what stands beside each other in Dolphin's split view are cards and pills, set apart by a gap
+    if (widget && (widget->inherits("DolphinTabPageSplitter") || hasParent(widget, "QToolBar"))) {
+        return true;
+    }
+
     painter->setBrush(_helper->separatorColor(option->palette));
     painter->setPen(Qt::NoPen);
     painter->drawRect(option->rect);

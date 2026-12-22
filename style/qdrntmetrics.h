@@ -41,6 +41,7 @@ struct Metrics {
     static constexpr int Frame_FrameWidth = 2;
     static constexpr int Frame_FrameRadius = 8; // qdrnt: rounder cards and frames
     static constexpr int Frame_CardRadius = 16; // qdrnt: group boxes as matte cards
+    static constexpr int Frame_CardGap = 6; // qdrnt: between a card and the window edge
     static constexpr int Frame_CardPadding = 8; // qdrnt: on top of the layout's own margin
     static constexpr int Frame_ViewRadius = 14; // qdrnt: lists and editors
     static constexpr int Frame_ViewWidth = 5; // qdrnt: keeps a square viewport inside those corners
