@@ -1,7 +1,7 @@
 # Builds the working tree this PKGBUILD sits in: makepkg -si in packaging/arch
 pkgname=qdrnt-plasma
 pkgver=0.1.0
-pkgrel=4
+pkgrel=5
 pkgdesc="qdrnt Glass: an adaptive Plasma theme (application style, window decoration, Plasma style, global theme)"
 arch=(x86_64)
 license=(GPL-3.0-or-later GPL-2.0-or-later MIT)

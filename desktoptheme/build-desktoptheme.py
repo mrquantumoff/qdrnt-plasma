@@ -99,41 +99,51 @@ def frame(radius: float, alpha: float, margin: float, *, rim: float = 0.10,
 
 
 def _shadow(s: float, alpha: float, r: float, ox: float, oy: float, prefix: str) -> list[str]:
-    """A soft drop shadow: corner tiles are radial, edges linear, all fading out."""
+    """A soft drop shadow: corner tiles are radial, edges linear, all fading out.
+
+    KWin draws the shadow underneath the window too, and glass lets it show as a
+    dark band along the edge. So the tiles reach `r` under the window, enough to
+    follow its rounded corners, but stay empty there."""
     p = prefix + "shadow-"
     base = oy + 400
     grad = []
     out = []
-    stops = (f'<stop offset="0" stop-color="#000" stop-opacity="{alpha:.3f}"/>'
-             f'<stop offset="0.45" stop-color="#000" stop-opacity="{alpha * 0.35:.3f}"/>'
-             f'<stop offset="1" stop-color="#000" stop-opacity="0"/>')
-    k = 2 * s  # corner tile: the shadow plus an inset under the window
-    for name, (cx, cy) in {"topleft": (k, k), "topright": (0, k), "bottomleft": (k, 0), "bottomright": (0, 0)}.items():
-        x = ox + {"topleft": 0, "topright": 40, "bottomleft": 0, "bottomright": 40}[name] * 4
-        y = base + {"topleft": 0, "topright": 0, "bottomleft": 1, "bottomright": 1}[name] * (k + 20)
+    k = s + r  # tile size: the shadow plus the empty part under the window
+    cut = r - 0.5  # half a pixel under the rim, so no light seam shows
+
+    def stops(start: float) -> str:
+        # full strength at the window's edge (`start`), gone at the tile's end
+        return "".join(f'<stop offset="{start + (1 - start) * t:.4f}" stop-color="#000" stop-opacity="{alpha * o:.3f}"/>'
+                       for t, o in ((0, 1), (0.44, 0.35), (1, 0)))
+
+    for name, (sx, sy) in {"topleft": (-1, -1), "topright": (1, -1), "bottomleft": (-1, 1), "bottomright": (1, 1)}.items():
+        x = ox + (0 if sx < 0 else k + 20)
+        y = base + (0 if sy < 0 else k + 20)
+        # the arc's centre: the tile corner that lies under the window
+        cx, cy = x + (k if sx < 0 else 0), y + (k if sy < 0 else 0)
         gid = f"{prefix}sg-{name}"
-        grad.append(f'<radialGradient id="{gid}" gradientUnits="userSpaceOnUse" cx="{x + cx}" cy="{y + cy}" r="{k}">'
-                    f'<stop offset="0" stop-color="#000" stop-opacity="{alpha:.3f}"/>'
-                    f'<stop offset="0.5" stop-color="#000" stop-opacity="{alpha:.3f}"/>'
-                    f'<stop offset="0.72" stop-color="#000" stop-opacity="{alpha * 0.35:.3f}"/>'
-                    f'<stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>')
-        out.append(_tile(p + name, x, y, k, k, f'<rect x="{x}" y="{y}" width="{k}" height="{k}" fill="url(#{gid})"/>'))
+        grad.append(f'<radialGradient id="{gid}" gradientUnits="userSpaceOnUse" cx="{cx}" cy="{cy}" r="{k}">'
+                    f'{stops(r / k)}</radialGradient>')
+        sweep = 1 if sx * sy < 0 else 0
+        out.append(_tile(p + name, x, y, k, k,
+                         f'<path fill="url(#{gid})" d="M{cx + sx * cut},{cy} H{cx + sx * k} V{cy + sy * k} H{cx} '
+                         f'V{cy + sy * cut} A{cut},{cut} 0 0 {sweep} {cx + sx * cut},{cy} Z"/>'))
     ex = ox + 400
-    for name, (x1, y1, x2, y2, w, h) in {
-        "top": (0, 1, 0, 0, 10, k), "bottom": (0, 0, 0, 1, 10, k),
-        "left": (1, 0, 0, 0, k, 10), "right": (0, 0, 1, 0, k, 10),
-    }.items():
-        x, y = ex, base + {"top": 0, "bottom": 1, "left": 2, "right": 3}[name] * (k + 20)
+    w = k - cut  # the visible part of an edge tile
+    for i, (name, (x1, y1, x2, y2)) in enumerate({
+        "top": (0, 1, 0, 0), "bottom": (0, 0, 0, 1), "left": (1, 0, 0, 0), "right": (0, 0, 1, 0),
+    }.items()):
+        x, y = ex, base + i * (k + 20)
         gid = f"{prefix}sg-{name}"
-        # edges: opaque for the inset half, then the fade
         grad.append(f'<linearGradient id="{gid}" gradientUnits="objectBoundingBox" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">'
-                    f'<stop offset="0" stop-color="#000" stop-opacity="{alpha:.3f}"/>'
-                    f'<stop offset="0.5" stop-color="#000" stop-opacity="{alpha:.3f}"/>'
-                    f'<stop offset="0.72" stop-color="#000" stop-opacity="{alpha * 0.35:.3f}"/>'
-                    f'<stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>')
-        out.append(_tile(p + name, x, y, w, h, f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="url(#{gid})"/>'))
-    out.append(_tile(p + "center", ex + 100, base, 10, 10, f'<rect x="{ex + 100}" y="{base}" width="10" height="10" fill="#000" fill-opacity="{alpha:.3f}"/>'))
-    # the shadow extends `s` beyond the window and sits `s` underneath it
+                    f'{stops((r - cut) / w)}</linearGradient>')
+        tw, th, bx, by, bw, bh = {
+            "top": (10, k, x, y, 10, w), "bottom": (10, k, x, y + cut, 10, w),
+            "left": (k, 10, x, y, w, 10), "right": (k, 10, x + cut, y, w, 10),
+        }[name]
+        out.append(_tile(p + name, x, y, tw, th, f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="url(#{gid})"/>'))
+    out.append(_tile(p + "center", ex + 100, base, 10, 10))
+    # the shadow extends `s` beyond the window
     hx = ex + 140
     for i, side in enumerate(("top", "bottom")):
         out.append(_hint(f"{p}hint-{side}-margin", hx + 2 * i, base, 1, s))
