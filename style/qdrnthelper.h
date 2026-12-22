@@ -200,7 +200,7 @@ public:
     void renderFocusLine(QPainter *, const QRectF &, const QColor &) const;
 
     //* generic frame
-    void renderFrame(QPainter *, const QRectF &, const QColor &color, const QColor &outline = QColor()) const;
+    void renderFrame(QPainter *, const QRectF &, const QColor &color, const QColor &outline = QColor(), qreal radius = Metrics::Frame_FrameRadius) const;
 
     //* generic frame, with separators only on the side
     void renderFrameWithSides(QPainter *, const QRectF &, const QColor &color, Qt::Edges edges, const QColor &outline = QColor()) const;
@@ -214,7 +214,14 @@ public:
                          const QColor &color,
                          const QColor &outline,
                          bool roundCorners = true,
-                         Qt::Edges seamlessEdges = Qt::Edges()) const;
+                         Qt::Edges seamlessEdges = Qt::Edges(),
+                         qreal radius = Metrics::Menu_Radius) const;
+
+    //* qdrnt: the rim of a sheet of glass: light caught on the top edge, a hint of it elsewhere
+    void renderRim(QPainter *, const QRectF &, qreal radius, const QColor &light) const;
+
+    //* qdrnt: a rounded window, for the blur behind it
+    static QRegion roundedRegion(const QRectF &rect, qreal radius);
 
     QRegion menuFrameRegion(const QMenu *widget);
 

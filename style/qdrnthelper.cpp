@@ -497,12 +497,11 @@ void Helper::renderFrameWithSides(QPainter *painter, const QRectF &rect, const Q
 }
 
 //______________________________________________________________________________
-void Helper::renderFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline) const
+void Helper::renderFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, qreal radius) const
 {
     painter->setRenderHint(QPainter::Antialiasing);
 
     QRectF frameRect(rect);
-    qreal radius(frameRadius(PenWidth::NoPen));
 
     // set pen
     if (outline.isValid()) {
@@ -568,7 +567,7 @@ void Helper::renderSidePanelFrame(QPainter *painter, const QRectF &rect, const Q
 }
 
 //______________________________________________________________________________
-void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, bool roundCorners, Qt::Edges seamlessEdges)
+void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, bool roundCorners, Qt::Edges seamlessEdges, qreal radius)
     const
 {
     painter->save();
@@ -590,26 +589,20 @@ void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor
         painter->setRenderHint(QPainter::Antialiasing);
         QRectF frameRect(rect);
 
-        qreal radius(Metrics::Menu_Radius);
-
         frameRect.adjust( //
             seamlessEdges.testFlag(Qt::LeftEdge) ? -radius : 0,
             seamlessEdges.testFlag(Qt::TopEdge) ? -radius : 0,
             seamlessEdges.testFlag(Qt::RightEdge) ? radius : 0,
             seamlessEdges.testFlag(Qt::BottomEdge) ? radius : 0);
 
-        // set pen
-        if (outline.isValid()) {
-            painter->setPen(outline);
-            frameRect = strokedRect(frameRect);
-            radius = frameRadiusForNewPenWidth(radius, PenWidth::Frame);
-
-        } else {
-            painter->setPen(Qt::NoPen);
-        }
-
-        // render
+        painter->setPen(Qt::NoPen);
         painter->drawRoundedRect(frameRect, radius, radius);
+
+        // qdrnt: the fill may replace what's under it, the rim is light on top
+        if (outline.isValid()) {
+            painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
+            renderRim(painter, frameRect, radius, outline);
+        }
 
     } else {
         painter->setRenderHint(QPainter::Antialiasing, false);
@@ -633,6 +626,26 @@ void Helper::renderMenuFrame(QPainter *painter, const QRectF &rect, const QColor
     }
 
     painter->restore();
+}
+
+void Helper::renderRim(QPainter *painter, const QRectF &rect, qreal radius, const QColor &light) const
+{
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    QLinearGradient gradient(rect.topLeft(), QPointF(rect.left(), rect.top() + std::min(radius, rect.height() / 2)));
+    gradient.setColorAt(0, alphaColor(light, 0.16));
+    gradient.setColorAt(1, alphaColor(light, 0.07));
+    painter->setBrush(Qt::NoBrush);
+    painter->setPen(QPen(gradient, PenWidth::Frame));
+    painter->drawRoundedRect(strokedRect(rect), radius - 0.5, radius - 0.5);
+    painter->restore();
+}
+
+QRegion Helper::roundedRegion(const QRectF &rect, qreal radius)
+{
+    QPainterPath path;
+    path.addRoundedRect(rect, radius, radius);
+    return QRegion(path.toFillPolygon().toPolygon());
 }
 
 QRegion Helper::menuFrameRegion(const QMenu *widget)

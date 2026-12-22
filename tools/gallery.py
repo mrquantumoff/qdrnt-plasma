@@ -116,7 +116,7 @@ def render(args) -> None:
     from PyQt6.QtGui import QAction, QColor, QIcon, QImage, QPainter, QPixmap
     from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGroupBox, QHBoxLayout, QLabel,
                                  QLineEdit, QListView, QListWidget, QListWidgetItem, QMainWindow, QMenu,
-                                 QProgressBar, QPushButton, QRadioButton, QSlider, QSpinBox, QTabBar, QToolBar,
+                                 QProgressBar, QPushButton, QRadioButton, QSlider, QSpinBox, QTabBar, QTextEdit, QToolBar,
                                  QToolButton, QVBoxLayout, QWidget)
 
     # The KDE platform theme crashes under the offscreen QPA, so the palette
@@ -212,6 +212,9 @@ def render(args) -> None:
     row.addWidget(combo, 1)
     row.addWidget(spin)
     v2.addLayout(row)
+    notes = QTextEdit("Notes")
+    notes.setFixedHeight(64)
+    v2.addWidget(notes)
     seg = QTabBar()
     seg.setDocumentMode(True)
     seg.setExpanding(True)
@@ -236,7 +239,7 @@ def render(args) -> None:
     pb.setValue(68)
     v3.addWidget(pb)
     v.addWidget(g3)
-    ctl.resize(400, 600)
+    ctl.resize(400, 700)
 
     # ---- menu
     menu = QMenu()
@@ -247,6 +250,9 @@ def render(args) -> None:
     menu.addSeparator()
     menu.addAction("Rename…").setShortcut("F2")
     menu.addAction(QIcon.fromTheme("user-trash"), "Move to Trash").setShortcut("Del")
+    checked = menu.addAction("Show Hidden Files")
+    checked.setCheckable(True)
+    checked.setChecked(True)
 
     for w in (win, ctl):
         w.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)

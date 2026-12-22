@@ -40,7 +40,10 @@ struct Metrics {
     // frames
     static constexpr int Frame_FrameWidth = 2;
     static constexpr int Frame_FrameRadius = 8; // qdrnt: rounder cards and frames
-    static constexpr int Frame_CardRadius = 14; // qdrnt: group boxes as matte cards
+    static constexpr int Frame_CardRadius = 16; // qdrnt: group boxes as matte cards
+    static constexpr int Frame_CardPadding = 8; // qdrnt: on top of the layout's own margin
+    static constexpr int Frame_ViewRadius = 14; // qdrnt: lists and editors
+    static constexpr int Frame_ViewWidth = 5; // qdrnt: keeps a square viewport inside those corners
 
     // layout
     static constexpr int Layout_TopLevelMarginWidth = 10;
@@ -53,9 +56,9 @@ struct Metrics {
 
     // menu items
     static constexpr int Menu_FrameWidth = 5; // qdrnt: room between the rounded menu and its pill items
-    static constexpr int Menu_Radius = 18;
+    static constexpr int Menu_Radius = 20;
     static constexpr int MenuItem_MarginWidth = 4;
-    static constexpr int MenuItem_HighlightGap = 4;
+    static constexpr int MenuItem_HighlightGap = 1;
     static constexpr int MenuItem_ExtraLeftMargin = 4;
     static constexpr int MenuItem_MarginHeight = 4;
     static constexpr int MenuItem_ItemSpacing = 2;
@@ -149,7 +152,8 @@ struct Metrics {
     static constexpr int ToolBox_TabMarginWidth = 8;
 
     // tooltips
-    static constexpr int ToolTip_FrameWidth = 3;
+    static constexpr int ToolTip_FrameWidth = 6;
+    static constexpr int ToolTip_Radius = 12;
 
     // list headers
     static constexpr int Header_MarginWidth = 6;
@@ -165,8 +169,8 @@ struct Metrics {
     static constexpr int ItemView_FirstItemTopMarginHeight = 2;
     static constexpr int ItemView_ItemMarginTop = 1;
     static constexpr int ItemView_ItemMarginBottom = 1;
-    static constexpr int ItemView_ItemPaddingWidth = 2;
-    static constexpr int ItemView_ItemPaddingHeight = 2;
+    static constexpr int ItemView_ItemPaddingWidth = 6; // qdrnt: clear of the pill's round ends
+    static constexpr int ItemView_ItemPaddingHeight = 4;
     static constexpr int SidePanel_ItemMarginWidth = 4;
 
     // splitter

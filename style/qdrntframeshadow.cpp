@@ -35,31 +35,9 @@ bool FrameShadowFactory::registerWidget(QWidget *widget, const std::shared_ptr<H
         return false;
     }
 
-    // check whether widget is a frame, and has the proper shape
-    bool accepted = false;
-
-    // cast to frame and check
-    QFrame *frame(qobject_cast<QFrame *>(widget));
-    if (frame) {
-        // also do not install on QSplitter
-        /*
-        due to Qt, splitters are set with a frame style that matches the condition below,
-        though no shadow should be installed, obviously
-        */
-        if (qobject_cast<QSplitter *>(widget)) {
-            return false;
-        }
-
-        // further checks on frame shape, and parent
-        if (frame->frameStyle() == (QFrame::StyledPanel | QFrame::Sunken)) {
-            accepted = true;
-        }
-
-    } else if (widget->inherits("KTextEditor::View")) {
-        accepted = true;
-    }
-
-    if (!accepted) {
+    // qdrnt: views keep their square viewport clear of the frame's round corners, so
+    // there is nothing to paint over them. The editor component has no such margin
+    if (!widget->inherits("KTextEditor::View")) {
         return false;
     }
 
@@ -302,13 +280,6 @@ void FrameShadow::updateState(bool focus, bool hover, qreal opacity, AnimationMo
 //____________________________________________________________________________________
 void FrameShadow::paintEvent(QPaintEvent *event)
 {
-    // this fixes shadows in frames that change frameStyle() after polish()
-    if (QFrame *frame = qobject_cast<QFrame *>(parentWidget())) {
-        if (frame->frameStyle() != (QFrame::StyledPanel | QFrame::Sunken)) {
-            return;
-        }
-    }
-
     const QRect parentRect(parentWidget()->contentsRect().translated(mapFromParent(QPoint(0, 0))));
     const QRect rect(parentRect.adjusted(_margins.left(), _margins.top(), _margins.right(), _margins.bottom()));
 

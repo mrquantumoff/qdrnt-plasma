@@ -6,6 +6,8 @@
 
 #include "qdrntspring.h"
 
+#include <QEvent>
+
 namespace Qdrnt
 {
 SlideData::SlideData(QObject *parent, QObject *target, int duration)
@@ -14,6 +16,15 @@ SlideData::SlideData(QObject *parent, QObject *target, int duration)
 {
     setupAnimation(_animation, "progress");
     _animation.data()->setEasingCurve(Spring::glide());
+    target->installEventFilter(this);
+}
+
+bool SlideData::eventFilter(QObject *object, QEvent *event)
+{
+    if (event->type() == QEvent::Hide) {
+        reset();
+    }
+    return AnimationData::eventFilter(object, event);
 }
 
 QRectF SlideData::current() const
@@ -61,6 +72,12 @@ QRectF SlideEngine::moveTo(const QObject *target, const QVariant &stop, const QR
         data = _data.find(target);
     }
     return data.data()->moveTo(stop, rect);
+}
+
+QRectF SlideEngine::position(const QObject *target)
+{
+    const auto data = _data.find(target);
+    return data ? data.data()->position() : QRectF();
 }
 
 void SlideEngine::reset(const QObject *target)

@@ -90,6 +90,10 @@ void BlurHelper::update(QWidget *widget) const
     QRegion region;
     if (const auto menu = qobject_cast<QMenu *>(widget)) {
         region = _helper->menuFrameRegion(menu);
+    } else if (widget->inherits("QTipLabel")) {
+        region = Helper::roundedRegion(widget->rect(), Metrics::ToolTip_Radius);
+    } else if (widget->inherits("QComboBoxPrivateContainer")) {
+        region = Helper::roundedRegion(widget->rect(), Metrics::Menu_Radius);
     }
     KWindowEffects::enableBlurBehind(widget->windowHandle(), true, region);
 

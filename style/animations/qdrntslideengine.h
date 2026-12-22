@@ -40,6 +40,15 @@ public:
     //* where the thing is now, on its way to `rect`
     QRectF moveTo(const QVariant &stop, const QRectF &rect);
 
+    //* where it is, without sending it anywhere; null if it has no place yet
+    QRectF position() const
+    {
+        return _stop.isValid() ? current() : QRectF();
+    }
+
+    //* a widget that was hidden starts afresh
+    bool eventFilter(QObject *object, QEvent *event) override;
+
     //* forget the place: the next move starts there instead of travelling to it
     void reset();
 
@@ -69,6 +78,9 @@ public:
     (the widget was resized) makes it jump.
     */
     QRectF moveTo(const QObject *target, const QVariant &stop, const QRectF &rect);
+
+    //* where the thing is now, for the parts of a widget it only passes over
+    QRectF position(const QObject *target);
 
     void reset(const QObject *target);
 

@@ -487,6 +487,26 @@ private:
      * if widget is null, check for the styleObject in option
      * return false if the widget has the mouse hover or is focused.
      */
+    //* qdrnt: a colour as see-through as menus and other popups are
+    static QColor glass(QColor color);
+
+    //* qdrnt: tab bars drawn as a segmented control
+    static bool isSegmentedTabBar(const QTabBar *tabBar, bool documentMode, bool vertical);
+
+    //* qdrnt: group boxes are cards; flat ones are just a heading
+    static bool isFlatGroupBox(const QStyleOptionGroupBox *option);
+    static int groupBoxMargin(const QStyleOptionGroupBox *option);
+    QFont groupBoxFont(const QStyleOptionGroupBox *option, const QWidget *widget) const;
+
+    //* qdrnt: the selected item of a list or an icon view; -1 is a full pill
+    static qreal selectedItemRadius(const QRectF &rect);
+    void renderSelectedItem(QPainter *painter,
+                            const QRectF &rect,
+                            const QPalette &palette,
+                            QPalette::ColorGroup group,
+                            bool mouseOver,
+                            const QAbstractItemView *view) const;
+
     //* qdrnt: what a control's animations are kept under: its widget or its Qt Quick item
     const QObject *animationKey(const QStyleOption *option, const QWidget *widget) const;
 

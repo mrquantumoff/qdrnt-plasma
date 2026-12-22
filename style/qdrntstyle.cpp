@@ -167,13 +167,14 @@ public:
         if (option.showDecorationSelected && (option.state & QStyle::State_Selected)) {
             using namespace Qdrnt;
 
+            // qdrnt: the same ring as in menus
             auto c = option.palette.brush((option.state & QStyle::State_Enabled) ? QPalette::Normal : QPalette::Disabled, HighlightColor).color();
-
-            painter->setPen(c);
-            c.setAlphaF(c.alphaF() * Metrics::Blend_Value);
+            painter->setPen(QPen(c, 1.5));
+            c.setAlphaF(c.alphaF() * 0.14);
             painter->setBrush(c);
-            auto radius = Metrics::Frame_FrameRadius - (0.5 * PenWidth::Frame);
-            painter->drawRoundedRect(QRectF(option.rect).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+            const QRectF pill = QRectF(option.rect).adjusted(1, 1, -1, -1);
+            const qreal radius = std::min<qreal>(pill.height() / 2, 16);
+            painter->drawRoundedRect(pill, radius, radius);
         }
 
         // and ask the base class to do everything else for us besides the selected/highlighted part which we just did
@@ -445,9 +446,15 @@ void Style::polish(QWidget *widget)
     } else if (widget->inherits("QComboBoxPrivateContainer")) {
         addEventFilter(widget);
         setTranslucentBackground(widget);
+        if (_helper->hasAlphaChannel(widget) && StyleConfigData::menuOpacity() < 100) {
+            _blurHelper->registerWidget(widget);
+        }
 
     } else if (widget->inherits("QTipLabel")) {
         setTranslucentBackground(widget);
+        if (_helper->hasAlphaChannel(widget) && StyleConfigData::menuOpacity() < 100) {
+            _blurHelper->registerWidget(widget);
+        }
 
     } else if (widget->inherits("KMultiTabBar")) {
         enum class Position {
@@ -712,19 +719,22 @@ int Style::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWi
 
                 if (auto grid = qobject_cast<const QGridLayout *>(layout)) {
                     if (grid->horizontalSpacing() > 0 || grid->verticalSpacing() > 0) {
-                        return Metrics::Frame_FrameWidth;
+                        return Metrics::Frame_ViewWidth;
                     }
                 }
 
                 // Add frame when scroll area is in a layout with more than an item and the
                 // layout has some spacing.
                 if (layout->spacing() > 0 && layout->count() > 1) {
-                    return Metrics::Frame_FrameWidth;
+                    return Metrics::Frame_ViewWidth;
                 }
             }
         }
 
-        if (qobject_cast<const QTabWidget *>(widget) || qobject_cast<const QTextBrowser *>(widget)) {
+        if (qobject_cast<const QTextBrowser *>(widget)) {
+            return Metrics::Frame_ViewWidth;
+        }
+        if (qobject_cast<const QTabWidget *>(widget)) {
             return Metrics::Frame_FrameWidth;
         }
 
@@ -1346,6 +1356,9 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
         painter->restore();
     }
 
+    // qdrnt: title bar, toolbar and window are one surface; only a header of another colour gets a line
+    const bool headerDiffers = widget && _toolsAreaManager->palette().color(QPalette::Active, QPalette::Window) != widget->palette().color(QPalette::Active, QPalette::Window);
+
     auto mw = qobject_cast<const QMainWindow *>(widget);
     if (mw && mw == mw->window()) {
         painter->save();
@@ -1357,8 +1370,10 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
                 painter->restore();
                 return true;
             }
-            painter->setPen(QPen(_helper->separatorColor(_toolsAreaManager->palette()), PenWidth::Frame * widget->devicePixelRatio()));
-            painter->drawLine(widget->rect().topLeft(), widget->rect().topRight());
+            if (headerDiffers) {
+                painter->setPen(QPen(_helper->separatorColor(_toolsAreaManager->palette()), PenWidth::Frame * widget->devicePixelRatio()));
+                painter->drawLine(widget->rect().topLeft(), widget->rect().topRight());
+            }
             painter->restore();
             return true;
         }
@@ -1379,8 +1394,10 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
             painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
         }
 
-        painter->setPen(_helper->separatorColor(_toolsAreaManager->palette()));
-        painter->drawLine(rect.bottomLeft(), rect.bottomRight());
+        if (headerDiffers) {
+            painter->setPen(_helper->separatorColor(_toolsAreaManager->palette()));
+            painter->drawLine(rect.bottomLeft(), rect.bottomRight());
+        }
 
         painter->restore();
     } else if (auto dialog = qobject_cast<const QDialog *>(widget)) {
@@ -1425,15 +1442,19 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
                     painter->restore();
                 }
 
-                painter->setPen(QPen(_helper->separatorColor(_toolsAreaManager->palette()), widget->devicePixelRatio()));
-                painter->drawLine(rect.bottomLeft(), rect.bottomRight());
+                if (headerDiffers) {
+                    painter->setPen(QPen(_helper->separatorColor(_toolsAreaManager->palette()), widget->devicePixelRatio()));
+                    painter->drawLine(rect.bottomLeft(), rect.bottomRight());
+                }
 
                 return true;
             }
         }
 
-        painter->setPen(QPen(_helper->separatorColor(_toolsAreaManager->palette()), PenWidth::Frame * widget->devicePixelRatio()));
-        painter->drawLine(widget->rect().topLeft(), widget->rect().topRight());
+        if (headerDiffers) {
+            painter->setPen(QPen(_helper->separatorColor(_toolsAreaManager->palette()), PenWidth::Frame * widget->devicePixelRatio()));
+            painter->drawLine(widget->rect().topLeft(), widget->rect().topRight());
+        }
     } else if (widget && widget->inherits("KMultiTabBar")) {
         enum class Position {
             Left,
@@ -1965,10 +1986,9 @@ bool Style::eventFilterComboBoxContainer(QWidget *widget, QEvent *event)
 
         const auto rect(widget->rect());
         const auto &palette(widget->palette());
-        const auto background(_helper->frameBackgroundColor(palette));
-        const auto outline(_helper->frameOutlineColor(palette));
-
         const bool hasAlpha(_helper->hasAlphaChannel(widget));
+        const auto background = hasAlpha ? glass(_helper->frameBackgroundColor(palette)) : _helper->frameBackgroundColor(palette);
+        const auto outline = palette.color(QPalette::WindowText);
         if (hasAlpha) {
             painter.setCompositionMode(QPainter::CompositionMode_Source);
         }
@@ -2860,6 +2880,34 @@ QRect Style::genericLayoutItemRect(const QStyleOption *option, const QWidget *) 
 }
 
 //______________________________________________________________
+bool Style::isFlatGroupBox(const QStyleOptionGroupBox *option)
+{
+    return option->features & QStyleOptionFrame::Flat;
+}
+
+//___________________________________________________________________________________________________________________
+int Style::groupBoxMargin(const QStyleOptionGroupBox *option)
+{
+    return isFlatGroupBox(option) ? Metrics::Frame_FrameWidth : Metrics::Frame_CardPadding;
+}
+
+//___________________________________________________________________________________________________________________
+QFont Style::groupBoxFont(const QStyleOptionGroupBox *option, const QWidget *widget) const
+{
+    QFont font = widget ? widget->font() : qApp->font("QGroupBox");
+    if (option->subControls & SC_GroupBoxCheckBox) {
+        return font;
+    }
+    if (isFlatGroupBox(option)) {
+        font.setPointSizeF(font.pointSizeF() + 1);
+        font.setBold(true);
+    } else {
+        font.setWeight(QFont::DemiBold);
+    }
+    return font;
+}
+
+//___________________________________________________________________________________________________________________
 QRect Style::groupBoxSubControlRect(const QStyleOptionComplex *option, SubControl subControl, const QWidget *widget) const
 {
     QRect rect = option->rect;
@@ -2875,7 +2923,7 @@ QRect Style::groupBoxSubControlRect(const QStyleOptionComplex *option, SubContro
         }
 
         // take out frame width
-        rect = insideMargin(rect, Metrics::Frame_FrameWidth);
+        rect = insideMargin(rect, groupBoxMargin(groupBoxOption));
 
         // get state
         const bool checkable(groupBoxOption->subControls & QStyle::SC_GroupBoxCheckBox);
@@ -2908,17 +2956,12 @@ QRect Style::groupBoxSubControlRect(const QStyleOptionComplex *option, SubContro
         }
 
         // take out frame width
-        rect = insideMargin(rect, Metrics::Frame_FrameWidth);
+        rect = insideMargin(rect, groupBoxMargin(groupBoxOption));
 
         const bool emptyText(groupBoxOption->text.isEmpty());
         const bool checkable(groupBoxOption->subControls & QStyle::SC_GroupBoxCheckBox);
 
-        QFont font = widget ? widget->font() : qApp->font("QGroupBox");
-        if (groupBoxOption->features == QStyleOptionFrame::Flat && !(groupBoxOption->subControls & SC_GroupBoxCheckBox)
-            && font.isCopyOf(qApp->font("QGroupBox"))) {
-            font.setPointSize(font.pointSize() + 1);
-            font.setBold(true);
-        }
+        const QFont font = groupBoxFont(groupBoxOption, widget);
         const QFontMetrics fontMetrics(font);
 
         // calculate title height
@@ -2942,8 +2985,18 @@ QRect Style::groupBoxSubControlRect(const QStyleOptionComplex *option, SubContro
         titleRect.setHeight(titleHeight);
         titleRect.translate(0, Metrics::GroupBox_TitleMarginWidth);
 
-        // center
-        titleRect = centerRect(titleRect, titleWidth, titleHeight);
+        // qdrnt: titles line up with what's in the card, unless the app centres them
+        if (!isFlatGroupBox(groupBoxOption)) {
+            titleRect.adjust(Metrics::Layout_ChildMarginWidth, 0, -Metrics::Layout_ChildMarginWidth, 0);
+        }
+        if (groupBoxOption->textAlignment & Qt::AlignHCenter) {
+            titleRect = centerRect(titleRect, titleWidth, titleHeight);
+        } else if (groupBoxOption->textAlignment & Qt::AlignRight) {
+            titleRect.setLeft(titleRect.right() - titleWidth + 1);
+        } else {
+            titleRect.setWidth(titleWidth);
+        }
+        titleRect = visualRect(option->direction, rect, titleRect);
 
         if (subControl == SC_GroupBoxCheckBox) {
             // vertical centering
@@ -4023,9 +4076,13 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
             _frameShadowFactory->updateState(widget, hasFocus, mouseOver, opacity, mode);
         }
 
-        const auto background(palette.base().color());
-        const auto outline(_helper->frameOutlineColor(palette, mouseOver, hasFocus, opacity, mode));
-        _helper->renderFrame(painter, rect, background, outline);
+        // qdrnt: a matte sheet with next to no edge. Editors get a ring on focus; in lists the current item shows it
+        const bool editor = !qobject_cast<const QAbstractItemView *>(widget);
+        const qreal focus = editor ? std::clamp(_animations->inputWidgetEngine().progress(widget, AnimationFocus, hasFocus), 0.0, 1.0) : 0.0;
+        const auto rest = _helper->alphaColor(palette.color(QPalette::Text), 0.06);
+        const auto outline = focus > 0 ? KColorUtils::mix(rest, _helper->focusOutlineColor(palette), focus) : rest;
+        const qreal radius = std::min<qreal>(Metrics::Frame_ViewRadius, rect.height() / 2.0);
+        _helper->renderFrame(painter, rect, palette.base().color(), outline, radius);
     }
 
     return true;
@@ -4281,7 +4338,7 @@ bool Style::drawFrameGroupBoxPrimitive(const QStyleOption *option, QPainter *pai
     // normal frame
     const auto &palette(option->palette);
     // qdrnt: matte card, no outline
-    const auto background(KColorUtils::mix(palette.color(QPalette::Window), palette.color(QPalette::WindowText), 0.045));
+    const auto background(KColorUtils::mix(palette.color(QPalette::Window), palette.color(QPalette::Base), 0.8));
 
     /*
      * need to reset painter's clip region in order to paint behind textbox label
@@ -4398,13 +4455,18 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
 }
 
 //___________________________________________________________________________________
-bool Style::drawFrameTabBarBasePrimitive(const QStyleOption *option, QPainter *painter, const QWidget *) const
+bool Style::drawFrameTabBarBasePrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     // tabbar frame used either for 'separate' tabbar, or in 'document mode'
 
     // cast option and check
     const auto tabOption(qstyleoption_cast<const QStyleOptionTabBarBase *>(option));
     if (!tabOption) {
+        return true;
+    }
+
+    // qdrnt: segmented bars float on what's behind them
+    if (isSegmentedTabBar(qobject_cast<const QTabBar *>(widget), tabOption->documentMode, isVerticalTab(tabOption->shape))) {
         return true;
     }
 
@@ -4774,20 +4836,13 @@ bool Style::drawPanelMenuPrimitive(const QStyleOption *option, QPainter *painter
     const auto &palette(option->palette);
     const bool hasAlpha(_helper->hasAlphaChannel(widget));
     const auto seamlessEdges = _helper->menuSeamlessEdges(widget);
-    auto background(_helper->frameBackgroundColor(palette));
-    auto outline(_helper->frameOutlineColor(palette));
 
     painter->save();
 
-    if (StyleConfigData::menuOpacity() < 100) {
-        if (widget && widget->isWindow()) {
-            painter->setCompositionMode(QPainter::CompositionMode_Source);
-        }
-        background.setAlphaF(StyleConfigData::menuOpacity() / 100.0);
-        outline = _helper->alphaColor(palette.color(QPalette::WindowText), 0.25);
+    if (widget && StyleConfigData::menuOpacity() < 100) {
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
     }
-
-    _helper->renderMenuFrame(painter, option->rect, background, outline, hasAlpha, seamlessEdges);
+    _helper->renderMenuFrame(painter, option->rect, glass(_helper->frameBackgroundColor(palette)), palette.color(QPalette::WindowText), hasAlpha, seamlessEdges);
 
     painter->restore();
 
@@ -4803,12 +4858,45 @@ bool Style::drawPanelTipLabelPrimitive(const QStyleOption *option, QPainter *pai
     }
 
     const auto &palette(option->palette);
-    const auto &background = palette.color(QPalette::ToolTipBase);
-    const auto outline(KColorUtils::mix(palette.color(QPalette::ToolTipBase), palette.color(QPalette::ToolTipText), _helper->frameIntensityBias()));
     const bool hasAlpha(_helper->hasAlphaChannel(widget));
+    const auto background = hasAlpha ? glass(palette.color(QPalette::ToolTipBase)) : palette.color(QPalette::ToolTipBase);
 
-    _helper->renderMenuFrame(painter, option->rect, background, outline, hasAlpha);
+    painter->save();
+    if (hasAlpha) {
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+    }
+    _helper->renderMenuFrame(painter, option->rect, background, palette.color(QPalette::ToolTipText), hasAlpha, {}, Metrics::ToolTip_Radius);
+    painter->restore();
     return true;
+}
+
+//___________________________________________________________________________________
+qreal Style::selectedItemRadius(const QRectF &rect)
+{
+    // rows are full pills, tall tiles keep a corner
+    return rect.height() <= 40 ? -1 : 14;
+}
+
+//___________________________________________________________________________________
+void Style::renderSelectedItem(QPainter *painter,
+                               const QRectF &rect,
+                               const QPalette &palette,
+                               QPalette::ColorGroup group,
+                               bool mouseOver,
+                               const QAbstractItemView *view) const
+{
+    const QColor accent = palette.color(group, QPalette::Highlight);
+    const qreal radius = selectedItemRadius(rect);
+    // icon tiles get a soft fill and a ring, so the icon keeps its own colours. Text on
+    // an accent bright enough to need dark text would vanish on the soft fill
+    const bool darkText = palette.color(group, QPalette::HighlightedText).lightnessF() < 0.5;
+    if (radius > 0 && !darkText) {
+        _helper->renderPill(painter, rect, _helper->alphaColor(accent, mouseOver ? 0.36 : 0.28), _helper->focusColor(palette), 1, radius);
+    } else if (view && view->inherits("QComboBoxListView") && !darkText) {
+        _helper->renderPill(painter, rect, _helper->alphaColor(accent, 0.14), accent, 1.5, radius);
+    } else {
+        _helper->renderPill(painter, rect, mouseOver ? accent.lighter(108) : accent, QColor(), 0, radius);
+    }
 }
 
 //___________________________________________________________________________________
@@ -4892,6 +4980,20 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     const bool hasSolidBackground = !hasCustomBackground || viewItemOption->backgroundBrush.style() == Qt::SolidPattern;
     const bool hasAlternateBackground(viewItemOption->features & QStyleOptionViewItem::Alternate);
 
+    // qdrnt: where one item is selected at a time, the selection travels; every
+    // item paints the slice of it that passes over
+    const bool slides = abstractItemView && abstractItemView->selectionMode() == QAbstractItemView::SingleSelection
+        && viewItemPosition == QStyleOptionViewItem::OnlyOne && !treeItemView && !qobject_cast<const QTableView *>(actualWidget);
+    if (slides && !selected && !hasCustomBackground) {
+        const QRectF passing = _animations->slideEngine().position(abstractItemView->viewport());
+        if (passing.intersects(option->rect)) {
+            painter->save();
+            painter->setClipRect(option->rect, Qt::IntersectClip);
+            renderSelectedItem(painter, passing, palette, enabled ? (active ? QPalette::Active : QPalette::Inactive) : QPalette::Disabled, false, abstractItemView);
+            painter->restore();
+        }
+    }
+
     // do nothing if no background is to be rendered
     if (!(mouseOver || selected || hasCustomBackground || hasAlternateBackground)) {
         return true;
@@ -4963,9 +5065,16 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     if (!isTable && singleItem && !hasCustomBackground) {
         const QColor accent = palette.color(colorGroup, QPalette::Highlight);
         const QRectF itemRect = QRectF(rect).adjusted(1, 1, -1, -1);
-        const qreal radius = itemRect.height() <= 40 ? -1 : 12;
+        const qreal radius = selectedItemRadius(itemRect);
         if (selected) {
-            _helper->renderPill(painter, itemRect, mouseOver ? accent.lighter(108) : accent, QColor(), 0, radius);
+            QRectF at = itemRect;
+            painter->save();
+            if (slides) {
+                at = _animations->slideEngine().moveTo(abstractItemView->viewport(), QPersistentModelIndex(viewItemOption->index), itemRect);
+                painter->setClipRect(option->rect, Qt::IntersectClip);
+            }
+            renderSelectedItem(painter, at, palette, colorGroup, mouseOver, abstractItemView);
+            painter->restore();
         } else {
             _helper->renderPill(painter, itemRect, _helper->alphaColor(accent, 0.12), _helper->alphaColor(accent, 0.7), 1.5, radius);
         }
@@ -6045,7 +6154,28 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
     const bool selected = enabled && (state & State_Selected);
     const bool sunken = enabled && (state & (State_Sunken));
     const bool reverseLayout = option->direction == Qt::RightToLeft;
-    const bool useStrongFocus = StyleConfigData::menuItemDrawStrongFocus();
+
+    // qdrnt: the highlight is a pill with an accent ring and a faint accent fill. It
+    // travels between items: each paints the slice of it that is passing over
+    const auto accent = palette.color(QPalette::Active, QPalette::Highlight);
+    const auto renderHighlight = [&](const QRectF &at) {
+        painter->save();
+        painter->setClipRect(rect, Qt::IntersectClip);
+        _helper->renderPill(painter, at, _helper->alphaColor(accent, sunken ? 0.3 : 0.14), accent, 1.5);
+        painter->restore();
+    };
+    const QRectF itemRect = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5);
+    const auto menu = qobject_cast<const QMenu *>(widget);
+    if (selected || sunken) {
+        renderHighlight(menu ? _animations->slideEngine().moveTo(menu, rect.topLeft(), itemRect) : itemRect);
+    } else if (menu) {
+        const auto current = menu->activeAction();
+        if (!current || !current->isEnabled() || current->isSeparator()) {
+            _animations->slideEngine().reset(menu);
+        } else if (const QRectF passing = _animations->slideEngine().position(menu); passing.intersects(rect)) {
+            renderHighlight(passing);
+        }
+    }
 
     // deal with separators
     if (menuItemOption->menuItemType == QStyleOptionMenuItem::Separator) {
@@ -6089,44 +6219,6 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
 
         _helper->renderSeparator(painter, contentsRect, separatorColor);
         return true;
-    }
-
-    // qdrnt: the highlighted item is a pill with an accent ring and a faint accent fill
-    Q_UNUSED(useStrongFocus)
-    if (selected || sunken) {
-        const auto accent = palette.color(QPalette::Active, QPalette::Highlight);
-        const QRectF itemRect = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5);
-        _helper->renderPill(painter, itemRect, _helper->alphaColor(accent, sunken ? 0.3 : 0.14), accent, 1.5);
-    }
-    if (false) {
-        auto color = _helper->focusColor(palette);
-        // When clicking, use the same background color
-        auto outlineColor = color;
-        if (!sunken) {
-            // If not clicking, use the alphaColor
-            color = _helper->alphaColor(color, Metrics::Blend_Value);
-            outlineColor = _helper->focusOutlineColor(palette);
-        }
-
-        Sides sides;
-        if (!menuItemOption->menuRect.isNull()) {
-            const auto seamlessEdges = _helper->menuSeamlessEdges(widget);
-
-            if (rect.top() <= menuItemOption->menuRect.top() && !seamlessEdges.testFlag(Qt::TopEdge)) {
-                sides |= SideTop;
-            }
-            if (rect.bottom() >= menuItemOption->menuRect.bottom() && !seamlessEdges.testFlag(Qt::BottomEdge)) {
-                sides |= SideBottom;
-            }
-            if (rect.left() <= menuItemOption->menuRect.left() && !seamlessEdges.testFlag(Qt::LeftEdge)) {
-                sides |= SideLeft;
-            }
-            if (rect.right() >= menuItemOption->menuRect.right() && !seamlessEdges.testFlag(Qt::RightEdge)) {
-                sides |= SideRight;
-            }
-        }
-
-        _helper->renderFocusRect(painter, rect, color, outlineColor, SideTop | SideBottom | SideLeft | SideRight);
     }
 
     // get rect available for contents
@@ -6212,7 +6304,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         const ArrowOrientation orientation(reverseLayout ? ArrowLeft : ArrowRight);
 
         // color
-        const QColor arrowColor = _helper->arrowColor(palette, sunken ? QPalette::HighlightedText : QPalette::WindowText);
+        const QColor arrowColor = _helper->arrowColor(palette, QPalette::WindowText);
 
         // render
         _helper->renderArrow(painter, arrowRect, arrowColor, orientation);
@@ -6230,7 +6322,13 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         painter->setFont(menuItemOption->font);
 
         // color role
-        QPalette::ColorRole role = sunken ? QPalette::HighlightedText : QPalette::WindowText;
+        QPalette::ColorRole role = QPalette::WindowText;
+
+        // qdrnt: what destroys something says so
+        auto textPalette = palette;
+        if (enabled && isDestructiveIcon(menuItemOption->icon)) {
+            textPalette.setColor(role, _helper->negativeText(palette));
+        }
 
         // locate accelerator and render
         const int tabPosition(text.indexOf(QLatin1Char('\t')));
@@ -6247,19 +6345,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         // render text
         const int textFlags(Qt::AlignVCenter | (reverseLayout ? Qt::AlignRight : Qt::AlignLeft) | _mnemonics->textFlags());
         textRect = option->fontMetrics.boundingRect(textRect, textFlags, text);
-        drawItemText(painter, textRect, textFlags, palette, enabled, text, role);
-
-        // render hover and focus
-        if (!useStrongFocus && (selected || sunken)) {
-            QColor outlineColor;
-            if (sunken) {
-                outlineColor = _helper->focusColor(palette);
-            } else if (selected) {
-                outlineColor = _helper->hoverColor(palette);
-            }
-
-            _helper->renderFocusLine(painter, textRect, outlineColor);
-        }
+        drawItemText(painter, textRect, textFlags, textPalette, enabled, text, role);
     }
 
     return true;
@@ -7312,7 +7398,7 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
 
     // qdrnt: static horizontal tab bars are flat segmented controls: a faint
     // pill track, the selected segment a flat pill on it. No shadow, no rim.
-    if (isStatic && !verticalTabs) {
+    if (isSegmentedTabBar(tabBar, tabOption->documentMode, verticalTabs)) {
         const QColor text = option->palette.color(enabled ? QPalette::Active : QPalette::Disabled, QPalette::WindowText);
         const QRectF trackRect = QRectF(rect).adjusted(0, 3, 0, -3);
         Corners trackCorners;
@@ -7328,8 +7414,10 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         painter->setBrush(_helper->alphaColor(text, 0.07));
         painter->drawPath(_helper->roundedPath(trackRect, trackCorners, trackRect.height() / 2));
         painter->restore();
-        const QRectF segment = trackRect.adjusted(2, 2, -2, -2);
+        QRectF segment = trackRect.adjusted(2, 2, -2, -2);
         if (selected) {
+            // the pill travels; the selected tab is painted last, over its neighbours
+            segment = _animations->slideEngine().moveTo(tabBar, tabBar->currentIndex(), segment);
             _helper->renderPill(painter, segment, _helper->alphaColor(text, 0.13), visualFocus ? _helper->focusOutlineColor(option->palette) : QColor(), 1.5);
         } else if (enabled && (hovered || down)) {
             _helper->renderPill(painter, segment, _helper->alphaColor(text, down ? 0.1 : 0.05 * std::max<qreal>(animation, 0.0) + (hovered ? 0.03 : 0.0)));
@@ -7713,11 +7801,7 @@ bool Style::drawGroupBoxComplexControl(const QStyleOptionComplex *option, QPaint
     }
 
     // Text for label
-    QFont font = widget ? widget->font() : qApp->font("QGroupBox");
-    if (groupBoxOption->features == QStyleOptionFrame::Flat && !(groupBoxOption->subControls & SC_GroupBoxCheckBox)) {
-        font.setPointSize(font.pointSize() + 1);
-        font.setBold(true);
-    }
+    const QFont font = groupBoxFont(groupBoxOption, widget);
     QFontMetrics fontMetrics(font);
 
     // Copied from QCommonStyle but change the font of the title
@@ -7755,6 +7839,10 @@ bool Style::drawGroupBoxComplexControl(const QStyleOptionComplex *option, QPaint
         painter->setFont(font);
 
         QColor textColor = groupBoxOption->textColor;
+        // qdrnt: a card's title is a label over it, quieter than what's inside
+        if (!isFlatGroupBox(groupBoxOption) && !(groupBoxOption->subControls & SC_GroupBoxCheckBox) && (groupBoxOption->state & State_Enabled)) {
+            textColor = _helper->alphaColor(textColor.isValid() ? textColor : groupBoxOption->palette.color(QPalette::WindowText), 0.7);
+        }
         if (textColor.isValid())
             painter->setPen(textColor);
         int alignment = int(groupBoxOption->textAlignment);
@@ -7763,7 +7851,7 @@ bool Style::drawGroupBoxComplexControl(const QStyleOptionComplex *option, QPaint
 
         drawItemText(painter,
                      textRect,
-                     Qt::TextShowMnemonic | Qt::AlignHCenter | alignment,
+                     Qt::TextShowMnemonic | alignment,
                      groupBoxOption->palette,
                      groupBoxOption->state & State_Enabled,
                      groupBoxOption->text,
@@ -8846,6 +8934,19 @@ bool Style::isQtQuickControl(const QStyleOption *option, const QWidget *widget) 
     Q_UNUSED(option);
 #endif
     return false;
+}
+
+//____________________________________________________________________
+bool Style::isSegmentedTabBar(const QTabBar *tabBar, bool documentMode, bool vertical)
+{
+    return documentMode && !vertical && tabBar && !tabBar->tabsClosable() && !tabBar->isMovable() && tabBar->expanding();
+}
+
+//____________________________________________________________________
+QColor Style::glass(QColor color)
+{
+    color.setAlphaF(std::clamp(StyleConfigData::menuOpacity() / 100.0, 0.0, 1.0));
+    return color;
 }
 
 //____________________________________________________________________
