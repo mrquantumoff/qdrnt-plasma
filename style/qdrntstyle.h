@@ -505,6 +505,8 @@ private:
 
     //* qdrnt: the selected item of a list or an icon view; -1 is a full pill
     static qreal selectedItemRadius(const QRectF &rect);
+    //* what the highlight of an item covers, given its row without the margins
+    static QRectF itemTile(const QStyleOption *option, const QPainter *painter, const QRect &rect);
     void renderSelectedItem(QPainter *painter,
                             const QRectF &rect,
                             const QPalette &palette,

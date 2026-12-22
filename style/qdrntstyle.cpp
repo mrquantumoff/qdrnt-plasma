@@ -4416,7 +4416,7 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
         }
 
         // qdrnt: the very shape of the selection, so the two never show as separate corners
-        const QRectF at = QRectF(rect).adjusted(1, 1, -1, -1);
+        const QRectF at = itemTile(option, painter, rect);
         _helper->renderPill(painter, at, Qt::transparent, _helper->focusColor(option->palette), 1, selectedItemRadius(at));
     };
 
@@ -4430,7 +4430,10 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
 
     // Dolphin uses these
     if (qobject_cast<const QGraphicsWidget *>(option->styleObject)) {
-        drawItemViewFocus();
+        // under the pointer it asks for the ring once more, for its unscaled hover image
+        if (!(state & State_MouseOver)) {
+            drawItemViewFocus();
+        }
         return true;
     }
 
@@ -4926,6 +4929,23 @@ qreal Style::selectedItemRadius(const QRectF &rect)
 }
 
 //___________________________________________________________________________________
+QRectF Style::itemTile(const QStyleOption *option, const QPainter *painter, const QRect &rect)
+{
+    // Dolphin's icons have a tile as large as the item. Its rows are wider than theirs
+    const auto item = qobject_cast<const QGraphicsWidget *>(option->styleObject);
+    if (!item || option->rect != item->rect().toRect()) {
+        return QRectF(rect).adjusted(1, 1, -1, -1);
+    }
+
+    // Dolphin keeps only 2 px clear around icon and name. The scene repaints 2 px around an
+    // item, so the tile may reach that far, except in an image that ends where the item does
+    const QPaintDevice *device = painter->device();
+    const QSize canvas = QSize(device->width(), device->height()) / device->devicePixelRatioF();
+    const QRectF tile(option->rect);
+    return canvas == item->size().toSize() ? tile : tile.adjusted(-2, -1, 2, 2);
+}
+
+//___________________________________________________________________________________
 void Style::renderSelectedItem(QPainter *painter,
                                const QRectF &rect,
                                const QPalette &palette,
@@ -5112,9 +5132,15 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     const bool singleItem = viewItemPosition == QStyleOptionViewItem::OnlyOne || viewItemPosition == QStyleOptionViewItem::Invalid;
     if (!isTable && singleItem && !hasCustomBackground) {
         const QColor accent = palette.color(colorGroup, QPalette::Highlight);
-        const QRectF itemRect = QRectF(rect).adjusted(1, 1, -1, -1);
+        const QRectF itemRect = itemTile(option, painter, rect);
         const qreal radius = selectedItemRadius(itemRect);
-        if (selected) {
+        if (mouseOver && qobject_cast<const QGraphicsWidget *>(option->styleObject)) {
+            // Dolphin lays this over the item as an image without the screen's scale, where
+            // a ring turns to steps. The selection below it is painted already
+            if (!selected) {
+                _helper->renderPill(painter, itemRect, _helper->alphaColor(accent, 0.2), QColor(), 0, radius);
+            }
+        } else if (selected) {
             QRectF at = itemRect;
             painter->save();
             if (slides) {
