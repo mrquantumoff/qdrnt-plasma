@@ -68,14 +68,13 @@ enum CheckBoxState {
     CheckOff,
     CheckPartial,
     CheckOn,
-    CheckAnimated,
 };
 
-//* radio button state
-enum RadioButtonState {
-    RadioOff,
-    RadioOn,
-    RadioAnimated,
+//* qdrnt: what a button does, which decides its colour
+enum class ButtonRole {
+    Plain,
+    Create, // emerald
+    Destructive, // red under the pointer
 };
 
 //* arrow orientation

@@ -18,7 +18,7 @@
 #include <QProgressBar>
 #include <QRadioButton>
 #include <QScrollBar>
-#include <QSpinBox>
+#include <QAbstractSpinBox>
 #include <QTextEdit>
 #include <QToolBox>
 #include <QToolButton>
@@ -112,7 +112,8 @@ void Animations::registerWidget(QObject *widget) const
     // KQuickStyleItem.
     const QString elementType = widget->property("elementType").toString();
     if (!elementType.isEmpty()) {
-        if (elementType == QLatin1String("checkbox") || elementType == QLatin1String("radiobutton")) {
+        if (elementType == QLatin1String("checkbox") || elementType == QLatin1String("radiobutton") || elementType == QLatin1String("button")
+            || elementType == QLatin1String("toolbutton") || elementType == QLatin1String("combobox") || elementType == QLatin1String("slider")) {
             _widgetStateEngine->registerWidget(widget, AnimationHover | AnimationFocus | AnimationPressed);
         }
         return;
@@ -121,7 +122,7 @@ void Animations::registerWidget(QObject *widget) const
     // buttons
     if (auto toolButton = qobject_cast<QToolButton *>(widget)) {
         _toolButtonEngine->registerWidget(toolButton, AnimationHover | AnimationFocus);
-        _widgetStateEngine->registerWidget(toolButton, AnimationHover | AnimationFocus);
+        _widgetStateEngine->registerWidget(toolButton, AnimationHover | AnimationFocus | AnimationPressed);
 
     } else if (qobject_cast<QCheckBox *>(widget) || qobject_cast<QRadioButton *>(widget)) {
         _widgetStateEngine->registerWidget(widget, AnimationHover | AnimationFocus | AnimationPressed);
@@ -132,7 +133,7 @@ void Animations::registerWidget(QObject *widget) const
             _toolBoxEngine->registerWidget(toolBox);
         }
 
-        _widgetStateEngine->registerWidget(button, AnimationHover | AnimationFocus);
+        _widgetStateEngine->registerWidget(button, AnimationHover | AnimationFocus | AnimationPressed);
 
     }
 
@@ -147,7 +148,7 @@ void Animations::registerWidget(QObject *widget) const
     else if (auto scrollBar = qobject_cast<QScrollBar *>(widget)) {
         _scrollBarEngine->registerWidget(scrollBar, AnimationHover | AnimationFocus);
     } else if (auto slider = qobject_cast<QSlider *>(widget)) {
-        _widgetStateEngine->registerWidget(slider, AnimationHover | AnimationFocus);
+        _widgetStateEngine->registerWidget(slider, AnimationHover | AnimationFocus | AnimationPressed);
     } else if (auto dial = qobject_cast<QDial *>(widget)) {
         _dialEngine->registerWidget(dial, AnimationHover | AnimationFocus);
     }
@@ -160,11 +161,12 @@ void Animations::registerWidget(QObject *widget) const
     // combo box
     else if (qobject_cast<QComboBox *>(widget)) {
         _comboBoxEngine->registerWidget(widget, AnimationHover);
+        _widgetStateEngine->registerWidget(widget, AnimationHover | AnimationFocus | AnimationPressed);
         _inputWidgetEngine->registerWidget(widget, AnimationHover | AnimationFocus);
     }
 
     // spinbox
-    else if (qobject_cast<QSpinBox *>(widget)) {
+    else if (qobject_cast<QAbstractSpinBox *>(widget)) {
         _spinBoxEngine->registerWidget(widget);
         _inputWidgetEngine->registerWidget(widget, AnimationHover | AnimationFocus);
     }

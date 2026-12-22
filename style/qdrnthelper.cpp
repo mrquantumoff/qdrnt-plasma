@@ -38,9 +38,7 @@ namespace Qdrnt
 //* contrast for arrow and treeline rendering
 static const qreal arrowShade = 0.15;
 
-static const qreal highlightBackgroundAlpha = Metrics::Blend_Value;
 
-static const auto radioCheckSunkenDarkeningFactor = 110;
 
 PaletteChangedEventFilter::PaletteChangedEventFilter(Helper *helper)
     : QObject(helper)
@@ -675,76 +673,70 @@ void Helper::renderButtonFrame(QPainter *painter,
                                const QRectF &rect,
                                const QPalette &palette,
                                const QHash<QByteArray, bool> &stateProperties,
-                               qreal bgAnimation,
-                               qreal penAnimation) const
+                               const ButtonMotion &motion) const
 {
-    bool enabled = stateProperties.value("enabled", true);
-    bool visualFocus = stateProperties.value("visualFocus");
-    bool hovered = stateProperties.value("hovered");
-    bool down = stateProperties.value("down");
-    bool checked = stateProperties.value("checked");
-    bool flat = stateProperties.value("flat");
-    bool defaultButton = stateProperties.value("defaultButton");
-    bool hasNeutralHighlight = stateProperties.value("hasNeutralHighlight");
-    bool isActiveWindow = stateProperties.value("isActiveWindow");
-    const bool roundButton = stateProperties.value("roundButton");
+    const bool enabled = stateProperties.value("enabled", true);
+    const bool checked = stateProperties.value("checked");
+    const bool flat = stateProperties.value("flat");
+    const bool defaultButton = stateProperties.value("defaultButton");
+    const bool create = stateProperties.value("create");
+    const bool destructive = stateProperties.value("destructive");
+    const bool hasNeutralHighlight = stateProperties.value("hasNeutralHighlight");
+
+    const qreal hover = enabled ? std::clamp(motion.hover, 0.0, 1.0) : 0.0;
+    const qreal press = enabled ? std::clamp(motion.press, 0.0, 1.0) : 0.0;
+    const qreal focus = enabled ? std::max(motion.focus, 0.0) : 0.0;
 
     // don't render background if flat and not hovered, down, checked, or given visual focus
-    if (flat && !(hovered || down || checked || visualFocus) && bgAnimation == AnimationData::OpacityInvalid && penAnimation == AnimationData::OpacityInvalid) {
+    if (flat && !checked && !hasNeutralHighlight && hover <= 0 && press <= 0 && focus <= 0) {
         return;
     }
 
     // qdrnt: buttons are pills with no outline and no shadow. The default
     // button is filled with the accent; focus is a ring in the focus colour.
-    Q_UNUSED(roundButton)
-    Q_UNUSED(isActiveWindow)
-    const QRectF frameRect = shadowedRect(rect);
     const auto group = enabled ? QPalette::Active : QPalette::Disabled;
     const QColor highlight = palette.color(group, QPalette::Highlight);
+    const QColor shadow = palette.color(group, QPalette::Shadow);
     const QColor text = palette.color(group, flat ? QPalette::WindowText : QPalette::ButtonText);
     const QColor button = palette.color(group, QPalette::Button);
 
     QColor bg;
     if (flat) {
-        if (down && enabled) {
-            bg = alphaColor(text, 0.16);
-        } else if (checked) {
-            bg = hasNeutralHighlight ? alphaColor(neutralText(palette), 0.2) : alphaColor(text, 0.12);
-        } else if (hovered && enabled) {
-            bg = alphaColor(text, 0.08);
-        } else {
-            bg = Qt::transparent;
-        }
-        if (bgAnimation != AnimationData::OpacityInvalid && enabled && !down && !checked) {
-            bg = alphaColor(text, 0.08 * bgAnimation);
-        }
-    } else if (defaultButton && enabled) {
-        bg = highlight;
-        if (down) {
-            bg = KColorUtils::mix(highlight, palette.color(group, QPalette::Shadow), 0.2);
-        } else if (hovered) {
-            bg = KColorUtils::mix(highlight, palette.color(group, QPalette::HighlightedText), 0.12);
-        }
+        const qreal rest = checked ? 0.12 : 0.0;
+        const qreal hovered = std::max(rest, 0.08) + (checked ? 0.04 : 0.0);
+        const qreal alpha = rest + (hovered - rest) * hover;
+        bg = checked && hasNeutralHighlight ? alphaColor(neutralText(palette), 0.2) : alphaColor(text, alpha + (0.18 - alpha) * press);
     } else {
-        bg = button;
-        if (down && enabled) {
-            bg = KColorUtils::mix(button, highlight, 0.3);
-        } else if (checked) {
-            bg = hasNeutralHighlight ? KColorUtils::mix(button, neutralText(palette), 0.3) : KColorUtils::mix(button, text, 0.18);
-        } else if (enabled) {
-            const qreal hover = bgAnimation != AnimationData::OpacityInvalid ? bgAnimation : (hovered ? 1.0 : 0.0);
-            bg = KColorUtils::mix(button, text, 0.08 * hover);
+        QColor hovered;
+        QColor pressed;
+        if ((create || defaultButton) && enabled) {
+            bg = create ? createColor() : highlight;
+            hovered = KColorUtils::mix(bg, create ? QColor(Qt::white) : palette.color(group, QPalette::HighlightedText), 0.12);
+            pressed = KColorUtils::mix(bg, shadow, 0.2);
+        } else {
+            bg = button;
+            if (checked) {
+                bg = KColorUtils::mix(button, hasNeutralHighlight ? neutralText(palette) : text, hasNeutralHighlight ? 0.3 : 0.18);
+            }
+            hovered = KColorUtils::mix(bg, text, 0.08);
+            pressed = KColorUtils::mix(bg, highlight, 0.3);
         }
+        if (destructive) {
+            hovered = destructiveColor();
+            pressed = KColorUtils::mix(hovered, shadow, 0.2);
+        }
+        bg = KColorUtils::mix(KColorUtils::mix(bg, hovered, hover), pressed, press);
     }
 
     QColor ring;
-    if (visualFocus && enabled) {
-        ring = focusOutlineColor(palette);
+    qreal ringWidth = 2.0;
+    if (focus > 0) {
+        ring = alphaColor(focusOutlineColor(palette), focus);
+        ringWidth *= focus;
     } else if (hasNeutralHighlight) {
         ring = neutralText(palette);
     }
-    Q_UNUSED(penAnimation)
-    renderPill(painter, frameRect, bg, ring, 2.0);
+    renderPill(painter, shadowedRect(rect), bg, ring, ringWidth);
 }
 
 //______________________________________________________________________________
@@ -836,257 +828,98 @@ void Helper::renderSeparator(QPainter *painter, const QRectF &rect, const QColor
 }
 
 //______________________________________________________________________________
-void Helper::renderCheckBoxBackground(QPainter *painter,
-                                      const QRectF &rect,
-                                      const QPalette &palette,
-                                      CheckBoxState state,
-                                      bool neutalHighlight,
-                                      bool sunken,
-                                      qreal animation) const
-{
-    // setup painter
-    painter->setRenderHint(QPainter::Antialiasing, true);
-
-    // copy rect
-    QRectF frameRect(rect);
-    frameRect.adjust(2, 2, -2, -2);
-    frameRect = strokedRect(frameRect);
-
-    auto transparent = neutalHighlight ? neutralText(palette) : palette.highlight().color();
-    transparent.setAlphaF(highlightBackgroundAlpha);
-
-    QBrush penBrush;
-    if (neutalHighlight) {
-        penBrush = neutralText(palette);
-    } else if (state == CheckOn || state == CheckPartial) {
-        penBrush = palette.highlight().color();
-    } else {
-        penBrush = separatorColor(palette);
-    }
-    painter->setPen(QPen(penBrush, PenWidth::Frame));
-
-    const auto radius = Metrics::CheckBox_Radius;
-
-    painter->setBrush(palette.button().color().darker(sunken ? radioCheckSunkenDarkeningFactor : 100));
-    painter->drawRoundedRect(frameRect, radius, radius);
-
-    if (state == CheckOff) {
-        return;
-    }
-
-    painter->setBrush(transparent);
-    if (state == CheckAnimated) {
-        painter->setOpacity(animation);
-    }
-    painter->drawRoundedRect(frameRect, radius, radius);
-}
-
-//______________________________________________________________________________
 void Helper::renderCheckBox(QPainter *painter,
                             const QRectF &rect,
                             const QPalette &palette,
-                            bool mouseOver,
                             CheckBoxState state,
-                            CheckBoxState target,
-                            bool neutalHighlight,
-                            bool sunken,
-                            qreal animation,
-                            qreal hoverAnimation) const
+                            qreal progress,
+                            qreal hover,
+                            bool neutralHighlight,
+                            bool sunken) const
 {
-    Q_UNUSED(sunken)
-
-    // setup painter
+    painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
 
-    // copy rect and radius
-    QRectF frameRect(rect);
-    frameRect.adjust(2, 2, -2, -2);
+    // the box, centred on the origin
+    const qreal size = std::min(rect.width(), rect.height()) - 2;
+    const QRectF box(-size / 2, -size / 2, size, size);
+    constexpr qreal radius = Metrics::CheckBox_Radius;
+    painter->translate(rect.center());
 
-    if (mouseOver) {
+    const auto &text = palette.color(QPalette::WindowText);
+    painter->setPen(QPen(alphaColor(text, 0.22), PenWidth::Frame));
+    painter->setBrush(alphaColor(text, sunken ? 0.18 : 0.08));
+    painter->drawRoundedRect(strokedRect(box), radius - 0.5, radius - 0.5);
+
+    if (progress > 0) {
+        // the accent grows out of the middle, and the mark with it
         painter->save();
+        painter->scale(std::min(progress, 1.08), std::min(progress, 1.08));
+        const auto fill = neutralHighlight ? neutralText(palette) : palette.color(QPalette::Highlight);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(sunken ? fill.darker(110) : fill);
+        painter->drawRoundedRect(box, radius, radius);
 
-        if (hoverAnimation != AnimationData::OpacityInvalid) {
-            painter->setOpacity(hoverAnimation);
-        }
-
-        painter->setPen(QPen(neutalHighlight ? neutralText(palette).lighter() : focusColor(palette), PenWidth::Frame));
+        painter->setPen(QPen(palette.color(QPalette::HighlightedText), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         painter->setBrush(Qt::NoBrush);
-
-        painter->drawRoundedRect(frameRect.adjusted(0.5, 0.5, -0.5, -0.5), Metrics::CheckBox_Radius, Metrics::CheckBox_Radius);
-
+        const qreal unit = size / 18;
+        if (state == CheckPartial) {
+            painter->drawLine(QPointF(-3.5, 0) * unit, QPointF(3.5, 0) * unit);
+        } else {
+            painter->drawPolyline(QPolygonF{QPointF(-3.8, 0.2) * unit, QPointF(-1.1, 2.9) * unit, QPointF(3.8, -2.8) * unit});
+        }
         painter->restore();
     }
 
-    // check
-    auto leftPoint = frameRect.center();
-    leftPoint.setX(frameRect.left() + 4);
-
-    auto bottomPoint = frameRect.center();
-    bottomPoint.setX(bottomPoint.x() - 1);
-    bottomPoint.setY(frameRect.bottom() - 5);
-
-    auto rightPoint = frameRect.center();
-    rightPoint.setX(rightPoint.x() + 4.5);
-    rightPoint.setY(frameRect.top() + 5.5);
-
-    QPainterPath path;
-    path.moveTo(leftPoint);
-    path.lineTo(bottomPoint);
-    path.lineTo(rightPoint);
-
-    // dots
-    auto centerDot = QRectF(frameRect.center(), QSize(2, 2));
-    centerDot.adjust(-1, -1, -1, -1);
-    auto leftDot = centerDot.adjusted(-4, 0, -4, 0);
-    auto rightDot = centerDot.adjusted(4, 0, 4, 0);
-
-    painter->setPen(Qt::transparent);
-    painter->setBrush(Qt::transparent);
-
-    auto checkPen = QPen(palette.text(), PenWidth::Frame * 2);
-    checkPen.setJoinStyle(Qt::MiterJoin);
-
-    switch (state) {
-    case CheckOff:
-        break;
-    case CheckOn:
-        painter->setPen(checkPen);
-        painter->drawPath(path);
-        break;
-    case CheckPartial:
-        painter->setBrush(palette.text());
-        painter->drawRect(leftDot);
-        painter->drawRect(centerDot);
-        painter->drawRect(rightDot);
-        break;
-    case CheckAnimated:
-        checkPen.setDashPattern({path.length() * animation, path.length()});
-
-        switch (target) {
-        case CheckOff:
-            break;
-        case CheckOn:
-            painter->setPen(checkPen);
-            painter->drawPath(path);
-            break;
-        case CheckPartial:
-            if (animation >= 3.0 / 3.0) {
-                painter->drawRect(rightDot);
-            }
-            if (animation >= 2.0 / 3.0) {
-                painter->drawRect(centerDot);
-            }
-            if (animation >= 1.0 / 3.0) {
-                painter->drawRect(leftDot);
-            }
-            break;
-        case CheckAnimated:
-            break;
-        }
-        break;
+    if (hover > 0) {
+        painter->setPen(QPen(alphaColor(neutralHighlight ? neutralText(palette).lighter() : focusColor(palette), hover), 1.5));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawRoundedRect(strokedRect(box, 1.5), radius - 0.75, radius - 0.75);
     }
-}
-
-//______________________________________________________________________________
-void Helper::renderRadioButtonBackground(QPainter *painter,
-                                         const QRectF &rect,
-                                         const QPalette &palette,
-                                         RadioButtonState state,
-                                         bool neutalHighlight,
-                                         bool sunken,
-                                         qreal animation) const
-{
-    // setup painter
-    painter->setRenderHint(QPainter::Antialiasing, true);
-
-    // copy rect
-    QRectF frameRect(rect);
-    frameRect.adjust(2, 2, -2, -2);
-    frameRect.adjust(0.5, 0.5, -0.5, -0.5);
-
-    auto transparent = neutalHighlight ? neutralText(palette) : palette.highlight().color();
-    transparent.setAlphaF(highlightBackgroundAlpha);
-
-    QBrush penBrush;
-    if (neutalHighlight) {
-        penBrush = neutralText(palette);
-    } else if (state == RadioOn) {
-        penBrush = palette.highlight().color();
-    } else {
-        penBrush = separatorColor(palette);
-    }
-    painter->setPen(QPen(penBrush, PenWidth::Frame));
-
-    painter->setBrush(palette.button().color().darker(sunken ? radioCheckSunkenDarkeningFactor : 100));
-    painter->drawEllipse(frameRect);
-
-    if (state == RadioOff) {
-        return;
-    }
-
-    painter->setBrush(transparent);
-    if (state == RadioAnimated) {
-        painter->setOpacity(animation);
-    }
-    painter->drawEllipse(frameRect);
+    painter->restore();
 }
 
 //______________________________________________________________________________
 void Helper::renderRadioButton(QPainter *painter,
                                const QRectF &rect,
                                const QPalette &palette,
-                               bool mouseOver,
-                               RadioButtonState state,
+                               qreal progress,
+                               qreal hover,
                                bool neutralHighlight,
-                               bool sunken,
-                               qreal animation,
-                               qreal animationHover) const
+                               bool sunken) const
 {
-    Q_UNUSED(sunken)
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
 
-    // copy rect
-    QRectF frameRect(rect);
-    frameRect.adjust(1, 1, -1, -1);
+    const qreal radius = std::min(rect.width(), rect.height()) / 2 - 1;
+    const QPointF centre = rect.center();
 
-    if (mouseOver) {
-        painter->save();
+    const auto &text = palette.color(QPalette::WindowText);
+    painter->setPen(QPen(alphaColor(text, 0.22), PenWidth::Frame));
+    painter->setBrush(alphaColor(text, sunken ? 0.18 : 0.08));
+    painter->drawEllipse(centre, radius - 0.5, radius - 0.5);
 
-        if (animationHover != AnimationData::OpacityInvalid) {
-            painter->setOpacity(animationHover);
-        }
+    if (progress > 0) {
+        const auto fill = neutralHighlight ? neutralText(palette) : palette.color(QPalette::Highlight);
+        const qreal scale = std::min(progress, 1.08);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(sunken ? fill.darker(110) : fill);
+        painter->drawEllipse(centre, radius * scale, radius * scale);
+        painter->setBrush(palette.color(QPalette::HighlightedText));
+        const qreal dot = radius * 0.4 * progress;
+        painter->drawEllipse(centre, dot, dot);
+    }
 
-        painter->setPen(QPen(neutralHighlight ? neutralText(palette).lighter() : focusColor(palette), PenWidth::Frame));
+    if (hover > 0) {
+        painter->setPen(QPen(alphaColor(neutralHighlight ? neutralText(palette).lighter() : focusColor(palette), hover), 1.5));
         painter->setBrush(Qt::NoBrush);
-
-        const QRectF contentRect(frameRect.adjusted(1, 1, -1, -1).adjusted(0.5, 0.5, -0.5, -0.5));
-        painter->drawEllipse(contentRect);
-
-        painter->restore();
+        painter->drawEllipse(centre, radius - 0.75, radius - 0.75);
     }
-
-    painter->setBrush(palette.text());
-    painter->setPen(Qt::NoPen);
-
-    const int radius = (std::min(frameRect.width(), frameRect.height()) - 12) / 2;
-    const QPointF center = frameRect.center();
-
-    // mark
-    switch (state) {
-    case RadioOn:
-        painter->drawEllipse(center, radius, radius);
-        break;
-    case RadioAnimated: {
-        const qreal animationRadius = radius * animation;
-        painter->drawEllipse(center, animationRadius, animationRadius);
-        break;
-    }
-    default:
-        break;
-    }
+    painter->restore();
 }
 
 //______________________________________________________________________________
-void Helper::renderSliderGroove(QPainter *painter, const QRectF &rect, const QColor &fg, const QColor &bg) const
+void Helper::renderSliderGroove(QPainter *painter, const QRectF &rect, const QColor &color) const
 {
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1096,11 +929,10 @@ void Helper::renderSliderGroove(QPainter *painter, const QRectF &rect, const QCo
     const qreal radius(0.5 * Metrics::Slider_GrooveThickness);
 
     // content
-    // content
-    if (fg.isValid()) {
+    if (color.isValid()) {
         // qdrnt: flat groove, no outline
         painter->setPen(Qt::NoPen);
-        painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.85)));
+        painter->setBrush(color);
         painter->drawRoundedRect(baseRect, radius, radius);
     }
 }
@@ -1175,43 +1007,36 @@ QRectF Helper::pathForSliderHandleFocusFrame(QPainterPath &focusFramePath, const
 }
 
 //______________________________________________________________________________
-void Helper::renderSliderHandle(QPainter *painter, const QRectF &rect, const QColor &color, const QColor &outline, const QColor &shadow, bool sunken) const
+void Helper::renderSliderHandle(QPainter *painter,
+                                const QRectF &rect,
+                                const QColor &color,
+                                const QColor &ring,
+                                const QColor &shadow,
+                                qreal hover,
+                                qreal press) const
 {
-    // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
 
-    // copy rect
-    QRectF frameRect(rect);
-    frameRect.adjust(1, 1, -1, -1);
+    // qdrnt: the knob swells under the pointer and gives when pressed
+    const qreal radius = std::min(rect.width(), rect.height()) / 2 - 2 + hover - 1.5 * press;
+    const QPointF centre = rect.center();
 
-    // qdrnt: soft drop shadow only, no outline unless hovered/focused
-    Q_UNUSED(sunken)
     painter->setPen(Qt::NoPen);
     painter->setBrush(alphaColor(shadow, 0.35));
-    painter->drawEllipse(frameRect.translated(0, 1));
+    painter->drawEllipse(centre + QPointF(0, 1), radius, radius);
 
-    // set pen
-    if (outline.isValid()) {
-        painter->setPen(QPen(outline, PenWidth::Frame));
-        frameRect = strokedRect(frameRect);
-
-    } else {
-        painter->setPen(Qt::NoPen);
-    }
-
-    // set brush
-    if (color.isValid()) {
+    if (ring.isValid()) {
+        painter->setPen(QPen(ring, 2));
         painter->setBrush(color);
+        painter->drawEllipse(centre, radius - 1, radius - 1);
     } else {
-        painter->setBrush(Qt::NoBrush);
+        painter->setBrush(color);
+        painter->drawEllipse(centre, radius, radius);
     }
-
-    // render
-    painter->drawEllipse(frameRect);
 }
 
 //______________________________________________________________________________
-void Helper::renderProgressBarGroove(QPainter *painter, const QRectF &rect, const QColor &fg, const QColor &bg) const
+void Helper::renderProgressBarGroove(QPainter *painter, const QRectF &rect, const QColor &color) const
 {
     // setup painter
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -1221,10 +1046,10 @@ void Helper::renderProgressBarGroove(QPainter *painter, const QRectF &rect, cons
     const qreal radius(0.5 * Metrics::ProgressBar_Thickness);
 
     // content
-    if (fg.isValid()) {
+    if (color.isValid()) {
         // qdrnt: flat groove, no outline
         painter->setPen(Qt::NoPen);
-        painter->setBrush(KColorUtils::overlayColors(bg, alphaColor(fg, 0.85)));
+        painter->setBrush(color);
         painter->drawRoundedRect(baseRect, radius, radius);
     }
 }

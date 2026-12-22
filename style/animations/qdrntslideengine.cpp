@@ -48,14 +48,14 @@ void SlideData::reset()
     _stop = QVariant();
 }
 
-QRectF SlideEngine::moveTo(const QWidget *target, const QVariant &stop, const QRectF &rect)
+QRectF SlideEngine::moveTo(const QObject *target, const QVariant &stop, const QRectF &rect)
 {
     if (!target || !enabled()) {
         return rect;
     }
     auto data = _data.find(target);
     if (!data) {
-        auto object = const_cast<QWidget *>(target);
+        auto object = const_cast<QObject *>(target);
         _data.insert(target, new SlideData(this, object, duration()), enabled());
         connect(object, &QObject::destroyed, this, &SlideEngine::unregisterWidget, Qt::UniqueConnection);
         data = _data.find(target);
@@ -63,7 +63,7 @@ QRectF SlideEngine::moveTo(const QWidget *target, const QVariant &stop, const QR
     return data.data()->moveTo(stop, rect);
 }
 
-void SlideEngine::reset(const QWidget *target)
+void SlideEngine::reset(const QObject *target)
 {
     if (auto data = _data.find(target)) {
         data.data()->reset();

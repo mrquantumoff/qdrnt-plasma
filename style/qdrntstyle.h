@@ -240,6 +240,7 @@ private:
     }
 
     bool drawFramePrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
+    bool drawPanelLineEditPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawFrameLineEditPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawFrameFocusRectPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawFrameMenuPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
@@ -300,6 +301,7 @@ private:
     }
 
     bool drawPushButtonLabelControl(const QStyleOption *, QPainter *, const QWidget *) const;
+    bool drawPushButtonControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawIconButtonControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawToolButtonLabelControl(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawCheckBoxLabelControl(const QStyleOption *, QPainter *, const QWidget *) const;
@@ -485,6 +487,22 @@ private:
      * if widget is null, check for the styleObject in option
      * return false if the widget has the mouse hover or is focused.
      */
+    //* qdrnt: what a control's animations are kept under: its widget or its Qt Quick item
+    const QObject *animationKey(const QStyleOption *option, const QWidget *widget) const;
+
+    //* qdrnt: tell the engine a control's state, and get where its springs are
+    ButtonMotion buttonMotion(const QObject *key, bool hovered, bool down, bool focused) const;
+
+    //* qdrnt: a pressed button gives a little; scales the painter around it
+    void applyPress(QPainter *painter, const QStyleOption *option, const QWidget *widget) const;
+
+    //* qdrnt: read from the button's icon, or its role in a dialog
+    ButtonRole buttonRole(const QStyleOptionButton *option, const QWidget *widget) const;
+    static bool isDestructiveIcon(const QIcon &icon);
+
+    //* qdrnt: buttons are extra bold
+    QFont buttonFont(const QStyleOption *option, const QWidget *widget) const;
+
     bool hasHighlightNeutral(const QObject *widget, const QStyleOption *option, bool mouseOver = false, bool focus = false) const;
 
     //*@name scrollbar button types (for addLine and subLine )

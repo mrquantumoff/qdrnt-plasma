@@ -68,9 +68,9 @@ public:
     tab index, say): a new stop makes it travel, the same stop with another rect
     (the widget was resized) makes it jump.
     */
-    QRectF moveTo(const QWidget *target, const QVariant &stop, const QRectF &rect);
+    QRectF moveTo(const QObject *target, const QVariant &stop, const QRectF &rect);
 
-    void reset(const QWidget *target);
+    void reset(const QObject *target);
 
     void setEnabled(bool value) override
     {

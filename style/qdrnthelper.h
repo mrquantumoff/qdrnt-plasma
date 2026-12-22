@@ -27,6 +27,13 @@ class QStyleOptionSlider;
 namespace Qdrnt
 {
 class PaletteChangedEventFilter;
+//* qdrnt: how far a button is into each state; spring values, resting at 0 or 1
+struct ButtonMotion {
+    qreal hover = 0;
+    qreal press = 0;
+    qreal focus = 0;
+};
+
 //* qdrnt style helper class.
 /** contains utility functions used at multiple places in both qdrnt style and qdrnt window decoration */
 class Helper : public QObject
@@ -117,6 +124,16 @@ public:
     //* focus outline color, using animations
     QColor focusOutlineColor(const QPalette &) const;
 
+    //* qdrnt: semantic fills, the same whatever the wallpaper
+    static QColor createColor()
+    {
+        return QColor(0x05, 0x96, 0x69);
+    }
+    static QColor destructiveColor()
+    {
+        return QColor(0xb9, 0x1c, 0x1c);
+    }
+
     // qdrnt: pills and rings
     //* fill a fully rounded rect (or one with the given radius), with an optional ring drawn inside its edge
     void renderPill(QPainter *, const QRectF &, const QBrush &fill, const QColor &ring = QColor(), qreal ringWidth = 1.5, qreal radius = -1) const;
@@ -206,8 +223,7 @@ public:
                            const QRectF &rect,
                            const QPalette &palette,
                            const QHash<QByteArray, bool> &stateProperties,
-                           qreal bgAnimation = AnimationData::OpacityInvalid,
-                           qreal penAnimation = AnimationData::OpacityInvalid) const;
+                           const ButtonMotion &motion) const;
 
     //* toolbutton frame
     void renderToolBoxFrame(QPainter *, const QRectF &, int tabWidth, const QColor &color) const;
@@ -218,49 +234,30 @@ public:
     //* separator
     void renderSeparator(QPainter *, const QRectF &, const QColor &, bool vertical = false) const;
 
-    //* checkbox
-    void renderCheckBoxBackground(QPainter *,
-                                  const QRectF &,
-                                  const QPalette &palette,
-                                  CheckBoxState state,
-                                  bool neutalHighlight,
-                                  bool sunken,
-                                  qreal animation = AnimationData::OpacityInvalid) const;
-
-    //* checkbox
+    /**
+    qdrnt: `state` is the checkbox's resting state; `progress` is how far the mark
+    has popped in, `hover` how far the pointer's ring has. Both are spring values.
+    */
     void renderCheckBox(QPainter *,
                         const QRectF &,
                         const QPalette &palette,
-                        bool mouseOver,
                         CheckBoxState state,
-                        CheckBoxState target,
-                        bool neutalHighlight,
-                        bool sunken,
-                        qreal animation = AnimationData::OpacityInvalid,
-                        qreal hoverAnimation = AnimationData::OpacityInvalid) const;
+                        qreal progress,
+                        qreal hover = 0,
+                        bool neutralHighlight = false,
+                        bool sunken = false) const;
 
-    //* radio button
-    void renderRadioButtonBackground(QPainter *,
-                                     const QRectF &,
-                                     const QPalette &palette,
-                                     RadioButtonState state,
-                                     bool neutalHighlight,
-                                     bool sunken,
-                                     qreal animation = AnimationData::OpacityInvalid) const;
-
-    //* radio button
+    //* radio button, same arguments
     void renderRadioButton(QPainter *,
                            const QRectF &,
                            const QPalette &palette,
-                           bool mouseOver,
-                           RadioButtonState state,
-                           bool neutalHighlight,
-                           bool sunken,
-                           qreal animation = AnimationData::OpacityInvalid,
-                           qreal hoverAnimation = AnimationData::OpacityInvalid) const;
+                           qreal progress,
+                           qreal hover = 0,
+                           bool neutralHighlight = false,
+                           bool sunken = false) const;
 
     //* slider groove
-    void renderSliderGroove(QPainter *, const QRectF &, const QColor &fg, const QColor &bg) const;
+    void renderSliderGroove(QPainter *, const QRectF &, const QColor &) const;
 
     //* reimplementation of protected method
     void initSliderStyleOption(const QSlider *, QStyleOptionSlider *) const;
@@ -269,13 +266,13 @@ public:
     QRectF pathForSliderHandleFocusFrame(QPainterPath &, const QRectF &, int hmargin, int vmargin) const;
 
     //* slider handle
-    void renderSliderHandle(QPainter *, const QRectF &, const QColor &, const QColor &outline, const QColor &shadow, bool sunken) const;
+    void renderSliderHandle(QPainter *, const QRectF &, const QColor &color, const QColor &ring, const QColor &shadow, qreal hover, qreal press) const;
 
     //* dial groove
     void renderDialGroove(QPainter *, const QRectF &, const QColor &fg, const QColor &bg, qreal first, qreal last) const;
 
     //* progress bar groove
-    void renderProgressBarGroove(QPainter *, const QRectF &, const QColor &fg, const QColor &bg) const;
+    void renderProgressBarGroove(QPainter *, const QRectF &, const QColor &) const;
 
     //* progress bar contents (animated)
     //* qdrnt: progress bar contents in the brand gradient

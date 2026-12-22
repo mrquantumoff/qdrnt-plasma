@@ -45,6 +45,8 @@
 #include <QMdiArea>
 #include <QMenu>
 #include <QMenuBar>
+#include <QProgressBar>
+#include <QSlider>
 #include <QMetaEnum>
 #include <QPainter>
 #include <QPushButton>
@@ -1278,6 +1280,9 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
     case PE_Frame:
         fcn = &Style::drawFramePrimitive;
         break;
+    case PE_PanelLineEdit:
+        fcn = &Style::drawPanelLineEditPrimitive;
+        break;
     case PE_FrameLineEdit:
         fcn = &Style::drawFrameLineEditPrimitive;
         break;
@@ -1484,6 +1489,9 @@ void Style::drawControl(ControlElement element, const QStyleOption *option, QPai
             break;
         case CE_RadioButtonLabel:
             fcn = &Style::drawCheckBoxLabelControl;
+            break;
+        case CE_PushButton:
+            fcn = &Style::drawPushButtonControl;
             break;
         case CE_ToolButtonLabel:
             fcn = &Style::drawToolButtonLabelControl;
@@ -2293,9 +2301,10 @@ QRect Style::lineEditContentsRect(const QStyleOption *option, const QWidget *wid
     // take out margins if there is enough room
     const int frameWidth(pixelMetric(PM_DefaultFrameWidth, option, widget));
     if (rect.height() >= option->fontMetrics.height() + 2 * frameWidth) {
-        return insideMargin(rect, frameWidth);
+        return insideMargin(rect, frameWidth + Metrics::LineEdit_PillMargin, frameWidth);
     } else {
-        return rect;
+        // qdrnt: too short for a full frame, but the ends are still round
+        return insideMargin(rect, std::min(frameWidth, rect.width() / 4), 0);
     }
 }
 
@@ -3041,7 +3050,7 @@ QRect Style::comboBoxSubControlRect(const QStyleOptionComplex *option, SubContro
             rect = insideMargin(rect, Metrics::Frame_FrameWidth);
         }
 
-        QRect arrowRect(rect.right() - Metrics::MenuButton_IndicatorWidth + 1, rect.top(), Metrics::MenuButton_IndicatorWidth, rect.height());
+        QRect arrowRect(rect.right() - Metrics::MenuButton_IndicatorWidth + 1 - (flat ? 0 : Metrics::LineEdit_PillMargin), rect.top(), Metrics::MenuButton_IndicatorWidth, rect.height());
 
         arrowRect = centerRect(arrowRect, Metrics::MenuButton_IndicatorWidth, Metrics::MenuButton_IndicatorWidth);
         return visualRect(option, arrowRect);
@@ -3054,7 +3063,7 @@ QRect Style::comboBoxSubControlRect(const QStyleOptionComplex *option, SubContro
 
         // remove margins
         if (!flat && rect.height() >= option->fontMetrics.height() + 2 * frameWidth) {
-            labelRect.adjust(frameWidth, frameWidth, 0, -frameWidth);
+            labelRect.adjust(frameWidth + Metrics::LineEdit_PillMargin, frameWidth, -Metrics::LineEdit_PillMargin, -frameWidth);
         }
 
         return visualRect(option, labelRect);
@@ -3115,7 +3124,7 @@ QRect Style::spinBoxSubControlRect(const QStyleOptionComplex *option, SubControl
         // remove right side line editor margins
         const int frameWidth(pixelMetric(PM_SpinBoxFrameWidth, option, widget));
         if (!flat && labelRect.height() >= option->fontMetrics.height() + 2 * frameWidth) {
-            labelRect.adjust(frameWidth, frameWidth, showButtons ? 0 : -frameWidth, -frameWidth);
+            labelRect.adjust(frameWidth + Metrics::LineEdit_PillMargin, frameWidth, showButtons ? -Metrics::LineEdit_PillMargin : -frameWidth - Metrics::LineEdit_PillMargin, -frameWidth);
         }
 
         return visualRect(option, labelRect);
@@ -3392,7 +3401,7 @@ QSize Style::lineEditSizeFromContents(const QStyleOption *option, const QSize &c
 
     const bool flat(frameOption->lineWidth == 0);
     const int frameWidth(pixelMetric(PM_DefaultFrameWidth, option, widget));
-    return flat ? contentsSize : expandSize(contentsSize, frameWidth);
+    return flat ? contentsSize : expandSize(contentsSize, frameWidth + Metrics::LineEdit_PillMargin, frameWidth);
 }
 
 //______________________________________________________________
@@ -3412,7 +3421,7 @@ QSize Style::comboBoxSizeFromContents(const QStyleOption *option, const QSize &c
 
     // add relevant margin
     const int frameWidth(pixelMetric(PM_ComboBoxFrameWidth, option, widget));
-    size = expandSize(size, frameWidth);
+    size = expandSize(size, frameWidth + Metrics::LineEdit_PillMargin, frameWidth);
 
     // add button width and spacing
     size.rwidth() += Metrics::MenuButton_IndicatorWidth + 2;
@@ -3438,7 +3447,7 @@ QSize Style::spinBoxSizeFromContents(const QStyleOption *option, const QSize &co
     // add editor margins
     const int frameWidth(pixelMetric(PM_SpinBoxFrameWidth, option, widget));
     if (!flat) {
-        size = expandSize(size, frameWidth);
+        size = expandSize(size, frameWidth + Metrics::LineEdit_PillMargin, frameWidth);
     }
 
     // make sure there is enough height for the button
@@ -3572,7 +3581,8 @@ QSize Style::pushButtonSizeFromContents(const QStyleOption *option, const QSize 
         // text
         if (hasText) {
             const int textFlags(_mnemonics->textFlags() | Qt::AlignCenter);
-            size = option->fontMetrics.size(textFlags, buttonOption->text);
+            const QFontMetrics fontMetrics = flat ? option->fontMetrics : QFontMetrics(buttonFont(option, widget));
+            size = fontMetrics.size(textFlags, buttonOption->text);
         }
 
         // icon
@@ -3601,7 +3611,7 @@ QSize Style::pushButtonSizeFromContents(const QStyleOption *option, const QSize 
     }
 
     // expand with buttons margin
-    size = expandSize(size, Metrics::Button_MarginWidth);
+    size = expandSize(size, hasText ? Metrics::Button_TextMarginWidth : Metrics::Button_MarginWidth, Metrics::Button_MarginWidth);
 
     // make sure buttons have a minimum width
     if (hasText) {
@@ -4022,6 +4032,26 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
 }
 
 //______________________________________________________________
+bool Style::drawPanelLineEditPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
+{
+    const auto frameOption(qstyleoption_cast<const QStyleOptionFrame *>(option));
+    if (!frameOption) {
+        return false;
+    }
+
+    // qdrnt: the frame is a filled pill already; a square fill would show in its corners
+    if (frameOption->lineWidth > 0) {
+        drawPrimitive(PE_FrameLineEdit, option, painter, widget);
+        return true;
+    }
+
+    // qdrnt: the editor inside a combo box or a spin box sits on that box's pill
+    const auto parent = widget ? widget->parentWidget() : nullptr;
+    const auto comboBox = qobject_cast<const QComboBox *>(parent);
+    return (comboBox && comboBox->hasFrame()) || qobject_cast<const QAbstractSpinBox *>(parent);
+}
+
+//______________________________________________________________
 bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     // copy palette and rect
@@ -4097,46 +4127,32 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
         }
     }
 
-    // make sure there is enough room to render frame
-    if (rect.height() < 2 * Metrics::LineEdit_FrameWidth + option->fontMetrics.height()) {
-        const auto &background = palette.color(QPalette::Base);
+    // copy state
+    const State &state(option->state);
+    const bool enabled(state & State_Enabled);
+    const bool mouseOver(enabled && (state & State_MouseOver));
+    const bool hasFocus(enabled && (state & State_HasFocus));
 
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(background);
-        painter->drawRect(rect);
-        return true;
+    auto &engine = _animations->inputWidgetEngine();
+    engine.updateState(widget, AnimationFocus, hasFocus);
+    engine.updateState(widget, AnimationHover, mouseOver);
+    const qreal focus = std::max(engine.progress(widget, AnimationFocus, hasFocus), 0.0);
+    const qreal hover = std::max(engine.progress(widget, AnimationHover, mouseOver), 0.0);
 
-    } else {
-        // copy state
-        const State &state(option->state);
-        const bool enabled(state & State_Enabled);
-        const bool mouseOver(enabled && (state & State_MouseOver));
-        const bool hasFocus(enabled && (state & State_HasFocus));
-
-        // focus takes precedence over mouse over
-        _animations->inputWidgetEngine().updateState(widget, AnimationFocus, hasFocus);
-        _animations->inputWidgetEngine().updateState(widget, AnimationHover, mouseOver && !hasFocus);
-
-        // retrieve animation mode and opacity
-        const AnimationMode mode(_animations->inputWidgetEngine().frameAnimationMode(widget));
-        const qreal opacity(_animations->inputWidgetEngine().frameOpacity(widget));
-
-        // qdrnt: a matte pill; focus is a 2 px ring in the focus colour, hover a faint one
-        Q_UNUSED(mode)
-        Q_UNUSED(opacity)
-        const auto background = _helper->inputBackgroundColor(palette, enabled ? QPalette::Active : QPalette::Disabled);
-        QColor ring;
-        qreal ringWidth = 2.0;
-        if (hasHighlightNeutral(widget, option, mouseOver, hasFocus)) {
-            ring = _helper->neutralText(palette);
-        } else if (hasFocus) {
-            ring = _helper->focusOutlineColor(palette);
-        } else if (mouseOver) {
-            ring = _helper->alphaColor(palette.color(QPalette::Text), 0.18);
-            ringWidth = 1.0;
-        }
-        _helper->renderPill(painter, rect, background, ring, ringWidth);
+    // qdrnt: a matte pill; focus is a 2 px ring in the focus colour that grows in, hover a faint one
+    const auto background = _helper->inputBackgroundColor(palette, enabled ? QPalette::Active : QPalette::Disabled);
+    QColor ring;
+    qreal ringWidth = 2.0;
+    if (hasHighlightNeutral(widget, option, mouseOver, hasFocus)) {
+        ring = _helper->neutralText(palette);
+    } else if (focus > 0) {
+        ring = _helper->alphaColor(_helper->focusOutlineColor(palette), focus);
+        ringWidth = 2.0 * focus;
+    } else if (hover > 0) {
+        ring = _helper->alphaColor(palette.color(QPalette::Text), 0.18 * hover);
+        ringWidth = 1.0;
     }
+    _helper->renderPill(painter, rect, background, ring, ringWidth);
 
     return true;
 }
@@ -4601,12 +4617,7 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
         defaultButton = buttonOption->features & QStyleOptionButton::DefaultButton;
     }
 
-    // NOTE: Using focus animation for bg down because the pressed animation only works on press when enabled for buttons and not on release.
-    _animations->widgetStateEngine().updateState(widget, AnimationFocus, down && enabled);
-    // NOTE: Using hover animation for all pen animations to prevent flickering when closing the menu.
-    _animations->widgetStateEngine().updateState(widget, AnimationHover, (hovered || visualFocus || down) && enabled);
-    qreal bgAnimation = _animations->widgetStateEngine().opacity(widget, AnimationFocus);
-    qreal penAnimation = _animations->widgetStateEngine().opacity(widget, AnimationHover);
+    const auto motion = buttonMotion(animationKey(option, widget), hovered && enabled, down && enabled, visualFocus && enabled);
 
     QHash<QByteArray, bool> stateProperties;
     stateProperties["enabled"] = enabled;
@@ -4620,8 +4631,13 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
     stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
     stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
     stateProperties["roundButton"] = roundButton;
+    if (buttonOption) {
+        const auto role = buttonRole(buttonOption, widget);
+        stateProperties["create"] = role == ButtonRole::Create;
+        stateProperties["destructive"] = role == ButtonRole::Destructive;
+    }
 
-    _helper->renderButtonFrame(painter, option->rect, option->palette, stateProperties, bgAnimation, penAnimation);
+    _helper->renderButtonFrame(painter, option->rect, option->palette, stateProperties, motion);
 
     return true;
 }
@@ -4639,12 +4655,7 @@ bool Style::drawPanelButtonToolPrimitive(const QStyleOption *option, QPainter *p
     bool flat = option->state & QStyle::State_AutoRaise;
     bool hasNeutralHighlight = hasHighlightNeutral(widget, option);
 
-    // NOTE: Using focus animation for bg down because the pressed animation only works on press when enabled for buttons and not on release.
-    _animations->widgetStateEngine().updateState(widget, AnimationFocus, down && enabled);
-    // NOTE: Using hover animation for all pen animations to prevent flickering when closing the menu.
-    _animations->widgetStateEngine().updateState(widget, AnimationHover, (hovered || visualFocus || down) && enabled);
-    qreal bgAnimation = _animations->widgetStateEngine().opacity(widget, AnimationFocus);
-    qreal penAnimation = _animations->widgetStateEngine().opacity(widget, AnimationHover);
+    const auto motion = buttonMotion(animationKey(option, widget), hovered && enabled, down && enabled, visualFocus && enabled);
 
     QRect baseRect = option->rect;
     // adjust frame in case of menu
@@ -4667,7 +4678,7 @@ bool Style::drawPanelButtonToolPrimitive(const QStyleOption *option, QPainter *p
     stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
     stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
 
-    _helper->renderButtonFrame(painter, baseRect, option->palette, stateProperties, bgAnimation, penAnimation);
+    _helper->renderButtonFrame(painter, baseRect, option->palette, stateProperties, motion);
     if (painter->hasClipping()) {
         painter->setClipping(false);
     }
@@ -4995,21 +5006,18 @@ bool Style::drawIndicatorCheckBoxPrimitive(const QStyleOption *option, QPainter 
         checkBoxState = CheckOn;
     }
 
-    // animation state
-    _animations->widgetStateEngine().updateState(styleObject, AnimationHover, mouseOver);
-    _animations->widgetStateEngine().updateState(styleObject, AnimationPressed, checkBoxState != CheckOff);
-    auto target = checkBoxState;
-    if (_animations->widgetStateEngine().isAnimated(styleObject, AnimationPressed)) {
-        checkBoxState = CheckAnimated;
-    }
-    const qreal animation(_animations->widgetStateEngine().opacity(styleObject, AnimationPressed));
-
-    const qreal opacity(_animations->widgetStateEngine().opacity(styleObject, AnimationHover));
-
-    // render
-    _helper->renderCheckBoxBackground(painter, rect, palette, checkBoxState, hasHighlightNeutral(widget, option, mouseOver), sunken, animation);
-    _helper
-        ->renderCheckBox(painter, rect, palette, mouseOver, checkBoxState, target, hasHighlightNeutral(widget, option, mouseOver), sunken, animation, opacity);
+    auto &engine = _animations->widgetStateEngine();
+    const bool marked = checkBoxState != CheckOff;
+    engine.updateState(styleObject, AnimationHover, mouseOver);
+    engine.updateState(styleObject, AnimationPressed, marked);
+    _helper->renderCheckBox(painter,
+                            rect,
+                            palette,
+                            checkBoxState,
+                            engine.progress(styleObject, AnimationPressed, marked),
+                            engine.progress(styleObject, AnimationHover, mouseOver),
+                            hasHighlightNeutral(widget, option, mouseOver),
+                            sunken);
     return true;
 }
 
@@ -5029,31 +5037,17 @@ bool Style::drawIndicatorRadioButtonPrimitive(const QStyleOption *option, QPaint
     const bool sunken(state & State_Sunken);
     const bool mouseOver(enabled && (state & State_MouseOver));
 
-    // radio button state
-    RadioButtonState radioButtonState((state & State_On) ? RadioOn : RadioOff);
-
-    // animation state
-    _animations->widgetStateEngine().updateState(styleObject, AnimationHover, mouseOver);
-    _animations->widgetStateEngine().updateState(styleObject, AnimationPressed, radioButtonState != RadioOff);
-    if (_animations->widgetStateEngine().isAnimated(styleObject, AnimationPressed)) {
-        radioButtonState = RadioAnimated;
-    }
-    const qreal animation(_animations->widgetStateEngine().opacity(styleObject, AnimationPressed));
-
-    // colors
-    const qreal opacity(_animations->widgetStateEngine().opacity(styleObject, AnimationHover));
-
-    // render
-    _helper->renderRadioButtonBackground(painter, rect, palette, radioButtonState, hasHighlightNeutral(styleObject, option, mouseOver), sunken, animation);
+    auto &engine = _animations->widgetStateEngine();
+    const bool marked = state & State_On;
+    engine.updateState(styleObject, AnimationHover, mouseOver);
+    engine.updateState(styleObject, AnimationPressed, marked);
     _helper->renderRadioButton(painter,
                                rect,
                                palette,
-                               mouseOver,
-                               radioButtonState,
+                               engine.progress(styleObject, AnimationPressed, marked),
+                               engine.progress(styleObject, AnimationHover, mouseOver),
                                hasHighlightNeutral(styleObject, option, mouseOver),
-                               sunken,
-                               animation,
-                               opacity);
+                               sunken);
 
     return true;
 }
@@ -5077,13 +5071,7 @@ bool Style::drawIndicatorButtonDropDownPrimitive(const QStyleOption *option, QPa
     bool flat = option->state & QStyle::State_AutoRaise;
     bool hasNeutralHighlight = hasHighlightNeutral(widget, option);
 
-    // update animation state
-    // NOTE: Using focus animation for bg down because the pressed animation only works on press when enabled for buttons and not on release.
-    _animations->widgetStateEngine().updateState(widget, AnimationFocus, down && enabled);
-    // NOTE: Using hover animation for all pen animations to prevent flickering when closing the menu.
-    _animations->widgetStateEngine().updateState(widget, AnimationHover, (hovered || visualFocus || down) && enabled);
-    qreal bgAnimation = _animations->widgetStateEngine().opacity(widget, AnimationFocus);
-    qreal penAnimation = _animations->widgetStateEngine().opacity(widget, AnimationHover);
+    const auto motion = buttonMotion(animationKey(option, widget), hovered && enabled, down && enabled, visualFocus && enabled);
 
     QRect baseRect = option->rect;
     const auto clipRect = visualRect(option, baseRect);
@@ -5101,12 +5089,12 @@ bool Style::drawIndicatorButtonDropDownPrimitive(const QStyleOption *option, QPa
     stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
     stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
 
-    _helper->renderButtonFrame(painter, baseRect, option->palette, stateProperties, bgAnimation, penAnimation);
+    _helper->renderButtonFrame(painter, baseRect, option->palette, stateProperties, motion);
 
     QRectF frameRect = _helper->strokedRect(_helper->shadowedRect(baseRect));
 
     // also render separator
-    if (!flat || activeFocus || hovered || down || checked || penAnimation != AnimationData::OpacityInvalid) {
+    if (!flat || activeFocus || hovered || down || checked || motion.hover > 0) {
         painter->setBrush(Qt::NoBrush);
         if (option->direction == Qt::RightToLeft) {
             QRectF separatorRect = frameRect.adjusted(0, 0, -Metrics::Frame_FrameRadius - PenWidth::Shadow, 0);
@@ -5404,7 +5392,7 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
 
     // copy rect and palette
     const auto &rect(option->rect);
-    const auto &palette(option->palette);
+    auto palette(option->palette);
 
     // state
     const State &state(option->state);
@@ -5427,6 +5415,20 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
         textRole = QPalette::HighlightedText; // qdrnt: default buttons are accent-filled
     } else {
         textRole = QPalette::ButtonText;
+    }
+
+    // qdrnt: white on emerald, and on the red a destructive button takes under the pointer
+    if (enabled) {
+        const auto role = buttonRole(buttonOption, widget);
+        qreal white = 0;
+        if (role == ButtonRole::Create) {
+            white = 1;
+        } else if (role == ButtonRole::Destructive) {
+            white = _animations->widgetStateEngine().progress(animationKey(option, widget), AnimationHover, state & State_MouseOver);
+        }
+        if (white > 0) {
+            palette.setColor(textRole, KColorUtils::mix(palette.color(textRole), Qt::white, white));
+        }
     }
 
     // menu arrow
@@ -5458,7 +5460,13 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
 
     // text size
     const int textFlags(_mnemonics->textFlags() | Qt::AlignCenter);
-    const QSize textSize(option->fontMetrics.size(textFlags, buttonOption->text));
+    QFontMetrics fontMetrics(option->fontMetrics);
+    if (hasText && !flat) {
+        const QFont font = buttonFont(option, widget);
+        fontMetrics = QFontMetrics(font);
+        painter->setFont(font);
+    }
+    const QSize textSize(fontMetrics.size(textFlags, buttonOption->text));
 
     // adjust text and icon rect based on options
     QRect iconRect;
@@ -5502,7 +5510,7 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
         }
 
         const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
-        const auto pixmap = _helper->coloredIcon(buttonOption->icon, buttonOption->palette, iconSize, dpr, iconMode, iconState);
+        const auto pixmap = _helper->coloredIcon(buttonOption->icon, palette, iconSize, dpr, iconMode, iconState);
         drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
     }
 
@@ -5514,6 +5522,14 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
     return true;
 }
 
+bool Style::drawPushButtonControl(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
+{
+    applyPress(painter, option, widget);
+    ParentStyleClass::drawControl(CE_PushButton, option, painter, widget);
+    return true;
+}
+
+//___________________________________________________________________________________
 bool Style::drawIconButtonControl(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     const auto styleOptionButton = qstyleoption_cast<const QStyleOptionButton *>(option);
@@ -5563,11 +5579,7 @@ bool Style::drawIconButtonControl(const QStyleOption *option, QPainter *painter,
     const bool hovered = option->state & QStyle::State_MouseOver;
     const bool down = option->state & QStyle::State_Sunken;
 
-    // NOTE: Using focus animation for bg down because the pressed animation only works on press when enabled for buttons and not on release.
-    _animations->widgetStateEngine().updateState(widget, AnimationFocus, down && enabled);
-    _animations->widgetStateEngine().updateState(widget, AnimationHover, (hovered || visualFocus || down) && enabled);
-    const qreal bgAnimation = _animations->widgetStateEngine().opacity(widget, AnimationFocus);
-    const qreal penAnimation = _animations->widgetStateEngine().opacity(widget, AnimationHover);
+    const auto motion = buttonMotion(animationKey(option, widget), hovered && enabled, down && enabled, visualFocus && enabled);
 
     const QHash<QByteArray, bool> stateProperties{
         {"enabled", enabled},
@@ -5578,7 +5590,7 @@ bool Style::drawIconButtonControl(const QStyleOption *option, QPainter *painter,
         {"roundButton", true},
     };
 
-    _helper->renderButtonFrame(painter, overlayOption.rect, overlayOption.palette, stateProperties, bgAnimation, penAnimation);
+    _helper->renderButtonFrame(painter, overlayOption.rect, overlayOption.palette, stateProperties, motion);
 
     drawPushButtonLabelControl(&overlayOption, painter, widget);
 
@@ -6145,15 +6157,13 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         // checkbox state
 
         CheckBoxState state(menuItemOption->checked ? CheckOn : CheckOff);
-        _helper->renderCheckBoxBackground(painter, checkBoxRect, palette, state, false, sunken);
-        _helper->renderCheckBox(painter, checkBoxRect, palette, selected, state, state, false, sunken);
+        _helper->renderCheckBox(painter, checkBoxRect, palette, state, state == CheckOff ? 0 : 1);
 
     } else if (menuItemOption->checkType == QStyleOptionMenuItem::Exclusive) {
         checkBoxRect = visualRect(option, checkBoxRect);
 
         const bool active(menuItemOption->checked);
-        _helper->renderRadioButtonBackground(painter, checkBoxRect, palette, active ? RadioOn : RadioOff, false, sunken);
-        _helper->renderRadioButton(painter, checkBoxRect, palette, selected, active ? RadioOn : RadioOff, false, sunken);
+        _helper->renderRadioButton(painter, checkBoxRect, palette, active ? 1 : 0);
     }
 
     // icon
@@ -6296,6 +6306,15 @@ bool Style::drawProgressBarControl(const QStyleOption *option, QPainter *painter
 
     // render contents
     progressBarOption2.rect = subElementRect(SE_ProgressBarContents, progressBarOption, widget);
+    // qdrnt: the bar glides to a new value. Views paint many bars, so only real progress bars take part
+    if (const auto key = animationKey(option, widget); key && !(widget && !qobject_cast<const QProgressBar *>(widget))) {
+        if (busy) {
+            _animations->slideEngine().reset(key);
+        } else {
+            const QRect groove = subElementRect(SE_ProgressBarGroove, progressBarOption, widget);
+            progressBarOption2.rect = _animations->slideEngine().moveTo(key, progressBarOption->progress, progressBarOption2.rect).toRect() & groove;
+        }
+    }
     drawControl(CE_ProgressBarContents, &progressBarOption2, painter, widget);
 
     // render text
@@ -6361,7 +6380,7 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
         }
 
         if (option->state.testFlag(QStyle::State_Selected)) {
-            _helper->renderProgressBarGroove(painter, rect, palette.color(QPalette::HighlightedText), palette.color(QPalette::Window));
+            _helper->renderProgressBarGroove(painter, rect, palette.color(QPalette::HighlightedText));
         } else {
             _helper->renderProgressBarBrand(painter, rect, horizontal, reverse);
         }
@@ -6375,8 +6394,8 @@ bool Style::drawProgressBarContentsControl(const QStyleOption *option, QPainter 
 bool Style::drawProgressBarGrooveControl(const QStyleOption *option, QPainter *painter, const QWidget *) const
 {
     const auto &palette(option->palette);
-    const auto color(_helper->alphaColor(palette.color(QPalette::WindowText), 0.2));
-    _helper->renderProgressBarGroove(painter, option->rect, color, palette.color(QPalette::Window));
+    const auto color(_helper->alphaColor(palette.color(QPalette::WindowText), 0.15));
+    _helper->renderProgressBarGroove(painter, option->rect, color);
     return true;
 }
 
@@ -7822,18 +7841,16 @@ bool Style::drawToolButtonComplexControl(const QStyleOptionComplex *option, QPai
         return true;
     }
 
-    // need to alter palette for focused buttons
-    const bool activeFocus = option->state & QStyle::State_HasFocus;
-    const bool hovered = option->state & QStyle::State_MouseOver;
     bool flat = option->state & QStyle::State_AutoRaise;
-
-    // update animation state
-    // mouse over takes precedence over focus
-    _animations->widgetStateEngine().updateState(widget, AnimationHover, hovered);
-    _animations->widgetStateEngine().updateState(widget, AnimationFocus, activeFocus && !hovered);
 
     // detect buttons in tabbar, for which special rendering is needed
     const bool inTabBar(widget && qobject_cast<const QTabBar *>(widget->parentWidget()));
+    if (inTabBar) {
+        const bool hovered = option->state & QStyle::State_MouseOver;
+        buttonMotion(widget, hovered, false, (option->state & QStyle::State_HasFocus) && !hovered);
+    } else {
+        applyPress(painter, option, widget);
+    }
 
     // copy option and alter palette
     QStyleOptionToolButton copy(*toolButtonOption);
@@ -7938,7 +7955,6 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
     // frame
     if (option->subControls & SC_ComboBoxFrame) {
         if (editable) {
-            flat |= (option->rect.height() <= 2 * Metrics::Frame_FrameWidth + Metrics::MenuButton_IndicatorWidth);
             if (flat) {
                 const auto &background = option->palette.color(QPalette::Base);
                 painter->setBrush(background);
@@ -7948,12 +7964,7 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
                 drawPrimitive(PE_FrameLineEdit, option, painter, widget);
             }
         } else {
-            // NOTE: Using focus animation for bg down because the pressed animation only works on press when enabled for buttons and not on release.
-            _animations->widgetStateEngine().updateState(widget, AnimationFocus, (down || checked) && enabled);
-            // NOTE: Using hover animation for all pen animations to prevent flickering when closing the menu.
-            _animations->widgetStateEngine().updateState(widget, AnimationHover, (hovered || visualFocus || down || checked) && enabled);
-            qreal bgAnimation = _animations->widgetStateEngine().opacity(widget, AnimationFocus);
-            qreal penAnimation = _animations->widgetStateEngine().opacity(widget, AnimationHover);
+            const auto motion = buttonMotion(animationKey(option, widget), hovered && enabled, (down || checked) && enabled, visualFocus && enabled);
 
             QHash<QByteArray, bool> stateProperties;
             stateProperties["enabled"] = enabled;
@@ -7965,7 +7976,7 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
             stateProperties["hasNeutralHighlight"] = hasNeutralHighlight;
             stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
 
-            _helper->renderButtonFrame(painter, option->rect, option->palette, stateProperties, bgAnimation, penAnimation);
+            _helper->renderButtonFrame(painter, option->rect, option->palette, stateProperties, motion);
         }
     }
 
@@ -8091,7 +8102,15 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
 
     // retrieve rects of sub controls
     const auto grooveRect(subControlRect(CC_Slider, sliderOption, SC_SliderGroove, widget));
-    const auto handleRect(subControlRect(CC_Slider, sliderOption, SC_SliderHandle, widget));
+    auto handleRect(subControlRect(CC_Slider, sliderOption, SC_SliderHandle, widget));
+
+    // qdrnt: the knob glides to where a click or a key sends it, and sticks to the pointer while dragged
+    if (const auto key = animationKey(option, widget); key && !(widget && !qobject_cast<const QSlider *>(widget))) {
+        if (state & State_Sunken) {
+            _animations->slideEngine().reset(key);
+        }
+        handleRect = _animations->slideEngine().moveTo(key, sliderOption->sliderPosition, handleRect).toRect();
+    }
 
     // tickmarks
     if (StyleConfigData::sliderDrawTickMarks() && (sliderOption->subControls & SC_SliderTickmarks)) {
@@ -8166,10 +8185,10 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
     // groove
     if (sliderOption->subControls & SC_SliderGroove) {
         // base color
-        const auto grooveColor(_helper->alphaColor(palette.color(QPalette::WindowText), 0.2));
+        const auto grooveColor(_helper->alphaColor(palette.color(QPalette::WindowText), 0.15));
 
         if (!enabled) {
-            _helper->renderSliderGroove(painter, grooveRect, grooveColor, palette.color(QPalette::Window));
+            _helper->renderSliderGroove(painter, grooveRect, grooveColor);
         } else {
             const bool upsideDown(sliderOption->upsideDown);
 
@@ -8188,9 +8207,9 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
                 }
 
                 // Background
-                _helper->renderSliderGroove(painter, leftRect.united(rightRect), grooveColor, palette.color(QPalette::Window));
+                _helper->renderSliderGroove(painter, leftRect.united(rightRect), grooveColor);
                 // Fill
-                _helper->renderSliderGroove(painter, upsideDown ? rightRect : leftRect, highlight, palette.color(QPalette::Window));
+                _helper->renderSliderGroove(painter, upsideDown ? rightRect : leftRect, highlight);
 
             } else {
                 auto topRect(grooveRect);
@@ -8199,9 +8218,9 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
                 bottomRect.setTop(handleRect.top() + Metrics::Slider_ControlThickness / 2);
 
                 // Background
-                _helper->renderSliderGroove(painter, topRect.united(bottomRect), grooveColor, palette.color(QPalette::Window));
+                _helper->renderSliderGroove(painter, topRect.united(bottomRect), grooveColor);
                 // Fill
-                _helper->renderSliderGroove(painter, upsideDown ? bottomRect : topRect, highlight, palette.color(QPalette::Window));
+                _helper->renderSliderGroove(painter, upsideDown ? bottomRect : topRect, highlight);
             }
         }
     }
@@ -8212,26 +8231,18 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
         const bool handleActive(sliderOption->activeSubControls & SC_SliderHandle);
         const bool sunken(state & (State_On | State_Sunken));
 
-        // animation state
-        _animations->widgetStateEngine().updateState(widget, AnimationHover, handleActive && mouseOver);
-        _animations->widgetStateEngine().updateState(widget, AnimationFocus, hasFocus);
-        const AnimationMode mode(_animations->widgetStateEngine().buttonAnimationMode(widget));
-        const qreal opacity(_animations->widgetStateEngine().buttonOpacity(widget));
+        const auto motion = buttonMotion(animationKey(option, widget), handleActive && mouseOver, handleActive && sunken, hasFocus);
 
-        // define colors
-        // qdrnt: light knob, accent ring only on hover/focus
-        const QColor background = sunken ? QColor(0xe4, 0xe4, 0xe7) : QColor(0xfa, 0xfa, 0xfa);
-        QColor outline;
-        if (hasFocus || (handleActive && mouseOver)) {
-            outline = hasHighlightNeutral(widget, option, handleActive && mouseOver, hasFocus)
-                ? _helper->neutralText(palette).lighter(150)
-                : _helper->alphaColor(palette.color(QPalette::Highlight), hasFocus ? 1.0 : 0.7);
-            Q_UNUSED(opacity) Q_UNUSED(mode)
+        // qdrnt: light knob, a ring in the focus colour when focused
+        const QColor background(0xfa, 0xfa, 0xfa);
+        QColor ring;
+        if (hasHighlightNeutral(widget, option, handleActive && mouseOver, hasFocus)) {
+            ring = _helper->neutralText(palette).lighter(150);
+        } else if (motion.focus > 0) {
+            ring = _helper->alphaColor(_helper->focusOutlineColor(palette), motion.focus);
         }
-        const auto shadow(_helper->shadowColor(palette));
 
-        // render
-        _helper->renderSliderHandle(painter, handleRect, background, outline, shadow, sunken);
+        _helper->renderSliderHandle(painter, handleRect, background, ring, _helper->shadowColor(palette), motion.hover, motion.press);
     }
 
     return true;
@@ -8305,7 +8316,7 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
         const auto shadow(_helper->shadowColor(palette));
 
         // render
-        _helper->renderSliderHandle(painter, handleRect, background, outline, shadow, sunken);
+        _helper->renderSliderHandle(painter, handleRect, background, outline, shadow, mouseOver ? 1 : 0, sunken ? 1 : 0);
     }
 
     return true;
@@ -8841,6 +8852,86 @@ bool Style::isQtQuickControl(const QStyleOption *option, const QWidget *widget) 
     Q_UNUSED(option);
 #endif
     return false;
+}
+
+//____________________________________________________________________
+const QObject *Style::animationKey(const QStyleOption *option, const QWidget *widget) const
+{
+    if (widget) {
+        return widget;
+    }
+    return isQtQuickControl(option, widget) ? option->styleObject : nullptr;
+}
+
+//____________________________________________________________________
+ButtonMotion Style::buttonMotion(const QObject *key, bool hovered, bool down, bool focused) const
+{
+    auto &engine = _animations->widgetStateEngine();
+    engine.updateState(key, AnimationHover, hovered);
+    engine.updateState(key, AnimationPressed, down);
+    engine.updateState(key, AnimationFocus, focused);
+    return {engine.progress(key, AnimationHover, hovered), engine.progress(key, AnimationPressed, down), engine.progress(key, AnimationFocus, focused)};
+}
+
+//____________________________________________________________________
+void Style::applyPress(QPainter *painter, const QStyleOption *option, const QWidget *widget) const
+{
+    const bool down = (option->state & State_Enabled) && (option->state & State_Sunken);
+    const qreal press = _animations->widgetStateEngine().progress(animationKey(option, widget), AnimationPressed, down);
+    if (press == 0 || option->rect.isEmpty()) {
+        return;
+    }
+    // about the same distance on every button, so wide ones don't lurch
+    const qreal scale = 1.0 - press * std::min(0.08, 4.0 / option->rect.width());
+    const QPointF centre = QRectF(option->rect).center();
+    painter->translate(centre);
+    painter->scale(scale, scale);
+    painter->translate(-centre);
+}
+
+//____________________________________________________________________
+ButtonRole Style::buttonRole(const QStyleOptionButton *option, const QWidget *widget) const
+{
+    if (option->text.isEmpty() || (option->features & QStyleOptionButton::Flat)) {
+        return ButtonRole::Plain;
+    }
+    const QString icon = option->icon.name();
+    if (icon.startsWith(QLatin1String("list-add"))) {
+        return ButtonRole::Create;
+    }
+    if (isDestructiveIcon(option->icon)) {
+        return ButtonRole::Destructive;
+    }
+    if (const auto box = widget ? qobject_cast<const QDialogButtonBox *>(widget->parentWidget()) : nullptr) {
+        const auto button = qobject_cast<QAbstractButton *>(const_cast<QWidget *>(widget));
+        if (button && box->buttonRole(button) == QDialogButtonBox::DestructiveRole) {
+            return ButtonRole::Destructive;
+        }
+    }
+    return ButtonRole::Plain;
+}
+
+//____________________________________________________________________
+bool Style::isDestructiveIcon(const QIcon &icon)
+{
+    const QString name = icon.name();
+    return name.startsWith(QLatin1String("edit-delete")) || name.startsWith(QLatin1String("user-trash"));
+}
+
+//____________________________________________________________________
+QFont Style::buttonFont(const QStyleOption *option, const QWidget *widget) const
+{
+    QFont font = QApplication::font("QPushButton");
+    if (widget) {
+        font = widget->font();
+    } else if (option->styleObject) {
+        const QVariant own = option->styleObject->property("font");
+        if (own.canConvert<QFont>()) {
+            font = own.value<QFont>();
+        }
+    }
+    font.setWeight(QFont::ExtraBold);
+    return font;
 }
 
 //____________________________________________________________________

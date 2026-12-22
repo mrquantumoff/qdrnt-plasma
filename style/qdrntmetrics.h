@@ -49,6 +49,7 @@ struct Metrics {
 
     // line editors
     static constexpr int LineEdit_FrameWidth = 6;
+    static constexpr int LineEdit_PillMargin = 4; // qdrnt: extra room at the round ends
 
     // menu items
     static constexpr int Menu_FrameWidth = 5; // qdrnt: room between the rounded menu and its pill items
@@ -75,6 +76,7 @@ struct Metrics {
     // buttons
     static constexpr int Button_MinWidth = 80;
     static constexpr int Button_MarginWidth = 6;
+    static constexpr int Button_TextMarginWidth = 14; // qdrnt: 16 px with the frame
     static constexpr int Button_ItemSpacing = 4;
 
     // tool buttons
@@ -89,7 +91,7 @@ struct Metrics {
     static constexpr int CheckBox_Size = 20;
     static constexpr int CheckBox_FocusMarginWidth = 2;
     static constexpr int CheckBox_ItemSpacing = 4;
-    static constexpr int CheckBox_Radius = 5;
+    static constexpr int CheckBox_Radius = 6;
 
     // menubar items
     static constexpr int MenuBarItem_MarginWidth = 10;
@@ -125,7 +127,7 @@ struct Metrics {
     static constexpr int Slider_TickLength = 8;
     static constexpr int Slider_TickMarginWidth = 2;
     static constexpr int Slider_GrooveThickness = 6;
-    static constexpr int Slider_ControlThickness = 20;
+    static constexpr int Slider_ControlThickness = 22; // qdrnt: an 18 px knob with room to swell
 
     // tabbar
     static constexpr int TabBar_TabMarginHeight = 4;

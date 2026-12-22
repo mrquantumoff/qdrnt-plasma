@@ -5,7 +5,7 @@
 
 Runs itself in a clean environment: a temporary XDG_CONFIG_HOME whose
 kdeglobals holds the colour scheme qdrnt-adapt derives from the wallpaper,
-the style plugin from build/qt/bin, the KDE platform theme, offscreen QPA.
+the style plugin from build/bin, the KDE platform theme, offscreen QPA.
 KWin's blur is simulated: the wallpaper behind each window is blurred by the
 same radius before the window is drawn over it.
 """
@@ -36,8 +36,15 @@ def launch(args) -> None:
             + "\n[General]\nfont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n")
         pathlib.Path(cfg, "qdrntrc").write_text(
             f"[Adaptive]\nGlassOpacity={t['glass'][3]:.3f}\nWindowOpacity={t['window'][3]:.3f}\n")
+        # the build puts the plugin straight into bin/; Qt wants it under styles/
+        plugins = pathlib.Path(cfg, "plugins")
+        (plugins / "styles").mkdir(parents=True)
+        plugin = ROOT / "build/bin/qdrnt6.so"
+        if not plugin.exists():
+            sys.exit(f"{plugin} is missing: build first, or this would show the installed style")
+        (plugins / "styles" / plugin.name).symlink_to(plugin)
         env = dict(os.environ, XDG_CONFIG_HOME=cfg, QT_QPA_PLATFORM="offscreen", QT_QPA_PLATFORMTHEME="",
-                   QT_PLUGIN_PATH=str(ROOT / "build/plugins"), QDRNT_GALLERY_CHILD="1",
+                   QT_PLUGIN_PATH=str(plugins), QDRNT_GALLERY_CHILD="1",
                    QDRNT_WINDOW_OPACITY=f"{t['window'][3]:.3f}", QDRNT_GLASS_OPACITY=f"{t['glass'][3]:.3f}")
         env.pop("WAYLAND_DISPLAY", None)
         env.pop("DISPLAY", None)
@@ -87,6 +94,23 @@ def scheme_palette(path: pathlib.Path):
     return pal
 
 
+def hover(widget) -> None:
+    """Put the pointer on a widget, as far as the style can tell."""
+    from PyQt6.QtCore import QEvent, QPointF, Qt
+    from PyQt6.QtGui import QEnterEvent, QHoverEvent
+    from PyQt6.QtWidgets import QApplication
+    at = QPointF(widget.rect().center())
+    widget.setAttribute(Qt.WidgetAttribute.WA_UnderMouse)
+    QApplication.sendEvent(widget, QEnterEvent(at, at, at))
+    QApplication.sendEvent(widget, QHoverEvent(QEvent.Type.HoverEnter, at, at, QPointF(-1, -1)))
+
+
+def settle(ms: int = 700) -> None:
+    """Run the event loop until the springs are at rest."""
+    from PyQt6.QtTest import QTest
+    QTest.qWait(ms)
+
+
 def render(args) -> None:
     from PyQt6.QtCore import QPoint, QRect, QSize, Qt
     from PyQt6.QtGui import QAction, QColor, QIcon, QImage, QPainter, QPixmap
@@ -115,6 +139,12 @@ def render(args) -> None:
     tb.addAction(QIcon.fromTheme("go-next"), "Forward")
     crumb = QLineEdit("Home › Documents")
     tb.addWidget(crumb)
+    location = QComboBox()
+    location.setEditable(True)
+    location.addItem(QIcon.fromTheme("folder"), "/home/user/")
+    location.lineEdit().setClearButtonEnabled(True)
+    location.setSizePolicy(crumb.sizePolicy())
+    tb.addWidget(location)
     search = QLineEdit()
     search.setPlaceholderText("Search")
     search.setFixedWidth(180)
@@ -159,7 +189,14 @@ def render(args) -> None:
     tbtn = QToolButton()
     tbtn.setIcon(QIcon.fromTheme("configure"))
     r.addWidget(tbtn)
+    r2 = QHBoxLayout()
+    delete = QPushButton(QIcon.fromTheme("edit-delete"), "Delete")
+    hovered = QPushButton(QIcon.fromTheme("edit-delete"), "Delete (hover)")
+    for b in (delete, hovered):
+        r2.addWidget(b)
+    r2.addStretch()
     v.addWidget(g1)
+    v.addLayout(r2)
     g2 = QGroupBox("Inputs")
     v2 = QVBoxLayout(g2)
     e1 = QLineEdit()
@@ -199,7 +236,7 @@ def render(args) -> None:
     pb.setValue(68)
     v3.addWidget(pb)
     v.addWidget(g3)
-    ctl.resize(360, 560)
+    ctl.resize(400, 600)
 
     # ---- menu
     menu = QMenu()
@@ -216,9 +253,11 @@ def render(args) -> None:
         w.show()
     e2.setFocus()
     app.processEvents()
+    hover(hovered)
+    settle()
     menu.popup(QPoint(0, 0))
     menu.setActiveAction(menu.actions()[0])
-    app.processEvents()
+    settle()
 
     def grab_widget(w) -> QImage:
         pm = w.grab()
@@ -249,7 +288,7 @@ def render(args) -> None:
                             Qt.TransformationMode.SmoothTransformation)
 
     p = QPainter(canvas)
-    for img, pos in [(shots["window"], QPoint(80, 70)), (shots["controls"], QPoint(980, 120)),
+    for img, pos in [(shots["window"], QPoint(80, 70)), (shots["controls"], QPoint(950, 90)),
                      (shots["menu"], QPoint(640, 330))]:
         rect = QRect(pos, img.size())
         p.drawImage(pos, blurred(rect, 6))
