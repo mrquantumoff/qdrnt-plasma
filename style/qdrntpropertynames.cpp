@@ -19,8 +19,9 @@ const char PropertyNames::highlightNeutral[] = "_kde_highlight_neutral";
 const char PropertyNames::noSeparator[] = "_qdrnt_no_separator";
 const char PropertyNames::isTopMenu[] = "_qdrnt_menu_is_top";
 const char PropertyNames::menuSeamlessEdges[] = "_qdrnt_menu_seamless_edges";
-const char PropertyNames::bordersSides[] = "_qdrnt_borders_sides";
-const char PropertyNames::forceFrame[] = "_qdrnt_force_frame";
+// KDE apps set these two, for Breeze
+const char PropertyNames::bordersSides[] = "_breeze_borders_sides";
+const char PropertyNames::forceFrame[] = "_breeze_force_frame";
 const char PropertyNames::statusBarSeparator[] = "_qdrnt_statusbar_separator";
 const char PropertyNames::roundButton[] = "_kde_round_button";
 }
