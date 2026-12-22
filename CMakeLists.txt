@@ -77,6 +77,7 @@ add_custom_target(qdrnt-data ALL DEPENDS ${QDRNT_DESKTOPTHEME}/metadata.json ${C
 
 install(DIRECTORY ${QDRNT_DESKTOPTHEME} DESTINATION ${KDE_INSTALL_DATADIR}/plasma/desktoptheme)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors DESTINATION ${KDE_INSTALL_DATADIR}/color-schemes)
+install(DIRECTORY kwin/qdrnt-spring DESTINATION ${KDE_INSTALL_DATADIR}/kwin/effects)
 install(DIRECTORY lookandfeel/org.qdrnt.glass.desktop DESTINATION ${KDE_INSTALL_DATADIR}/plasma/look-and-feel)
 
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)
