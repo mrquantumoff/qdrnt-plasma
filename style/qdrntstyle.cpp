@@ -176,6 +176,59 @@ private:
     int _itemMargin;
 };
 
+//* keeps the places in file managers and dialogs clear of their pill's round ends
+/**
+KIO puts a place's icon 4 px from the row's edge, whatever the style's padding is. This
+has it paint into a narrower row. As the option's style object, it tells the style to
+draw the pill over the whole row all the same.
+
+It serves the view's only column and leaves itemDelegate() alone: KIO casts that to its
+own class on every click, and crashes if it is another.
+*/
+class PlacesItemDelegate : public QAbstractItemDelegate
+{
+public:
+    explicit PlacesItemDelegate(QAbstractItemView *view)
+        : QAbstractItemDelegate(view)
+        , _source(view->itemDelegate())
+    {
+    }
+
+    static QMargins insets(Qt::LayoutDirection direction)
+    {
+        constexpr int start = Qdrnt::Metrics::ItemView_ItemPaddingWidth;
+        // KIO takes clicks on the eject button in the row's last 24 px. This puts it right there
+        constexpr int end = 3;
+        return direction == Qt::RightToLeft ? QMargins(end, 0, start, 0) : QMargins(start, 0, end, 0);
+    }
+
+    void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
+    {
+        const QMargins margins = insets(option.direction);
+        QStyleOptionViewItem place(option);
+        place.styleObject = const_cast<PlacesItemDelegate *>(this);
+        place.rect.setWidth(place.rect.width() - margins.left() - margins.right());
+
+        // moved with the painter, as KIO places the name without regard to the row's left edge
+        const PainterStateSaver saver(painter);
+        painter->translate(margins.left(), 0);
+        _source->paint(painter, place, index);
+    }
+
+    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
+    {
+        return _source->sizeHint(option, index);
+    }
+
+    bool helpEvent(QHelpEvent *event, QAbstractItemView *view, const QStyleOptionViewItem &option, const QModelIndex &index) override
+    {
+        return _source->helpEvent(event, view, option, index);
+    }
+
+private:
+    QAbstractItemDelegate *const _source;
+};
+
 //_______________________________________________________________
 bool isProgressBarHorizontal(const QStyleOptionProgressBar *option)
 {
@@ -364,6 +417,10 @@ void Style::polish(QWidget *widget)
         // qdrnt: the frame paints the list's card, which is see-through in a frosted window
         if (itemView->frameShape() == QFrame::StyledPanel && itemView->styleSheet().isEmpty()) {
             itemView->viewport()->setAutoFillBackground(false);
+        }
+
+        if (itemView->inherits("KFilePlacesView") && !itemView->itemDelegateForColumn(0)) {
+            itemView->setItemDelegateForColumn(0, new QdrntPrivate::PlacesItemDelegate(itemView));
         }
 
     } else if (auto groupBox = qobject_cast<QGroupBox *>(widget)) {
@@ -652,6 +709,13 @@ void Style::unpolish(QWidget *widget)
     if (qobject_cast<QAbstractScrollArea *>(widget) || qobject_cast<QDockWidget *>(widget) || qobject_cast<QMdiSubWindow *>(widget)
         || widget->inherits("QComboBoxPrivateContainer")) {
         widget->removeEventFilter(this);
+    }
+
+    if (auto itemView = qobject_cast<QAbstractItemView *>(widget)) {
+        if (auto places = dynamic_cast<QdrntPrivate::PlacesItemDelegate *>(itemView->itemDelegateForColumn(0))) {
+            itemView->setItemDelegateForColumn(0, nullptr);
+            delete places;
+        }
     }
 
     ParentStyleClass::unpolish(widget);
@@ -4974,6 +5038,13 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     const auto viewItemOption = qstyleoption_cast<const QStyleOptionViewItem *>(option);
     if (!viewItemOption) {
         return false;
+    }
+
+    if (dynamic_cast<const QdrntPrivate::PlacesItemDelegate *>(option->styleObject)) {
+        QStyleOptionViewItem row(*viewItemOption);
+        row.styleObject = nullptr;
+        row.rect += QdrntPrivate::PlacesItemDelegate::insets(row.direction);
+        return drawPanelItemViewItemPrimitive(&row, painter, widget);
     }
 
     const QWidget *actualWidget = widget;
