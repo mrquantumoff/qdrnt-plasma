@@ -42,16 +42,44 @@ QtObject {
     readonly property real stageX: Math.round((panel.x - screen.x) * pixelRatio) / pixelRatio
     readonly property real stageY: stage.height - (screen.y + screen.height - panel.y)
 
+    // whether the panel slides away when nobody uses it. For a panel that only makes way
+    // for windows, its own view (Panel.qml) knows if there is one
+    readonly property bool hides: panel.visibilityMode === 1 || (panel.visibilityMode === 2 && (view?.touchingWindow ?? true))
+    readonly property Item view: {
+        for (let item = list; item; item = item.parent) {
+            if (item.touchingWindow !== undefined) {
+                return item;
+            }
+        }
+        return null;
+    }
+    // when the pointer left, in ms
+    property real left: 0
+
     property real presence: magnifies && hovered && live ? 1 : 0
     Behavior on presence {
         NumberAnimation {
-            duration: Kirigami.Units.longDuration * 1.5
-            easing.type: Easing.OutBack
+            // a panel that hides waits a moment first. The icons are back in it by then
+            duration: Kirigami.Units.longDuration * (root.hides && !root.hovered ? 0.75 : 1.5)
+            easing.type: root.hides && !root.hovered ? Easing.OutCubic : Easing.OutBack
             easing.overshoot: 1.2
         }
     }
 
-    onHoveredChanged: if (hovered && magnifies) stage.visible = true
+    onHoveredChanged: {
+        if (!hovered) {
+            left = Date.now();
+        } else if (magnifies && !(hides && Date.now() - left > 250)) {
+            stage.visible = true;
+        }
+    }
+    // the compositor slides a hidden panel in, but not the stage: it has to wait until
+    // the panel has arrived
+    readonly property Timer arrive: Timer {
+        interval: Kirigami.Units.longDuration
+        running: root.hovered && root.magnifies && !stage.visible
+        onTriggered: stage.visible = true
+    }
 
     readonly property Window stage: Window {
         id: stage
@@ -76,7 +104,7 @@ QtObject {
 
     // the panel shows its own icons again before the stage goes
     readonly property Timer leave: Timer {
-        interval: 100
+        interval: 30
         running: stage.visible && !root.hovered && root.presence === 0
         onTriggered: stage.visible = false
     }
