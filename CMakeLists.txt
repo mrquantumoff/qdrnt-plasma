@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(qdrnt-plasma VERSION 0.2.0)
+project(qdrnt-plasma VERSION 0.2.1)
 
 # The style, decoration and common/ start as a renamed fork of Breeze 6.8.4
 # (tools/import-breeze.py). Qt 6 only.

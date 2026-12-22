@@ -46,7 +46,8 @@ Things that move are damped springs, not fades: they pass their target by a
 few percent and settle in 320 to 450 ms. Selections, tab pills, menu
 highlights, slider knobs and progress bars travel from where they are to where
 they are going. An animation that is interrupted turns round from its current
-position. Colours follow the same springs without the overshoot.
+position and keeps its speed. The line under a running app in the dock stretches
+when the app gets focus. Colours follow the same springs without the overshoot.
 
 The global animation speed in System Settings scales all of it, and *Instant*
 turns it off. *qdrnt Spring* is on by default. Change it under
