@@ -189,13 +189,27 @@ TEXT, ACCENT = "Text", "Highlight"
 
 def shape(prefix: str, r: float, ox: float, oy: float, *, fill: Paint | None = None,
           ring: Paint | None = None, ring_w: float = 1.5, margin: float | None = None,
-          c: float = 10.0) -> str:
-    """One FrameSvg frame: rounded corners of radius r, a fill and an inner ring."""
+          pad: float = 0.0, topline: Paint | None = None, c: float = 10.0) -> str:
+    """One FrameSvg frame: rounded corners of radius r, a fill and an inner ring.
+
+    `pad` leaves that much empty space above and below the shape, inside the
+    frame. `topline` is a hairline straight across the frame's top."""
     def paint(p: Paint) -> str:
         return f'class="ColorScheme-{p[0]}" fill="currentColor" fill-opacity="{p[1]:.3f}"'
     pre = f"{prefix}-" if prefix else ""
     X = (ox, ox + r, ox + r + c)
-    Y = (oy, oy + r, oy + r + c)
+    Y = (oy + pad, oy + pad + r, oy + pad + r + c)
+
+    def tile(name, x, y, w, h, body):
+        # the padding belongs to the top and bottom rows
+        if name.startswith("top"):
+            y, h = y - pad, h + pad
+            if topline:
+                body += f'<rect {paint(topline)} x="{x}" y="{y}" width="{w}" height="1"/>'
+        elif name.startswith("bottom"):
+            h += pad
+        return _tile(pre + name, x, y, w, h, body)
+
     out = []
 
     def corner(name, x, y, cx, cy, sx, sy):
@@ -208,7 +222,7 @@ def shape(prefix: str, r: float, ox: float, oy: float, *, fill: Paint | None = N
             ri = max(r - ring_w, 0.01)
             body += (f'<path {paint(ring)} d="M{cx + sx * r},{cy} A{r},{r} 0 0 {sweep} {cx},{cy + sy * r} '
                      f'L{cx},{cy + sy * ri} A{ri},{ri} 0 0 {1 - sweep} {cx + sx * ri},{cy} Z"/>')
-        return _tile(pre + name, x, y, r, r, body)
+        return tile(name, x, y, r, r, body)
 
     out += [corner("topleft", X[0], Y[0], X[1], Y[1], -1, -1),
             corner("topright", X[2], Y[0], X[2], Y[1], +1, -1),
@@ -220,7 +234,7 @@ def shape(prefix: str, r: float, ox: float, oy: float, *, fill: Paint | None = N
         if ring and band:
             bx, by, bw, bh = band
             body += f'<rect {paint(ring)} x="{bx}" y="{by}" width="{bw}" height="{bh}"/>'
-        return _tile(pre + name, x, y, w, h, body)
+        return tile(name, x, y, w, h, body)
 
     w = ring_w
     out += [edge("top", X[1], Y[0], c, r, (X[1], Y[0], c, w)),
@@ -232,7 +246,7 @@ def shape(prefix: str, r: float, ox: float, oy: float, *, fill: Paint | None = N
     m = max(r * 0.6 if margin is None else margin, 0.001)
     hx = ox + 2 * r + c + 2
     out += [_hint(pre + "hint-top-margin", hx, oy, 1, m), _hint(pre + "hint-bottom-margin", hx + 2, oy, 1, m),
-            _hint(pre + "hint-left-margin", hx, oy + m + 2, m, 1), _hint(pre + "hint-right-margin", hx, oy + m + 4, m, 1)]
+            _hint(pre + "hint-left-margin", hx, oy + m + 2, m - pad, 1), _hint(pre + "hint-right-margin", hx, oy + m + 4, m - pad, 1)]
     return "\n".join(out)
 
 
@@ -241,7 +255,7 @@ def grid(*frames: tuple) -> str:
     out, y = [], 2.0
     for prefix, r, kw in frames:
         out.append(shape(prefix, r, 2, y, **kw))
-        y += 2 * r + 10 + 2 * max(r, kw.get("margin") or 0) + 8
+        y += 2 * r + 2 * kw.get("pad", 0) + 10 + 2 * max(r, kw.get("margin") or 0) + 8
     return "\n".join(out)
 
 
@@ -400,14 +414,18 @@ def controls() -> dict[str, str]:
             ("pressed", 10, dict(fill=(ACCENT, 0.26), **item)),
             ("section", 10, dict(fill=(TEXT, 0.0), **item)),
         ))
-    # headings sit flush in the popup's glass: no band, no line
+    # headings sit flush in the popup's glass, no band. The footer has a hairline
+    # on top, so content scrolling under it ends at an edge
     files["widgets/plasmoidheading"] = svg(_hint("hint-stretch-borders", 880, 0, 1, 1) + grid(
         ("header", 10, dict(fill=(TEXT, 0.0), margin=6)),
-        ("footer", 10, dict(fill=(TEXT, 0.0), margin=6)),
+        ("footer", 10, dict(fill=(TEXT, 0.0), topline=(TEXT, 0.10), margin=6)),
     ) + _hint("hint-top-margin", 870, 0, 1, 6) + _hint("hint-bottom-margin", 872, 0, 1, 6)
       + _hint("hint-left-margin", 870, 10, 6, 1) + _hint("hint-right-margin", 870, 14, 6, 1))
-    # flat segmented tabs: the active tab is a faint pill
-    tabs = [(f"{d}-active-tab", 12, dict(fill=(TEXT, 0.13), margin=6)) for d in ("north", "south", "east", "west")]
+    # flat segmented tabs: the active tab is a faint pill. Tabs fill their bar's
+    # height, so horizontal ones keep the pill clear of the bar's edges
+    tabs = [(f"{d}-active-tab", 12, dict(fill=(TEXT, 0.13), **kw)) for d, kw in (
+        ("north", dict(pad=5, margin=11)), ("south", dict(pad=5, margin=11)),
+        ("east", dict(margin=6)), ("west", dict(margin=6)))]
     files["widgets/tabbar"] = svg(grid(*tabs))
     files["widgets/tasks"] = tasks_svg()
     files["widgets/menubaritem"] = svg(grid(
