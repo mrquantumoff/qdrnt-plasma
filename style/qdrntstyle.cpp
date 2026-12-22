@@ -20,6 +20,9 @@
 #include "qdrnttoolsareamanager.h"
 #include "qdrntwidgetexplorer.h"
 #include "qdrntwindowmanager.h"
+#if QDRNT_HAVE_QTQUICK
+#include "qdrnttaskindicators.h"
+#endif
 
 #include <KColorUtils>
 #include <KIconLoader>
@@ -515,6 +518,11 @@ void Style::polish(QApplication *application)
 {
     _toolsAreaManager->registerApplication(application);
     _helper->installEventFilter(application);
+#if QDRNT_HAVE_QTQUICK
+    if (!_taskIndicators && QCoreApplication::applicationName() == QLatin1String("plasmashell")) {
+        _taskIndicators = new TaskIndicators(this);
+    }
+#endif
 }
 
 void Style::unpolish(QApplication *application)

@@ -36,6 +36,7 @@ namespace Qdrnt
 {
 class Animations;
 class FrameShadowFactory;
+class TaskIndicators;
 class Helper;
 class MdiWindowShadowFactory;
 class Mnemonics;
@@ -572,6 +573,9 @@ private:
     QStyle::ControlElement CE_IconButton;
 
     //@}
+
+    //* running indicators, in plasmashell only
+    TaskIndicators *_taskIndicators = nullptr;
 };
 
 //_________________________________________________________________________

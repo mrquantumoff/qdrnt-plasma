@@ -356,7 +356,7 @@ def task_cell(prefix: str, ox: float, oy: float, *, edge: str = "bottom", corner
     return "\n".join(out)
 
 
-def tasks_svg() -> str:
+def tasks_svg(lines: bool = True) -> str:
     """Running apps get a short pill on the screen edge, the active one a
     longer, brighter pill; launchers have no frame at all. Only hover and
     attention tint the cell, so the dock stays one sheet of glass."""
@@ -368,6 +368,9 @@ def tasks_svg() -> str:
         "attention": dict(fill=("NegativeText", 0.20), line=("NegativeText", 1.0)),
         "progress": dict(fill=("PositiveText", 0.22)),
     }
+    if not lines:
+        # the style draws a live indicator there (style/qml/TaskIndicator.qml)
+        states = {state: {k: v for k, v in kw.items() if k != "line"} for state, kw in states.items()}
     parts, y = [], 2.0
     for loc, edge in (("", "bottom"), ("south", "bottom"), ("north", "top"), ("east", "bottom"), ("west", "bottom")):
         for state, kw in states.items():
@@ -436,6 +439,7 @@ def controls() -> dict[str, str]:
         shape("", 12, 2, 2, fill=(TEXT, 0.13), pad=5, margin=11),
         task_cell("active-tab", 2, 120, corner=8, line=(FOCUS, 1.0), margin=4))
     files["widgets/tasks"] = tasks_svg()
+    files["widgets/qdrnt-tasks"] = tasks_svg(lines=False)
     files["widgets/menubaritem"] = svg(grid(
         ("normal", 10, dict(fill=(TEXT, 0.0), margin=4)),
         ("hover", 10, dict(fill=(TEXT, 0.10), margin=4)),
