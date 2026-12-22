@@ -46,6 +46,9 @@ Window buttons stay KDE: Breeze's layout and glyphs, on the right.
    radius = child radius + padding, so their corners line up.
 5. **Readability wins over prettiness.** Brighter wallpapers get denser glass.
    Text on the accent is white unless it would fall under 4.5:1 contrast.
+6. **Things move like objects.** A highlight, knob or pill travels to its new
+   place on a damped spring and overshoots slightly. It never fades out here
+   and in there. 320 ms for most things, 450 ms for small marks that pop in.
 
 ## The palette algorithm
 

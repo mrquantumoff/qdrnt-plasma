@@ -14,8 +14,9 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 
 | Directory | Component |
 |---|---|
-| `style/` | Application style (`QStyle` plugin, forked from Breeze 6.8.4): pill buttons and fields, round menus with a ring highlight, flat segmented tabs, frosted main windows and dialogs with solid content |
-| `decoration/` | Window decoration (KDecoration3, forked from Breeze): Breeze-style buttons on the right, rounder corners |
+| `style/` | Application style (`QStyle` plugin, forked from Breeze 6.8.4): pill buttons, fields and tabs, round menus with a ring highlight, matte cards, sidebars as inset cards, frosted main windows and dialogs with solid content |
+| `decoration/` | Window decoration (KDecoration3, forked from Breeze): Breeze-style buttons on the right, 22 px corners that the content follows |
+| `kwin/qdrnt-spring/` | KWin effect: windows and popups spring open, windows shrink away when closed |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
 | `lookandfeel/` | Global theme *qdrnt Glass*, with an optional top bar + dock layout |
 | `adapt/` | `qdrnt-adapt`: derives a colour scheme, glass opacity and Papirus folder colour from the current wallpaper, and re-applies them when it changes |
@@ -38,6 +39,19 @@ changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
 
 The style, decoration and Plasma style all draw from the colour scheme, so
 everything follows. Without a wallpaper image it falls back to Quadrant blue.
+
+## Motion
+
+Things that move are damped springs, not fades: they pass their target by a
+few percent and settle in 320 to 450 ms. Selections, tab pills, menu
+highlights, slider knobs and progress bars travel from where they are to where
+they are going. An animation that is interrupted turns round from its current
+position. Colours follow the same springs without the overshoot.
+
+The global animation speed in System Settings scales all of it, and *Instant*
+turns it off. *qdrnt Spring* is on by default. Change it under
+System Settings → Window Management → Desktop Effects → Window Open/Close
+Animation.
 
 ## Install (Arch / CachyOS)
 
