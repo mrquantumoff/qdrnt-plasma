@@ -108,39 +108,6 @@ private:
     bool m_bSaveRestore;
 };
 
-// needed to keep track of tabbars when being dragged
-class TabBarData : public QObject
-{
-public:
-    //* constructor
-    explicit TabBarData()
-        : QObject()
-    {
-    }
-
-    //* assign target tabBar
-    void lock(const QWidget *widget)
-    {
-        _tabBar = widget;
-    }
-
-    //* true if tabbar is locked
-    bool isLocked(const QWidget *widget) const
-    {
-        return _tabBar && _tabBar.data() == widget;
-    }
-
-    //* release
-    void release()
-    {
-        _tabBar.clear();
-    }
-
-private:
-    //* pointer to target tabBar
-    Qdrnt::WeakPointer<const QWidget> _tabBar;
-};
-
 //* needed to have spacing added to items in combobox
 class ComboBoxItemDelegate : public QItemDelegate
 {
@@ -270,7 +237,6 @@ Style::Style()
     , _splitterFactory(std::make_unique<SplitterFactory>())
     , _toolsAreaManager(std::make_unique<ToolsAreaManager>())
     , _widgetExplorer(std::make_unique<WidgetExplorer>())
-    , _tabBarData(std::make_unique<QdrntPrivate::TabBarData>())
 #if QDRNT_HAVE_KSTYLE
     , SH_ArgbDndWindow(newStyleHint(QStringLiteral("SH_ArgbDndWindow")))
     , CE_CapacityBar(newControlElement(QStringLiteral("CE_CapacityBar")))
@@ -4421,145 +4387,18 @@ bool Style::drawFrameTabWidgetPrimitive(const QStyleOption *option, QPainter *pa
         return true;
     }
 
-    // adjust rect to handle overlaps
-    auto rect(option->rect);
-
-    const auto tabBarRect(tabOption->tabBarRect);
-    const QSize tabBarSize(tabOption->tabBarSize);
-
-    // define colors
+    // qdrnt: a matte card under free-standing tabs
     const auto &palette(option->palette);
-    const auto background(_helper->frameBackgroundColor(palette));
-    const auto outline(_helper->frameOutlineColor(palette));
-
-    Corners corners = AllCorners;
-
-    // adjust corners to deal with oversized tabbars
-    switch (tabOption->shape) {
-    case QTabBar::RoundedNorth:
-    case QTabBar::TriangularNorth:
-        if (isQtQuickControl) {
-            rect.adjust(-1, -1, 1, 0);
-        }
-        if (tabBarSize.width() >= rect.width() - 2 * Metrics::Frame_FrameRadius) {
-            corners &= ~CornersTop;
-        }
-        if (tabBarRect.left() < rect.left() + Metrics::Frame_FrameRadius) {
-            corners &= ~CornerTopLeft;
-        }
-        if (tabBarRect.right() > rect.right() - Metrics::Frame_FrameRadius) {
-            corners &= ~CornerTopRight;
-        }
-        break;
-
-    case QTabBar::RoundedSouth:
-    case QTabBar::TriangularSouth:
-        if (isQtQuickControl) {
-            rect.adjust(-1, 0, 1, 1);
-        }
-        if (tabBarSize.width() >= rect.width() - 2 * Metrics::Frame_FrameRadius) {
-            corners &= ~CornersBottom;
-        }
-        if (tabBarRect.left() < rect.left() + Metrics::Frame_FrameRadius) {
-            corners &= ~CornerBottomLeft;
-        }
-        if (tabBarRect.right() > rect.right() - Metrics::Frame_FrameRadius) {
-            corners &= ~CornerBottomRight;
-        }
-        break;
-
-    case QTabBar::RoundedWest:
-    case QTabBar::TriangularWest:
-        if (isQtQuickControl) {
-            rect.adjust(-1, 0, 0, 0);
-        }
-        if (tabBarSize.height() >= rect.height() - 2 * Metrics::Frame_FrameRadius) {
-            corners &= ~CornersLeft;
-        }
-        if (tabBarRect.top() < rect.top() + Metrics::Frame_FrameRadius) {
-            corners &= ~CornerTopLeft;
-        }
-        if (tabBarRect.bottom() > rect.bottom() - Metrics::Frame_FrameRadius) {
-            corners &= ~CornerBottomLeft;
-        }
-        break;
-
-    case QTabBar::RoundedEast:
-    case QTabBar::TriangularEast:
-        if (isQtQuickControl) {
-            rect.adjust(0, 0, 1, 0);
-        }
-        if (tabBarSize.height() >= rect.height() - 2 * Metrics::Frame_FrameRadius) {
-            corners &= ~CornersRight;
-        }
-        if (tabBarRect.top() < rect.top() + Metrics::Frame_FrameRadius) {
-            corners &= ~CornerTopRight;
-        }
-        if (tabBarRect.bottom() > rect.bottom() - Metrics::Frame_FrameRadius) {
-            corners &= ~CornerBottomRight;
-        }
-        break;
-
-    default:
-        break;
-    }
-
-    _helper->renderTabWidgetFrame(painter, rect, background, outline, corners);
+    const auto background(KColorUtils::mix(palette.color(QPalette::Window), palette.color(QPalette::Base), 0.8));
+    _helper->renderPill(painter, QRectF(option->rect), background, QColor(), 0, Metrics::Frame_CardRadius);
 
     return true;
 }
 
 //___________________________________________________________________________________
-bool Style::drawFrameTabBarBasePrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
+bool Style::drawFrameTabBarBasePrimitive(const QStyleOption *, QPainter *, const QWidget *) const
 {
-    // tabbar frame used either for 'separate' tabbar, or in 'document mode'
-
-    // cast option and check
-    const auto tabOption(qstyleoption_cast<const QStyleOptionTabBarBase *>(option));
-    if (!tabOption) {
-        return true;
-    }
-
-    // qdrnt: segmented bars float on what's behind them
-    if (isSegmentedTabBar(qobject_cast<const QTabBar *>(widget), tabOption->documentMode, isVerticalTab(tabOption->shape))) {
-        return true;
-    }
-
-    // get rect, orientation, palette
-    const QRectF rect(option->rect);
-    const auto outline(_helper->frameOutlineColor(option->palette));
-
-    // setup painter
-    painter->setBrush(Qt::NoBrush);
-    painter->setRenderHint(QPainter::Antialiasing, false);
-    painter->setPen(QPen(outline, PenWidth::Frame));
-
-    // render
-    switch (tabOption->shape) {
-    case QTabBar::RoundedNorth:
-    case QTabBar::TriangularNorth:
-        painter->drawLine(rect.bottomLeft() - QPointF(1, 0), rect.bottomRight() + QPointF(1, 0));
-        break;
-
-    case QTabBar::RoundedSouth:
-    case QTabBar::TriangularSouth:
-        painter->drawLine(rect.topLeft() - QPointF(1, 0), rect.topRight() + QPointF(1, 0));
-        break;
-
-    case QTabBar::RoundedWest:
-    case QTabBar::TriangularWest:
-        painter->drawLine(rect.topRight() - QPointF(0, 1), rect.bottomRight() + QPointF(1, 0));
-        break;
-
-    case QTabBar::RoundedEast:
-    case QTabBar::TriangularEast:
-        painter->drawLine(rect.topLeft() - QPointF(0, 1), rect.bottomLeft() + QPointF(1, 0));
-        break;
-
-    default:
-        break;
-    }
-
+    // qdrnt: tab bars float on what's behind them
     return true;
 }
 
@@ -6098,25 +5937,23 @@ bool Style::drawMenuBarItemControl(const QStyleOption *option, QPainter *painter
     const bool enabled(state & State_Enabled);
     const bool selected(enabled && (state & State_Selected));
     const bool sunken(enabled && (state & State_Sunken));
-    const bool useStrongFocus(StyleConfigData::menuItemDrawStrongFocus());
 
     painter->save();
     painter->setRenderHints(QPainter::Antialiasing);
 
-    // render hover and focus
-    if (useStrongFocus && (selected || sunken)) {
-        QColor color;
-        if (sunken) {
-            color = _helper->focusColor(palette);
-        } else if (selected) {
-            color = _helper->hoverColor(palette);
+    // qdrnt: a pill that glides along the bar, neutral like the segmented controls
+    const auto renderHighlight = [&](const QRectF &at, qreal alpha) {
+        _helper->renderPill(painter, at, _helper->alphaColor(palette.color(QPalette::WindowText), alpha));
+    };
+    if (selected || sunken) {
+        const QRectF pill = QRectF(rect).adjusted(1, 2, -1, -2);
+        renderHighlight(widget ? _animations->slideEngine().moveTo(widget, rect.topLeft(), pill) : pill, sunken ? 0.16 : 0.1);
+    } else if (const auto menuBar = qobject_cast<const QMenuBar *>(widget)) {
+        if (!menuBar->activeAction()) {
+            _animations->slideEngine().reset(widget);
+        } else if (const QRectF passing = _animations->slideEngine().position(widget); passing.intersects(rect)) {
+            renderHighlight(passing, 0.1);
         }
-
-        const qreal radius = _helper->frameRadius(PenWidth::Frame);
-
-        painter->setBrush(color);
-        painter->setPen(Qt::NoPen);
-        painter->drawRoundedRect(rect, radius, radius);
     }
 
     /*
@@ -6136,14 +5973,7 @@ bool Style::drawMenuBarItemControl(const QStyleOption *option, QPainter *painter
             iconState = QIcon::Off;
 
         } else {
-            if (useStrongFocus && sunken) {
-                iconMode = QIcon::Selected;
-            } else if (useStrongFocus && selected) {
-                iconMode = QIcon::Active;
-            } else {
-                iconMode = QIcon::Normal;
-            }
-
+            iconMode = QIcon::Normal;
             iconState = sunken ? QIcon::On : QIcon::Off;
         }
 
@@ -6151,17 +5981,6 @@ bool Style::drawMenuBarItemControl(const QStyleOption *option, QPainter *painter
         const auto pixmap = _helper->coloredIcon(menuItemOption->icon, menuItemOption->palette, iconRect.size(), dpr, iconMode, iconState);
         drawItemPixmap(painter, iconRect, Qt::AlignCenter, pixmap);
 
-        // render outline
-        if (!useStrongFocus && (selected || sunken)) {
-            QColor outlineColor;
-            if (sunken) {
-                outlineColor = _helper->focusColor(palette);
-            } else if (selected) {
-                outlineColor = _helper->hoverColor(palette);
-            }
-
-            _helper->renderFocusLine(painter, iconRect, outlineColor);
-        }
 
     } else {
         // get text rect
@@ -6169,20 +5988,9 @@ bool Style::drawMenuBarItemControl(const QStyleOption *option, QPainter *painter
         const auto textRect = option->fontMetrics.boundingRect(rect, textFlags, menuItemOption->text);
 
         // render text
-        const QPalette::ColorRole role = (useStrongFocus && (sunken || selected)) ? QPalette::HighlightedText : QPalette::WindowText;
+        const QPalette::ColorRole role = QPalette::WindowText;
         drawItemText(painter, textRect, textFlags, palette, enabled, menuItemOption->text, role);
 
-        // render outline
-        if (!useStrongFocus && (selected || sunken)) {
-            QColor outlineColor;
-            if (sunken) {
-                outlineColor = _helper->focusColor(palette);
-            } else if (selected) {
-                outlineColor = _helper->hoverColor(palette);
-            }
-
-            _helper->renderFocusLine(painter, textRect, outlineColor);
-        }
     }
 
     painter->restore();
@@ -7333,79 +7141,7 @@ bool Style::drawTabBarTabLabelControl(const QStyleOption *option, QPainter *pain
     // SPDX-SnippetEnd
 
     const_cast<QStyleOption *>(option)->state = old;
-
-    // store rect and palette
-    const auto &rect(option->rect);
-    const auto &palette(option->palette);
-
-    // check focus
-    const State &state(option->state);
-    const bool enabled(state & State_Enabled);
-    const bool selected(state & State_Selected);
-    const bool hasFocus(enabled && selected && (state & State_HasFocus));
-
-    // update mouse over animation state
-    _animations->tabBarEngine().updateState(widget, rect.topLeft(), AnimationFocus, hasFocus);
-    const bool animated(enabled && selected && _animations->tabBarEngine().isAnimated(widget, rect.topLeft(), AnimationFocus));
-    const qreal opacity(_animations->tabBarEngine().opacity(widget, rect.topLeft(), AnimationFocus));
-
-    if (!(hasFocus || animated)) {
-        return true;
-    }
-
-    // code is copied from QCommonStyle, but adds focus
-    // cast option and check
-    const auto tabOption(qstyleoption_cast<const QStyleOptionTab *>(option));
-    if (!tabOption || tabOption->text.isEmpty()) {
-        return true;
-    }
-
-    // tab option rect
-    const bool verticalTabs(isVerticalTab(tabOption));
-    const int textFlags(Qt::AlignCenter | _mnemonics->textFlags());
-
-    // text rect
-    auto textRect(subElementRect(SE_TabBarTabText, option, widget));
-
-    if (verticalTabs) {
-        // properly rotate painter
-        painter->save();
-        int newX, newY, newRot;
-        if (tabOption->shape == QTabBar::RoundedEast || tabOption->shape == QTabBar::TriangularEast) {
-            newX = rect.width() + rect.x();
-            newY = rect.y();
-            newRot = 90;
-
-        } else {
-            newX = rect.x();
-            newY = rect.y() + rect.height();
-            newRot = -90;
-        }
-
-        QTransform transform;
-        transform.translate(newX, newY);
-        transform.rotate(newRot);
-        painter->setTransform(transform, true);
-    }
-
-    // adjust text rect based on font metrics
-    textRect = option->fontMetrics.boundingRect(textRect, textFlags, tabOption->text);
-
-    // focus color
-    QColor focusColor;
-    if (animated) {
-        focusColor = _helper->alphaColor(_helper->focusColor(palette), opacity);
-    } else if (hasFocus) {
-        focusColor = _helper->focusColor(palette);
-    }
-
-    // render focus line
-    _helper->renderFocusLine(painter, textRect, focusColor);
-
-    if (verticalTabs) {
-        painter->restore();
-    }
-
+    // qdrnt: keyboard focus is the ring of the tab's pill
     return true;
 }
 
@@ -7424,40 +7160,24 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
     const bool hovered = option->state & State_MouseOver;
     const bool down = option->state & State_Sunken;
     const bool selected = option->state & State_Selected;
-    const bool north = tabOption->shape == QTabBar::RoundedNorth || tabOption->shape == QTabBar::TriangularNorth;
-    const bool south = tabOption->shape == QTabBar::RoundedSouth || tabOption->shape == QTabBar::TriangularSouth;
-    const bool west = tabOption->shape == QTabBar::RoundedWest || tabOption->shape == QTabBar::TriangularWest;
-    const bool east = tabOption->shape == QTabBar::RoundedEast || tabOption->shape == QTabBar::TriangularEast;
 
     // check if tab is being dragged
     const bool isDragged(widget && selected && painter->device() != widget);
-    const bool isLocked(widget && _tabBarData->isLocked(widget));
 
     // store rect
-    auto rect(option->rect);
+    const auto rect(option->rect);
 
     // update mouse over animation state
     _animations->tabBarEngine().updateState(widget, rect.topLeft(), AnimationHover, hovered && !selected && enabled);
     const qreal animation = _animations->tabBarEngine().opacity(widget, rect.topLeft(), AnimationHover);
 
-    // lock state
-    if (selected && widget && isDragged) {
-        _tabBarData->lock(widget);
-    } else if (widget && selected && _tabBarData->isLocked(widget)) {
-        _tabBarData->release();
-    }
-
     // tab position
     const QStyleOptionTab::TabPosition &position = tabOption->position;
     const bool isSingle(position == QStyleOptionTab::OnlyOneTab);
-    const bool isQtQuickControl(this->isQtQuickControl(option, widget));
-    bool isFirst(isSingle || position == QStyleOptionTab::Beginning);
-    bool isLast(isSingle || position == QStyleOptionTab::End);
-    bool isLeftOfSelected(!isLocked && tabOption->selectedPosition == QStyleOptionTab::NextIsSelected);
-    bool isRightOfSelected(!isLocked && tabOption->selectedPosition == QStyleOptionTab::PreviousIsSelected);
+    const bool isFirst(isSingle || position == QStyleOptionTab::Beginning);
+    const bool isLast(isSingle || position == QStyleOptionTab::End);
     const bool verticalTabs(isVerticalTab(tabOption));
     const auto tabBar = qobject_cast<const QTabBar *>(widget);
-    const bool isStatic = tabOption->documentMode && tabBar && !tabBar->tabsClosable() && !tabBar->isMovable() && (tabBar->expanding() || verticalTabs);
 
     // qdrnt: static horizontal tab bars are flat segmented controls: a faint
     // pill track, the selected segment a flat pill on it. No shadow, no rim.
@@ -7488,158 +7208,21 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         return true;
     }
 
-    // true if widget is aligned to the frame
-    // need to check for 'isRightOfSelected' because for some reason the isFirst flag is set when active tab is being moved
-    isFirst &= !isRightOfSelected;
-    isLast &= !isLeftOfSelected;
-
-    // swap state based on reverse layout, so that they become layout independent
-    const bool reverseLayout(option->direction == Qt::RightToLeft);
-    if (reverseLayout && !verticalTabs) {
-        qSwap(isFirst, isLast);
-        qSwap(isLeftOfSelected, isRightOfSelected);
-    }
-
-    // overlap
-    // for QtQuickControls, overlap is already accounted for in the option. Unlike in the qwidget case
-    const int overlap = isQtQuickControl || isStatic ? 0 : Metrics::TabBar_TabOverlap;
-
-    // adjust rect and define corners based on tabbar orientation
-    Corners corners;
-    switch (tabOption->shape) {
-    case QTabBar::RoundedNorth:
-    case QTabBar::TriangularNorth:
-        if (selected) {
-            corners = CornersTop;
-        } else {
-            if (isFirst) {
-                corners |= CornerTopLeft;
-            }
-            if (isLast) {
-                corners |= CornerTopRight;
-            }
-            if (isRightOfSelected) {
-                rect.adjust(-Metrics::Frame_FrameRadius, 0, 0, 0);
-            }
-            if (isLeftOfSelected) {
-                rect.adjust(0, 0, Metrics::Frame_FrameRadius, 0);
-            } else if (!isLast) {
-                rect.adjust(0, 0, overlap, 0);
-            }
+    // qdrnt: tabs that close, move or stand on their own are pills without a track
+    const QRectF pill = QRectF(rect).adjusted(2, 3, -2, -3);
+    const QColor text = option->palette.color(enabled ? QPalette::Active : QPalette::Disabled, QPalette::WindowText);
+    if (selected) {
+        QRectF at = pill;
+        if (tabBar && !isDragged) {
+            at = _animations->slideEngine().moveTo(tabBar, tabBar->currentIndex(), pill);
+        } else if (tabBar) {
+            // it follows the pointer
+            _animations->slideEngine().reset(tabBar);
         }
-        break;
-
-    case QTabBar::RoundedSouth:
-    case QTabBar::TriangularSouth:
-        if (selected) {
-            corners = CornersBottom;
-        } else {
-            if (isFirst) {
-                corners |= CornerBottomLeft;
-            }
-            if (isLast) {
-                corners |= CornerBottomRight;
-            }
-            if (isRightOfSelected) {
-                rect.adjust(-Metrics::Frame_FrameRadius, 0, 0, 0);
-            }
-            if (isLeftOfSelected) {
-                rect.adjust(0, 0, Metrics::Frame_FrameRadius, 0);
-            } else if (!isLast) {
-                rect.adjust(0, 0, overlap, 0);
-            }
-        }
-        break;
-
-    case QTabBar::RoundedWest:
-    case QTabBar::TriangularWest:
-        if (selected) {
-            corners = CornersLeft;
-        } else {
-            if (isFirst) {
-                corners |= CornerTopLeft;
-            }
-            if (isLast) {
-                corners |= CornerBottomLeft;
-            }
-            if (isRightOfSelected) {
-                rect.adjust(0, -Metrics::Frame_FrameRadius, 0, 0);
-            }
-            if (isLeftOfSelected) {
-                rect.adjust(0, 0, 0, Metrics::Frame_FrameRadius);
-            } else if (!isLast) {
-                rect.adjust(0, 0, 0, overlap);
-            }
-        }
-        break;
-
-    case QTabBar::RoundedEast:
-    case QTabBar::TriangularEast:
-        if (selected) {
-            corners = CornersRight;
-        } else {
-            if (isFirst) {
-                corners |= CornerTopRight;
-            }
-            if (isLast) {
-                corners |= CornerBottomRight;
-            }
-            if (isRightOfSelected) {
-                rect.adjust(0, -Metrics::Frame_FrameRadius, 0, 0);
-            }
-            if (isLeftOfSelected) {
-                rect.adjust(0, 0, 0, Metrics::Frame_FrameRadius);
-            } else if (!isLast) {
-                rect.adjust(0, 0, 0, overlap);
-            }
-        }
-        break;
-
-    default:
-        break;
+        _helper->renderPill(painter, at, _helper->alphaColor(text, 0.13), visualFocus ? _helper->focusOutlineColor(option->palette) : QColor(), 1.5);
+    } else if (enabled && (hovered || down || animation > 0)) {
+        _helper->renderPill(painter, pill, _helper->alphaColor(text, down ? 0.1 : hovered ? 0.08 : 0.08 * animation));
     }
-    switch (tabOption->shape) {
-    case QTabBar::RoundedNorth:
-    case QTabBar::TriangularNorth:
-        rect.adjust(0, 0, 0, 1);
-        break;
-    case QTabBar::RoundedSouth:
-    case QTabBar::TriangularSouth:
-        rect.adjust(0, 0, 0, -1);
-        break;
-    case QTabBar::RoundedWest:
-    case QTabBar::TriangularWest:
-        rect.adjust(0, 0, 1, 0);
-        break;
-    case QTabBar::RoundedEast:
-    case QTabBar::TriangularEast:
-        rect.adjust(0, 0, -1, 0);
-        break;
-    }
-
-    QHash<QByteArray, bool> stateProperties;
-    stateProperties["enabled"] = enabled;
-    stateProperties["visualFocus"] = visualFocus;
-    stateProperties["hovered"] = hovered;
-    stateProperties["down"] = down;
-    stateProperties["selected"] = selected;
-    stateProperties["documentMode"] = true;
-    stateProperties["north"] = north;
-    stateProperties["south"] = south;
-    stateProperties["west"] = west;
-    stateProperties["east"] = east;
-    stateProperties["isRightOfSelected"] = isRightOfSelected;
-    stateProperties["isFirst"] = isFirst;
-    stateProperties["isLast"] = isLast;
-    stateProperties["isQtQuickControl"] = isQtQuickControl;
-    stateProperties["hasAlteredBackground"] = hasAlteredBackground(widget);
-
-    if (isStatic) {
-        _helper->renderStaticTabBarTab(painter, rect, option->palette, stateProperties, corners, animation);
-    } else {
-        _helper->renderTabBarTab(painter, rect, option->palette, stateProperties, corners, animation);
-    }
-
     return true;
 }
 

@@ -32,11 +32,6 @@
 
 class QDialogButtonBox;
 
-namespace QdrntPrivate
-{
-class TabBarData;
-}
-
 namespace Qdrnt
 {
 class Animations;
@@ -549,7 +544,6 @@ private:
     std::unique_ptr<SplitterFactory> _splitterFactory;
     std::unique_ptr<ToolsAreaManager> _toolsAreaManager;
     std::unique_ptr<WidgetExplorer> _widgetExplorer;
-    std::unique_ptr<QdrntPrivate::TabBarData> _tabBarData;
 
     //* icon hash
     using IconCache = QHash<StandardPixmap, QIcon>;

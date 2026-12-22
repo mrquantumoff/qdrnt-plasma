@@ -140,8 +140,7 @@ struct Metrics {
     static constexpr int TabBar_StaticTabMinHeight = 34;
     static constexpr int TabBar_TabItemSpacing = 8;
     static constexpr int TabBar_TabOverlap = 1;
-    static constexpr int TabBar_BaseOverlap = 2;
-    static constexpr int TabBar_ActiveEffectSize = 3;
+    static constexpr int TabBar_BaseOverlap = 1;
 
     // tab widget
     static constexpr int TabWidget_MarginWidth = 3;
