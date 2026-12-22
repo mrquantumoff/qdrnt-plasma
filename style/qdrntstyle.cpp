@@ -381,7 +381,7 @@ void Style::polish(QWidget *widget)
     } else if (widget->parent() && widget->parent()->inherits("QComboBoxListView")) {
         widget->setAutoFillBackground(false);
 
-    } else if (widget->inherits("KTextEditor::View")) {
+    } else if (widget->inherits("KTextEditor::View") || widget->inherits("KUrlNavigator")) {
         addEventFilter(widget);
 
     } else if (auto toolButton = qobject_cast<QToolButton *>(widget)) {
@@ -1761,6 +1761,18 @@ bool Style::eventFilter(QObject *object, QEvent *event)
 
     if (object->isWidgetType()) {
         QWidget *widget = static_cast<QWidget *>(object);
+
+        // qdrnt: the first arrow keeps clear of the pill's round end. The location bar brings its own pill
+        if (widget->inherits("KUrlNavigator") && (event->type() == QEvent::Show || event->type() == QEvent::LayoutRequest)) {
+            const auto editor = widget->findChild<QComboBox *>();
+            const bool editing = editor && editor->isVisibleTo(widget);
+            const int margin = editing ? 0 : Metrics::LineEdit_FrameWidth;
+            const auto margins = widget->layoutDirection() == Qt::RightToLeft ? QMargins(0, 0, margin, 0) : QMargins(margin, 0, 0, 0);
+            if (widget->contentsMargins() != margins) {
+                widget->setContentsMargins(margins);
+            }
+            return false;
+        }
 
         if (widget->objectName() == QLatin1String("KPageView::Search") || widget->objectName() == QLatin1String("KPageView::TitleWidget")) {
             return eventFilterPageViewHeader(widget, event);
