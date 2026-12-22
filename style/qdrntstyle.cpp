@@ -4481,7 +4481,7 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
 
         // qdrnt: the very shape of the selection, so the two never show as separate corners
         const QRectF at = itemTile(option, painter, rect);
-        _helper->renderPill(painter, at, Qt::transparent, _helper->focusColor(option->palette), 1, selectedItemRadius(at));
+        _helper->renderPill(painter, at, Qt::transparent, _helper->focusColor(option->palette), 1, itemRadius(option, at));
     };
 
     // no focus indicator on selected list items
@@ -4986,18 +4986,29 @@ bool Style::drawPanelTipLabelPrimitive(const QStyleOption *option, QPainter *pai
 }
 
 //___________________________________________________________________________________
-qreal Style::selectedItemRadius(const QRectF &rect)
+qreal Style::itemRadius(const QStyleOption *option, const QRectF &tile)
 {
+    // Dolphin's icons start 2 px from the row's edge, at any size. A rounder corner would cut into them
+    if (isDolphinRow(option)) {
+        return 6;
+    }
     // rows are full pills, tall tiles keep a corner
-    return rect.height() <= 40 ? -1 : 14;
+    return isTall(tile) ? 14 : -1;
+}
+
+//___________________________________________________________________________________
+bool Style::isDolphinRow(const QStyleOption *option)
+{
+    // its icons have a tile as large as the item, its rows are wider or narrower than theirs
+    const auto item = qobject_cast<const QGraphicsWidget *>(option->styleObject);
+    return item && option->rect != item->rect().toRect();
 }
 
 //___________________________________________________________________________________
 QRectF Style::itemTile(const QStyleOption *option, const QPainter *painter, const QRect &rect)
 {
-    // Dolphin's icons have a tile as large as the item. Its rows are wider than theirs
     const auto item = qobject_cast<const QGraphicsWidget *>(option->styleObject);
-    if (!item || option->rect != item->rect().toRect()) {
+    if (!item) {
         return QRectF(rect).adjusted(1, 1, -1, -1);
     }
 
@@ -5005,24 +5016,29 @@ QRectF Style::itemTile(const QStyleOption *option, const QPainter *painter, cons
     // item, so the tile may reach that far, except in an image that ends where the item does
     const QPaintDevice *device = painter->device();
     const QSize canvas = QSize(device->width(), device->height()) / device->devicePixelRatioF();
+    const bool isImage = canvas == item->size().toSize();
     const QRectF tile(option->rect);
-    return canvas == item->size().toSize() ? tile : tile.adjusted(-2, -1, 2, 2);
+    if (isDolphinRow(option)) {
+        // rows lie right below each other
+        return (isImage ? tile & item->rect() : tile).adjusted(0, 0.5, 0, -0.5);
+    }
+    return isImage ? tile : tile.adjusted(-2, -1, 2, 2);
 }
 
 //___________________________________________________________________________________
 void Style::renderSelectedItem(QPainter *painter,
                                const QRectF &rect,
+                               qreal radius,
                                const QPalette &palette,
                                QPalette::ColorGroup group,
                                bool mouseOver,
                                const QAbstractItemView *view) const
 {
     const QColor accent = palette.color(group, QPalette::Highlight);
-    const qreal radius = selectedItemRadius(rect);
     // icon tiles get a soft fill and a ring, so the icon keeps its own colours. Text on
     // an accent bright enough to need dark text would vanish on the soft fill
     const bool darkText = palette.color(group, QPalette::HighlightedText).lightnessF() < 0.5;
-    if (radius > 0 && !darkText) {
+    if (isTall(rect) && !darkText) {
         _helper->renderPill(painter, rect, _helper->alphaColor(accent, mouseOver ? 0.36 : 0.28), _helper->focusColor(palette), 1, radius);
     } else if (view && view->inherits("QComboBoxListView") && !darkText) {
         _helper->renderPill(painter, rect, _helper->alphaColor(accent, 0.14), accent, 1.5, radius);
@@ -5128,7 +5144,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         if (passing.intersects(option->rect)) {
             painter->save();
             painter->setClipRect(option->rect, Qt::IntersectClip);
-            renderSelectedItem(painter, passing, palette, enabled ? (active ? QPalette::Active : QPalette::Inactive) : QPalette::Disabled, false, abstractItemView);
+            renderSelectedItem(painter, passing, itemRadius(option, passing), palette, enabled ? (active ? QPalette::Active : QPalette::Inactive) : QPalette::Disabled, false, abstractItemView);
             painter->restore();
         }
     }
@@ -5204,7 +5220,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     if (!isTable && singleItem && !hasCustomBackground) {
         const QColor accent = palette.color(colorGroup, QPalette::Highlight);
         const QRectF itemRect = itemTile(option, painter, rect);
-        const qreal radius = selectedItemRadius(itemRect);
+        const qreal radius = itemRadius(option, itemRect);
         if (mouseOver && qobject_cast<const QGraphicsWidget *>(option->styleObject)) {
             // Dolphin lays this over the item as an image without the screen's scale, where
             // a ring turns to steps. The selection below it is painted already
@@ -5218,7 +5234,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
                 at = _animations->slideEngine().moveTo(abstractItemView->viewport(), QPersistentModelIndex(viewItemOption->index), itemRect);
                 painter->setClipRect(option->rect, Qt::IntersectClip);
             }
-            renderSelectedItem(painter, at, palette, colorGroup, mouseOver, abstractItemView);
+            renderSelectedItem(painter, at, radius, palette, colorGroup, mouseOver, abstractItemView);
             painter->restore();
         } else {
             _helper->renderPill(painter, itemRect, _helper->alphaColor(accent, 0.12), _helper->alphaColor(accent, 0.7), 1.5, radius);

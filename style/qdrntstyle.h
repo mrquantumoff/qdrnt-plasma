@@ -503,12 +503,19 @@ private:
     static int groupBoxMargin(const QStyleOptionGroupBox *option);
     QFont groupBoxFont(const QStyleOptionGroupBox *option, const QWidget *widget) const;
 
-    //* qdrnt: the selected item of a list or an icon view; -1 is a full pill
-    static qreal selectedItemRadius(const QRectF &rect);
+    //* qdrnt: the corner of an item's highlight in a list or an icon view; -1 is a full pill
+    static qreal itemRadius(const QStyleOption *option, const QRectF &tile);
+    //* a row of Dolphin's details, compact or folder view, as opposed to an icon with its name below
+    static bool isDolphinRow(const QStyleOption *option);
+    static bool isTall(const QRectF &tile)
+    {
+        return tile.height() > 40;
+    }
     //* what the highlight of an item covers, given its row without the margins
     static QRectF itemTile(const QStyleOption *option, const QPainter *painter, const QRect &rect);
     void renderSelectedItem(QPainter *painter,
                             const QRectF &rect,
+                            qreal radius,
                             const QPalette &palette,
                             QPalette::ColorGroup group,
                             bool mouseOver,
