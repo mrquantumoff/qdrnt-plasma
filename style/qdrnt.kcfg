@@ -188,6 +188,13 @@
         <default>100</default>
     </entry>
 
+    <!-- qdrnt: size of the dock icon under the pointer in percent, 100 = off -->
+    <entry name="DockMagnification" type="Int">
+        <default>200</default>
+        <min>100</min>
+        <max>300</max>
+    </entry>
+
     <entry name="FrostedWindowsExclude" type="StringList">
         <default>plasmashell,kwin_wayland,kwin_x11,krunner,krita,kdenlive,obs,vlc,mpv,smplayer,haruna,steam,wine,okular,digikam,gimp</default>
     </entry>

@@ -8,16 +8,19 @@
 
 #include <QCoreApplication>
 #include <QEvent>
+#include <QMouseEvent>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTimer>
+#include <QtMath>
 
 namespace Qdrnt
 {
 static constexpr int ToolTipGap = 14;
+static constexpr int IconGap = 8;
 static const char attachedProperty[] = "_qdrnt_indicator";
 
 TaskIndicators::TaskIndicators(QObject *parent)
@@ -34,11 +37,60 @@ bool TaskIndicators::eventFilter(QObject *object, QEvent *event)
                 watch(window);
             }
         } else if (object->inherits("ToolTipDialog")) {
-            // previews and tooltips float clear of the dock
-            object->setProperty("margin", ToolTipGap);
+            // one window for all, which moves from cell to cell
+            if (_toolTip != object) {
+                _toolTip = object;
+                connect(object, SIGNAL(visualParentChanged()), this, SLOT(placeToolTip()));
+            }
+            placeToolTip();
         }
+    } else if ((event->type() == QEvent::MouseMove || event->type() == QEvent::Leave) && _windows.contains(object)) {
+        point(object, event->type() == QEvent::MouseMove ? static_cast<QMouseEvent *>(event) : nullptr);
     }
     return false;
+}
+
+void TaskIndicators::point(QObject *panel, const QMouseEvent *event)
+{
+    for (auto it = _lists.cbegin(); it != _lists.cend(); ++it) {
+        const auto dock = it.value();
+        if (dock->property("panel").value<QObject *>() != panel) {
+            continue;
+        }
+        const auto list = qobject_cast<QQuickItem *>(it.key());
+        const QPointF at = event ? list->mapFromScene(event->position()) : QPointF();
+        // the whole height of the panel counts, also its edges around the list
+        const bool over = event && at.x() >= 0 && at.x() < list->width();
+        if (over) {
+            dock->setProperty("at", at.x());
+        }
+        dock->setProperty("hovered", over);
+    }
+}
+
+void TaskIndicators::placeToolTip()
+{
+    if (!_toolTip) {
+        return;
+    }
+    // previews and tooltips float clear of the dock and its largest icon
+    int gap = ToolTipGap;
+    if (const auto cell = _toolTip->property("visualParent").value<QQuickItem *>()) {
+        if (const auto dock = _lists.value(cell->parentItem())) {
+            if (dock->property("magnifies").toBool()) {
+                gap = qMax(gap, qCeil(dock->property("rise").toReal()) + IconGap);
+            }
+        }
+    }
+    _toolTip->setProperty("margin", gap);
+}
+
+void TaskIndicators::setMagnification(int percent)
+{
+    _zoom = percent / 100.0;
+    for (auto dock : std::as_const(_lists)) {
+        dock->setProperty("zoom", _zoom);
+    }
 }
 
 void TaskIndicators::watch(QQuickWindow *window)
@@ -58,12 +110,27 @@ void TaskIndicators::watch(QQuickWindow *window)
     timer->setInterval(1000);
     connect(timer, &QTimer::timeout, this, [this, window] {
         scan(window->contentItem());
+        follow(window);
     });
     connect(window, &QQuickWindow::afterAnimating, timer, [timer] {
         if (!timer->isActive()) {
             timer->start();
         }
     });
+}
+
+void TaskIndicators::follow(QQuickWindow *panel)
+{
+    for (auto dock : std::as_const(_lists)) {
+        if (dock->property("panel").value<QObject *>() != panel) {
+            continue;
+        }
+        dock->setProperty("pixelRatio", panel->devicePixelRatio());
+        const auto stage = dock->property("stage").value<QQuickWindow *>();
+        if (stage && stage->screen() != panel->screen()) {
+            stage->setScreen(panel->screen());
+        }
+    }
 }
 
 void TaskIndicators::scan(QQuickItem *item)
@@ -100,20 +167,23 @@ void TaskIndicators::attach(QQuickItem *frame)
 
     if (!_indicator || _indicator->engine() != engine) {
         delete _indicator;
-        delete _pointer;
+        delete _dock;
         _indicator = new QQmlComponent(engine, QUrl(QStringLiteral("qrc:/qdrnt/TaskIndicator.qml")), QQmlComponent::PreferSynchronous, this);
-        _pointer = new QQmlComponent(engine, QUrl(QStringLiteral("qrc:/qdrnt/DockPointer.qml")), QQmlComponent::PreferSynchronous, this);
+        _dock = new QQmlComponent(engine, QUrl(QStringLiteral("qrc:/qdrnt/Dock.qml")), QQmlComponent::PreferSynchronous, this);
     }
 
     if (!_lists.contains(list)) {
         // one for all cells, which magnify by their distance to it
-        const auto pointer = _pointer->createWithInitialProperties({{QStringLiteral("parent"), QVariant::fromValue(list)}}, qmlContext(list));
-        if (!pointer) {
-            qCWarning(QDRNT) << "no dock pointer:" << _pointer->errorString();
+        const auto dock = _dock->createWithInitialProperties({{QStringLiteral("list"), QVariant::fromValue(list)},
+                                                              {QStringLiteral("panel"), QVariant::fromValue<QObject *>(frame->window())},
+                                                              {QStringLiteral("zoom"), _zoom}},
+                                                             qmlContext(list));
+        if (!dock) {
+            qCWarning(QDRNT) << "no dock:" << _dock->errorString();
             return;
         }
-        pointer->setParent(list);
-        _lists.insert(list, pointer);
+        dock->setParent(list);
+        _lists.insert(list, dock);
         connect(list, &QObject::destroyed, this, [this](QObject *gone) {
             _lists.remove(gone);
         });
@@ -129,7 +199,7 @@ void TaskIndicators::attach(QQuickItem *frame)
     }
 
     const auto object = _indicator->createWithInitialProperties({{QStringLiteral("frame"), QVariant::fromValue(frame)},
-                                                                 {QStringLiteral("pointer"), QVariant::fromValue(_lists.value(list))}},
+                                                                 {QStringLiteral("dock"), QVariant::fromValue(_lists.value(list))}},
                                                                 qmlContext(frame));
     const auto indicator = qobject_cast<QQuickItem *>(object);
     if (!indicator) {

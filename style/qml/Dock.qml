@@ -1,0 +1,83 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import QtQuick
+import org.kde.kirigami as Kirigami
+import org.kde.layershell as LayerShell
+
+// One per task manager: where the pointer is over it, and the stage its magnified
+// icons are drawn on. A panel's window ends a few pixels above the panel and would
+// cut them off, so the stage is a window of its own over the panel. It is only
+// there while the pointer is, and clicks pass through it.
+QtObject {
+    id: root
+
+    // the TaskList
+    required property Item list
+    // set from the panel window's events: a HoverHandler loses the pointer to the cells
+    // once a tooltip shows
+    property bool hovered: false
+    // where the pointer is in the list, or last was: it counts on the way back too
+    property real at: 0
+
+    // the size of the icon under the pointer, 1 for no magnification. Set from the
+    // style's settings
+    property real zoom: 2
+    // how far that icon rises above the panel; previews stay clear of it
+    property real rise: 0
+
+    // the PanelView, whose screen and scale come with it from TaskIndicators
+    required property QtObject panel
+    property real pixelRatio: 1
+    readonly property rect screen: panel.screenGeometry
+    readonly property bool horizontal: panel.width > panel.height
+    readonly property bool atBottom: panel.y + panel.height / 2 > screen.y + screen.height / 2
+    readonly property bool magnifies: zoom > 1.01 && horizontal && atBottom
+
+    // the stage has drawn the icons, so the panel can hide its own
+    property bool live: false
+    readonly property alias surface: stage.contentItem
+    // the panel's place on the stage, on whole device pixels like the panel itself
+    readonly property real stageX: Math.round((panel.x - screen.x) * pixelRatio) / pixelRatio
+    readonly property real stageY: stage.height - (screen.y + screen.height - panel.y)
+
+    property real presence: magnifies && hovered && live ? 1 : 0
+    Behavior on presence {
+        NumberAnimation {
+            duration: Kirigami.Units.longDuration * 1.5
+            easing.type: Easing.OutBack
+            easing.overshoot: 1.2
+        }
+    }
+
+    onHoveredChanged: if (hovered && magnifies) stage.visible = true
+
+    readonly property Window stage: Window {
+        id: stage
+
+        width: root.screen.width
+        // room for the largest icon; a multiple of 4 keeps the stage on whole pixels
+        // at any quarter scale
+        height: Math.ceil((root.panel.height * (root.zoom + 1)) / 4) * 4
+        color: "transparent"
+        flags: Qt.FramelessWindowHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus
+
+        LayerShell.Window.scope: "qdrnt-dock"
+        LayerShell.Window.layer: LayerShell.Window.LayerOverlay
+        LayerShell.Window.anchors: LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
+        LayerShell.Window.exclusionZone: -1
+        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+        LayerShell.Window.activateOnShow: false
+
+        onVisibleChanged: if (!visible) root.live = false
+        onFrameSwapped: if (visible) root.live = true
+    }
+
+    // the panel shows its own icons again before the stage goes
+    readonly property Timer leave: Timer {
+        interval: 100
+        running: stage.visible && !root.hovered && root.presence === 0
+        onTriggered: stage.visible = false
+    }
+}

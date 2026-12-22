@@ -90,7 +90,7 @@ if( QDRNT_HAVE_QTQUICK )
         KF${QT_MAJOR_VERSION}::CoreAddons
     )
     target_sources(qdrnt${QT_MAJOR_VERSION} PRIVATE qdrnttaskindicators.cpp)
-    qt6_add_resources(qdrnt${QT_MAJOR_VERSION} qdrnt_qml PREFIX /qdrnt BASE qml FILES qml/TaskIndicator.qml qml/DockPointer.qml)
+    qt6_add_resources(qdrnt${QT_MAJOR_VERSION} qdrnt_qml PREFIX /qdrnt BASE qml FILES qml/TaskIndicator.qml qml/Dock.qml qml/DockBadge.qml)
 endif()
 
 target_link_libraries(qdrnt${QT_MAJOR_VERSION}

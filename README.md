@@ -47,7 +47,8 @@ few percent and settle in 320 to 450 ms. Selections, tab pills, menu
 highlights, slider knobs and progress bars travel from where they are to where
 they are going. An animation that is interrupted turns round from its current
 position and keeps its speed. Dock icons grow towards
-the pointer, and the dot under a running app stretches into a pill when the app
+the pointer (to twice their size; System Settings → Application Style → configure
+*Qdrnt* → *Dock* has a slider for it), and the dot under a running app stretches into a pill when the app
 gets focus. Colours follow the same springs without the overshoot.
 
 The global animation speed in System Settings scales all of it, and *Instant*

@@ -10,6 +10,8 @@
 #include "../config-qdrnt.h"
 #include "qdrntstyleconfigdata.h"
 
+#include <KLocalizedString>
+
 #if HAVE_QTDBUS
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -46,6 +48,16 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_scrollBarSubLineButtons, SIGNAL(currentIndexChanged(int)), SLOT(updateChanged()));
     connect(_windowDragMode, SIGNAL(currentIndexChanged(int)), SLOT(updateChanged()));
     connect(_menuOpacity, &QAbstractSlider::valueChanged, this, &StyleConfig::updateChanged);
+    connect(_dockMagnification, &QAbstractSlider::valueChanged, this, &StyleConfig::updateChanged);
+    connect(_dockMagnification, &QAbstractSlider::valueChanged, this, &StyleConfig::showDockMagnification);
+    showDockMagnification(_dockMagnification->value());
+}
+
+//__________________________________________________________________
+void StyleConfig::showDockMagnification(int percent)
+{
+    _dockMagnificationValue->setText(percent > _dockMagnification->minimum() ? i18nc("@label size of an icon", "%1%", percent)
+                                                                             : i18nc("@label icons don't grow", "Off"));
 }
 
 //__________________________________________________________________
@@ -64,6 +76,7 @@ void StyleConfig::save()
     StyleConfigData::setScrollBarSubLineButtons(_scrollBarSubLineButtons->currentIndex());
     StyleConfigData::setWindowDragMode(_windowDragMode->currentIndex());
     StyleConfigData::setMenuOpacity(_menuOpacity->value());
+    StyleConfigData::setDockMagnification(_dockMagnification->value());
 
     StyleConfigData::self()->save();
 
@@ -123,6 +136,8 @@ void StyleConfig::updateChanged()
         modified = true;
     } else if (_menuOpacity->value() != StyleConfigData::menuOpacity()) {
         modified = true;
+    } else if (_dockMagnification->value() != StyleConfigData::dockMagnification()) {
+        modified = true;
     }
     emit changed(modified);
 }
@@ -143,6 +158,7 @@ void StyleConfig::load()
     _scrollBarSubLineButtons->setCurrentIndex(StyleConfigData::scrollBarSubLineButtons());
     _windowDragMode->setCurrentIndex(StyleConfigData::windowDragMode());
     _menuOpacity->setValue(StyleConfigData::menuOpacity());
+    _dockMagnification->setValue(StyleConfigData::dockMagnification());
 }
 
 }

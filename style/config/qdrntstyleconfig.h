@@ -46,6 +46,9 @@ protected Q_SLOTS:
 
     //* update modified state when option is checked/unchecked
     void updateChanged();
+
+    //* write the slider's value next to it
+    void showDockMagnification(int percent);
 };
 
 }

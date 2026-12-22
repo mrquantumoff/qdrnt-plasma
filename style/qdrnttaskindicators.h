@@ -9,6 +9,7 @@
 #include <QPointer>
 #include <QSet>
 
+class QMouseEvent;
 class QQmlComponent;
 class QQuickItem;
 class QQuickWindow;
@@ -21,7 +22,7 @@ A Plasma style is made of still SVGs and the task manager is compiled into
 Plasma, so neither can animate the line under a running app or the icon above it. This style is
 loaded into plasmashell for its menus anyway: here it finds the task manager's
 cells in the panels and puts a live indicator into each. Where it finds none, the
-line of the SVG stays.
+line of the SVG stays. The magnified icons are on a window of their own, see Dock.qml.
 */
 class TaskIndicators : public QObject
 {
@@ -30,17 +31,30 @@ class TaskIndicators : public QObject
 public:
     explicit TaskIndicators(QObject *parent);
 
+    //* size of the icon under the pointer, in percent; 100 turns magnification off
+    void setMagnification(int percent);
+
     bool eventFilter(QObject *object, QEvent *event) override;
 
+private Q_SLOTS:
+    //* keeps the shown tooltip clear of what it belongs to
+    void placeToolTip();
+
 private:
+    //* tells a panel's docks where the pointer is, or that it left
+    void point(QObject *panel, const QMouseEvent *event);
     void watch(QQuickWindow *window);
+    //* docks are drawn on the screen of their panel, at its scale
+    void follow(QQuickWindow *panel);
     void scan(QQuickItem *item);
     void attach(QQuickItem *frame);
 
     QSet<QObject *> _windows;
-    //* task lists, with what follows the pointer over them
+    //* task lists, each with its Dock
     QHash<QObject *, QObject *> _lists;
+    QPointer<QObject> _toolTip;
+    qreal _zoom = 1;
     QPointer<QQmlComponent> _indicator;
-    QPointer<QQmlComponent> _pointer;
+    QPointer<QQmlComponent> _dock;
 };
 }
