@@ -369,8 +369,9 @@ def tasks_svg(lines: bool = True) -> str:
         "progress": dict(fill=("PositiveText", 0.22)),
     }
     if not lines:
-        # the style draws a live indicator there (style/qml/TaskIndicator.qml)
-        states = {state: {k: v for k, v in kw.items() if k != "line"} for state, kw in states.items()}
+        # the style draws a live indicator there and magnifies the icon under the
+        # pointer (style/qml/TaskIndicator.qml), so the cell itself stays clear
+        states = {state: {k: v for k, v in kw.items() if state == "progress" or k == "corner"} for state, kw in states.items()}
     parts, y = [], 2.0
     for loc, edge in (("", "bottom"), ("south", "bottom"), ("north", "top"), ("east", "bottom"), ("west", "bottom")):
         for state, kw in states.items():

@@ -13,9 +13,11 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QTimer>
 
 namespace Qdrnt
 {
+static constexpr int ToolTipGap = 14;
 static const char attachedProperty[] = "_qdrnt_indicator";
 
 TaskIndicators::TaskIndicators(QObject *parent)
@@ -26,9 +28,14 @@ TaskIndicators::TaskIndicators(QObject *parent)
 
 bool TaskIndicators::eventFilter(QObject *object, QEvent *event)
 {
-    if (event->type() == QEvent::Show && object->isWindowType() && object->inherits("PanelView")) {
-        if (auto window = qobject_cast<QQuickWindow *>(object)) {
-            watch(window);
+    if (event->type() == QEvent::Show && object->isWindowType()) {
+        if (object->inherits("PanelView")) {
+            if (auto window = qobject_cast<QQuickWindow *>(object)) {
+                watch(window);
+            }
+        } else if (object->inherits("ToolTipDialog")) {
+            // previews and tooltips float clear of the dock
+            object->setProperty("margin", ToolTipGap);
         }
     }
     return false;
@@ -85,28 +92,32 @@ void TaskIndicators::attach(QQuickItem *frame)
     }
     frame->setProperty(attachedProperty, true);
 
-    if (!_component || _component->engine() != engine) {
-        delete _component;
-        _component = new QQmlComponent(engine, QUrl(QStringLiteral("qrc:/qdrnt/TaskIndicator.qml")), QQmlComponent::PreferSynchronous, this);
-    }
-    auto object = _component->createWithInitialProperties({{QStringLiteral("frame"), QVariant::fromValue(frame)}}, qmlContext(frame));
-    auto indicator = qobject_cast<QQuickItem *>(object);
-    if (!indicator) {
-        qCWarning(QDRNT) << "no task indicator:" << _component->errorString();
-        delete object;
-        return;
-    }
-    indicator->setParent(frame);
-    indicator->setParentItem(frame);
-
-    // new apps get theirs at once, not at the next scan
     const auto cell = frame->parentItem();
     const auto list = cell ? cell->parentItem() : nullptr;
-    if (list && !_lists.contains(list)) {
-        _lists.insert(list);
+    if (!list) {
+        return;
+    }
+
+    if (!_indicator || _indicator->engine() != engine) {
+        delete _indicator;
+        delete _pointer;
+        _indicator = new QQmlComponent(engine, QUrl(QStringLiteral("qrc:/qdrnt/TaskIndicator.qml")), QQmlComponent::PreferSynchronous, this);
+        _pointer = new QQmlComponent(engine, QUrl(QStringLiteral("qrc:/qdrnt/DockPointer.qml")), QQmlComponent::PreferSynchronous, this);
+    }
+
+    if (!_lists.contains(list)) {
+        // one for all cells, which magnify by their distance to it
+        const auto pointer = _pointer->createWithInitialProperties({{QStringLiteral("parent"), QVariant::fromValue(list)}}, qmlContext(list));
+        if (!pointer) {
+            qCWarning(QDRNT) << "no dock pointer:" << _pointer->errorString();
+            return;
+        }
+        pointer->setParent(list);
+        _lists.insert(list, pointer);
         connect(list, &QObject::destroyed, this, [this](QObject *gone) {
             _lists.remove(gone);
         });
+        // new apps get theirs at once, not at the next scan
         connect(
             list,
             &QQuickItem::childrenChanged,
@@ -116,5 +127,17 @@ void TaskIndicators::attach(QQuickItem *frame)
             },
             Qt::QueuedConnection);
     }
+
+    const auto object = _indicator->createWithInitialProperties({{QStringLiteral("frame"), QVariant::fromValue(frame)},
+                                                                 {QStringLiteral("pointer"), QVariant::fromValue(_lists.value(list))}},
+                                                                qmlContext(frame));
+    const auto indicator = qobject_cast<QQuickItem *>(object);
+    if (!indicator) {
+        qCWarning(QDRNT) << "no task indicator:" << _indicator->errorString();
+        delete object;
+        return;
+    }
+    indicator->setParent(frame);
+    indicator->setParentItem(frame);
 }
 }

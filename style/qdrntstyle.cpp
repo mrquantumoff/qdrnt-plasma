@@ -4572,6 +4572,9 @@ bool Style::drawIndicatorArrowPrimitive(ArrowOrientation orientation, const QSty
         const qreal opacity(_animations->widgetStateEngine().buttonOpacity(widget));
         color = _helper->arrowColor(palette, mouseOver, hasFocus, opacity, mode);
 
+    } else if (widget && widget->inherits("KDEPrivate::KUrlNavigatorButtonBase")) {
+        color = _helper->arrowColor(widget->window()->palette(), QPalette::WindowText);
+
     } else if (mouseOver && !inToolButton) {
         color = _helper->hoverColor(palette);
 
@@ -4665,6 +4668,19 @@ bool Style::drawIndicatorHeaderArrowPrimitive(const QStyleOption *option, QPaint
 //______________________________________________________________
 bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
+    // qdrnt: hovered parts of the breadcrumb are neutral pills inside its pill, a circle under an arrow
+    if (widget && widget->inherits("KDEPrivate::KUrlNavigatorButtonBase")) {
+        const QRectF bounds = QRectF(widget->rect()).adjusted(0, 4, 0, -4);
+        QRectF at = QRectF(option->rect) & bounds;
+        if (at.width() < at.height()) {
+            const qreal size = std::min(bounds.width(), at.height());
+            at = QRectF(at.center().x() - size / 2, at.center().y() - size / 2, size, size);
+            at.moveLeft(std::clamp(at.left(), bounds.left(), bounds.right() - size));
+        }
+        _helper->renderPill(painter, at, _helper->alphaColor(widget->window()->palette().color(QPalette::WindowText), 0.12));
+        return true;
+    }
+
     // button state
     bool enabled = option->state & QStyle::State_Enabled;
     bool activeFocus = option->state & QStyle::State_HasFocus;
