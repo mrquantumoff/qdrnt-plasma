@@ -23,6 +23,7 @@ STYLE = """<style type="text/css" id="current-color-scheme">
   .ColorScheme-Background {{ color:#202326; stop-color:#202326; }}
   .ColorScheme-Highlight {{ color:#3daee9; stop-color:#3daee9; }}
   .ColorScheme-NegativeText {{ color:#da4453; stop-color:#da4453; }}
+  .ColorScheme-ViewFocus {{ color:#7ca2f3; stop-color:#7ca2f3; }}
   .ColorScheme-PositiveText {{ color:#27ae60; stop-color:#27ae60; }}
 </style>"""
 
@@ -37,7 +38,7 @@ def _hint(id_: str, x: float, y: float, w: float, h: float) -> str:
     return f'<rect id="{id_}" x="{x}" y="{y}" width="{w}" height="{h}" fill="none"/>'
 
 
-def frame(radius: float, alpha: float, margin: float, *, rim: float = 0.10,
+def frame(radius: float, alpha: float, margin: float, *, rim: float = 0.05, rim_light: float = 0.14,
           shadow: float = 0.0, shadow_alpha: float = 0.28, prefix: str = "",
           ox: float = 0.0, oy: float = 0.0) -> str:
     """The nine tiles of one rounded frame, plus margins and an optional shadow.
@@ -49,7 +50,7 @@ def frame(radius: float, alpha: float, margin: float, *, rim: float = 0.10,
     x0, y0 = ox + max(shadow, 0) + 2, oy + max(shadow, 0) + 2
     fill = f'class="ColorScheme-Background" fill="currentColor" fill-opacity="{alpha:.3f}"'
     # rims are filled 1 px shapes, not strokes: strokes widen the element bounds
-    rim_top = f'class="ColorScheme-Text" fill="currentColor" fill-opacity="{rim * 1.6:.3f}"'
+    rim_top = f'class="ColorScheme-Text" fill="currentColor" fill-opacity="{rim_light:.3f}"'
     rim_side = f'class="ColorScheme-Text" fill="currentColor" fill-opacity="{rim:.3f}"'
     p = prefix
     out = []
@@ -161,9 +162,9 @@ def svg(*parts: str) -> str:
 
 # radius, margin, shadow per surface (concept: menus 20, cards 16, controls pill)
 SURFACES = {
-    "dialogs/background": dict(radius=18, margin=10, shadow=14),
+    "dialogs/background": dict(radius=20, margin=10, shadow=14),
     "widgets/tooltip": dict(radius=12, margin=8, shadow=8),
-    "widgets/background": dict(radius=18, margin=12, shadow=10),
+    "widgets/background": dict(radius=20, margin=12, shadow=10),
 }
 
 
@@ -172,7 +173,7 @@ def panel(alpha: float) -> str:
     # docked (non-floating) panel uses the same tiles, which Plasma squares off
     # at the screen edge by disabling those borders
     return svg(frame(16, alpha, 6, shadow=12, shadow_alpha=0.30),
-               frame(16, alpha, 10, prefix="thick-", oy=200, rim=0.10))
+               frame(16, alpha, 10, prefix="thick-", oy=200))
 
 
 
@@ -184,16 +185,19 @@ def panel(alpha: float) -> str:
 
 Paint = tuple[str, float]  # (ColorScheme class suffix, opacity)
 
-TEXT, ACCENT = "Text", "Highlight"
+# ACCENT fills and hover rings; FOCUS (the accent, lightened) keyboard focus
+# rings and running indicators; CONFIRM is the fixed emerald of "on" switches
+TEXT, ACCENT, FOCUS = "Text", "Highlight", "ViewFocus"
+CONFIRM = "#059669"
 
 
 def shape(prefix: str, r: float, ox: float, oy: float, *, fill: Paint | None = None,
-          ring: Paint | None = None, ring_w: float = 1.5, margin: float | None = None,
+          ring: Paint | None = None, ring_w: float = 1.5, margin: float | None = None, side: float | None = None,
           pad: float = 0.0, topline: Paint | None = None, c: float = 10.0) -> str:
     """One FrameSvg frame: rounded corners of radius r, a fill and an inner ring.
 
     `pad` leaves that much empty space above and below the shape, inside the
-    frame. `topline` is a hairline straight across the frame's top."""
+    frame. `side` overrides the left and right margins. `topline` is a hairline straight across the frame's top."""
     def paint(p: Paint) -> str:
         return f'class="ColorScheme-{p[0]}" fill="currentColor" fill-opacity="{p[1]:.3f}"'
     pre = f"{prefix}-" if prefix else ""
@@ -244,9 +248,10 @@ def shape(prefix: str, r: float, ox: float, oy: float, *, fill: Paint | None = N
             edge("center", X[1], Y[1], c, c, None)]
     # an empty hint can count as missing, and then the border width is the margin
     m = max(r * 0.6 if margin is None else margin, 0.001)
+    mx = m - pad if side is None else side
     hx = ox + 2 * r + c + 2
     out += [_hint(pre + "hint-top-margin", hx, oy, 1, m), _hint(pre + "hint-bottom-margin", hx + 2, oy, 1, m),
-            _hint(pre + "hint-left-margin", hx, oy + m + 2, m - pad, 1), _hint(pre + "hint-right-margin", hx, oy + m + 4, m - pad, 1)]
+            _hint(pre + "hint-left-margin", hx, oy + m + 2, mx, 1), _hint(pre + "hint-right-margin", hx, oy + m + 4, mx, 1)]
     return "\n".join(out)
 
 
@@ -353,12 +358,13 @@ def task_cell(prefix: str, ox: float, oy: float, *, edge: str = "bottom", corner
 
 def tasks_svg() -> str:
     """Running apps get a short pill on the screen edge, the active one a
-    longer accent pill over a tinted cell; launchers have no frame at all."""
+    longer, brighter pill; launchers have no frame at all. Only hover and
+    attention tint the cell, so the dock stays one sheet of glass."""
     states = {
         "normal": dict(line=(TEXT, 0.55)),
         "minimized": dict(line=(TEXT, 0.30)),
         "hover": dict(fill=(TEXT, 0.10), line=(TEXT, 0.55)),
-        "focus": dict(fill=(ACCENT, 0.18), ring=(ACCENT, 0.45), line=(ACCENT, 1.0), corner=11),
+        "focus": dict(line=(FOCUS, 1.0), corner=11),
         "attention": dict(fill=("NegativeText", 0.20), line=("NegativeText", 1.0)),
         "progress": dict(fill=("PositiveText", 0.22)),
     }
@@ -385,34 +391,34 @@ def controls() -> dict[str, str]:
     overlay = dict(margin=0)
 
     files["widgets/button"] = svg(grid(
-        ("normal", pill, dict(fill=(TEXT, 0.10), margin=6)),
-        ("pressed", pill, dict(fill=(ACCENT, 0.32), margin=6)),
-        ("hover", pill, dict(fill=(ACCENT, 0.10), ring=(ACCENT, 0.75), **overlay)),
-        ("focus", pill, dict(ring=(ACCENT, 1.0), ring_w=2, **overlay)),
+        ("normal", pill, dict(fill=(TEXT, 0.10), margin=6, side=12)),
+        ("pressed", pill, dict(fill=(ACCENT, 0.32), margin=6, side=12)),
+        ("hover", pill, dict(fill=(ACCENT, 0.12), ring=(ACCENT, 1.0), **overlay)),
+        ("focus", pill, dict(ring=(FOCUS, 1.0), ring_w=2, **overlay)),
         ("toolbutton-hover", pill, dict(fill=(TEXT, 0.10), margin=6)),
         ("toolbutton-pressed", pill, dict(fill=(ACCENT, 0.28), margin=6)),
-        ("toolbutton-focus", pill, dict(ring=(ACCENT, 1.0), ring_w=2, **overlay)),
+        ("toolbutton-focus", pill, dict(ring=(FOCUS, 1.0), ring_w=2, **overlay)),
     ))
     files["widgets/lineedit"] = svg(_hint("hint-focus-over-base", 880, 0, 1, 1) + grid(
-        ("base", pill, dict(fill=(TEXT, 0.08), margin=8)),
+        ("base", pill, dict(fill=(TEXT, 0.08), margin=8, side=12)),
         ("hover", pill, dict(ring=(TEXT, 0.20), ring_w=1, **overlay)),
-        ("focus", pill, dict(ring=(ACCENT, 1.0), ring_w=2, **overlay)),
-        ("focusframe", pill, dict(ring=(ACCENT, 1.0), ring_w=2, **overlay)),
+        ("focus", pill, dict(ring=(FOCUS, 1.0), ring_w=2, **overlay)),
+        ("focusframe", pill, dict(ring=(FOCUS, 1.0), ring_w=2, **overlay)),
     ))
     item = dict(margin=6)
     files["widgets/viewitem"] = svg(grid(
-        ("normal", 10, dict(fill=(TEXT, 0.0), **item)),
-        ("hover", 10, dict(fill=(ACCENT, 0.12), ring=(ACCENT, 0.6), **item)),
-        ("selected", 10, dict(fill=(ACCENT, 0.26), **item)),
-        ("selected+hover", 10, dict(fill=(ACCENT, 0.32), ring=(ACCENT, 0.7), **item)),
+        ("normal", 12, dict(fill=(TEXT, 0.0), **item)),
+        ("hover", 12, dict(fill=(ACCENT, 0.12), ring=(ACCENT, 1.0), **item)),
+        ("selected", 12, dict(fill=(ACCENT, 0.26), **item)),
+        ("selected+hover", 12, dict(fill=(ACCENT, 0.32), ring=(ACCENT, 1.0), **item)),
     ))
     files["widgets/listitem"] = svg(
         f'<rect id="separator" class="ColorScheme-Text" fill="currentColor" fill-opacity="0.10" x="880" y="0" width="10" height="1"/>'
         + grid(
-            ("normal", 10, dict(fill=(TEXT, 0.0), **item)),
-            ("hover", 10, dict(fill=(ACCENT, 0.12), ring=(ACCENT, 0.6), **item)),
-            ("pressed", 10, dict(fill=(ACCENT, 0.26), **item)),
-            ("section", 10, dict(fill=(TEXT, 0.0), **item)),
+            ("normal", 12, dict(fill=(TEXT, 0.0), **item)),
+            ("hover", 12, dict(fill=(ACCENT, 0.12), ring=(ACCENT, 1.0), **item)),
+            ("pressed", 12, dict(fill=(ACCENT, 0.26), **item)),
+            ("section", 12, dict(fill=(TEXT, 0.0), **item)),
         ))
     # headings sit flush in the popup's glass, no band. The footer has a hairline
     # on top, so content scrolling under it ends at an edge
@@ -421,42 +427,47 @@ def controls() -> dict[str, str]:
         ("footer", 10, dict(fill=(TEXT, 0.0), topline=(TEXT, 0.10), margin=6)),
     ) + _hint("hint-top-margin", 870, 0, 1, 6) + _hint("hint-bottom-margin", 872, 0, 1, 6)
       + _hint("hint-left-margin", 870, 10, 6, 1) + _hint("hint-right-margin", 870, 14, 6, 1))
-    # flat segmented tabs: the active tab is a faint pill. Tabs fill their bar's
-    # height, so horizontal ones keep the pill clear of the bar's edges
-    tabs = [(f"{d}-active-tab", 12, dict(fill=(TEXT, 0.13), **kw)) for d, kw in (
-        ("north", dict(pad=5, margin=11)), ("south", dict(pad=5, margin=11)),
-        ("east", dict(margin=6)), ("west", dict(margin=6)))]
-    files["widgets/tabbar"] = svg(grid(*tabs))
+    # Two things draw with this file. Tabs ask for "north-active-tab" and get the
+    # unprefixed frame when it is missing: the selected segment, a faint pill
+    # kept clear of the bar's edges. An open panel applet falls back to
+    # "active-tab" instead, and gets an underline: its frame is exactly as wide as
+    # the applet, so a filled pill would run into the clock's first and last digit.
+    files["widgets/tabbar"] = svg(
+        shape("", 12, 2, 2, fill=(TEXT, 0.13), pad=5, margin=11),
+        task_cell("active-tab", 2, 120, corner=8, line=(FOCUS, 1.0), margin=4))
     files["widgets/tasks"] = tasks_svg()
     files["widgets/menubaritem"] = svg(grid(
         ("normal", 10, dict(fill=(TEXT, 0.0), margin=4)),
         ("hover", 10, dict(fill=(TEXT, 0.10), margin=4)),
-        ("pressed", 10, dict(fill=(ACCENT, 0.26), margin=4)),
+        ("pressed", 12, dict(fill=(ACCENT, 0.26), margin=4)),
     ))
 
-    # switch: a 36x20 track; the knob is white
-    sw = [_hint("hint-stretch-borders", 880, 0, 1, 1), _hint("hint-bar-size", 400, 0, 36, 20)]
-    for i, (name, paint) in enumerate((("inactive", (TEXT, 0.22)), ("active", (ACCENT, 1.0)))):
+    # switch: a 40x24 track, emerald when on; the knob is white
+    sw = [_hint("hint-stretch-borders", 880, 0, 1, 1), _hint("hint-bar-size", 400, 0, 40, 24)]
+    for i, (name, f) in enumerate((
+            ("inactive", 'class="ColorScheme-Text" fill="currentColor" fill-opacity="0.22"'),
+            ("active", f'fill="{CONFIRM}"'))):
         y = 30 + i * 30
-        f = f'class="ColorScheme-{paint[0]}" fill="currentColor" fill-opacity="{paint[1]:.3f}"'
-        sw.append(_tile(f"{name}-left", 10, y, 10, 20, f'<path {f} d="M20,{y} A10,10 0 0 0 20,{y + 20} Z"/>'))
-        sw.append(_tile(f"{name}-center", 20, y, 10, 20, f'<rect {f} x="20" y="{y}" width="10" height="20"/>'))
-        sw.append(_tile(f"{name}-right", 30, y, 10, 20, f'<path {f} d="M30,{y} A10,10 0 0 1 30,{y + 20} Z"/>'))
-    sw += [disc("handle", 120, 40, 16, fill=KNOB, size=16),
-           disc("handle-hover", 150, 40, 16, fill=KNOB, size=16),
-           disc("handle-pressed", 180, 40, 16, fill=KNOB_DOWN, size=16),
-           disc("handle-focus", 220, 40, 24, ring=(ACCENT, 1.0), ring_w=2, size=24),
-           soft_shadow("handle-shadow", 260, 40, 20)]
+        sw.append(_tile(f"{name}-left", 10, y, 12, 24, f'<path {f} d="M22,{y} A12,12 0 0 0 22,{y + 24} Z"/>'))
+        sw.append(_tile(f"{name}-center", 22, y, 10, 24, f'<rect {f} x="22" y="{y}" width="10" height="24"/>'))
+        sw.append(_tile(f"{name}-right", 32, y, 12, 24, f'<path {f} d="M32,{y} A12,12 0 0 1 32,{y + 24} Z"/>'))
+    # the handle element is as tall as the track: 3 px of it is empty rim
+    sw += [disc("handle", 120, 44, 18, fill=KNOB, size=24),
+           disc("handle-hover", 150, 44, 18, fill=KNOB, size=24),
+           disc("handle-pressed", 180, 44, 18, fill=KNOB_DOWN, size=24),
+           disc("handle-focus", 220, 44, 24, ring=(FOCUS, 1.0), ring_w=2, size=24),
+           soft_shadow("handle-shadow", 260, 44, 24)]
     files["widgets/switch"] = svg("\n".join(sw))
 
     # slider: a thin groove, accent fill, white knob
     sl = [_hint("hint-handle-size", 600, 0, 20, 20)]
-    sl.append(shape("groove", 2, 10, 10, fill=(TEXT, 0.18), margin=0, c=4))
-    sl.append(shape("groove-highlight", 2, 10, 40, fill=(ACCENT, 1.0), margin=0, c=4))
+    # Plasma makes the groove as thick as its two margins together
+    sl.append(shape("groove", 3, 10, 10, fill=(TEXT, 0.18), margin=3, c=4))
+    sl.append(shape("groove-highlight", 3, 10, 40, fill=(ACCENT, 1.0), margin=3, c=4))
     for o, y in (("horizontal", 120), ("vertical", 170)):
         sl += [disc(f"{o}-slider-handle", 120, y, 18, fill=KNOB, size=20),
                disc(f"{o}-slider-hover", 160, y, 18, fill=KNOB, ring=(ACCENT, 0.7), ring_w=1.5, size=20),
-               disc(f"{o}-slider-focus", 200, y, 24, ring=(ACCENT, 1.0), ring_w=2, size=24),
+               disc(f"{o}-slider-focus", 200, y, 24, ring=(FOCUS, 1.0), ring_w=2, size=24),
                soft_shadow(f"{o}-slider-shadow", 240, y, 26)]
     files["widgets/slider"] = svg("\n".join(sl))
     return files

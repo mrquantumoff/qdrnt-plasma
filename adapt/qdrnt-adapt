@@ -17,6 +17,7 @@ Applying means:
 """
 import argparse
 import configparser
+import hashlib
 import json
 import os
 import pathlib
@@ -142,7 +143,7 @@ def scheme(t: dict[str, P.Color], name: str) -> str:
     and the decoration's job (qdrntrc), so non-qdrnt apps still look right."""
     window = P.over(t["window"], t["base"])
     surface, group = t["surface"], t["group"]
-    button = P.over(t["control"], window)
+    button = P.over(t["raised"], window)
     tooltip = P.over(t["glass"], t["base"])
     alt = P.over((1, 1, 1, 0.03), surface)
 
@@ -165,7 +166,7 @@ def scheme(t: dict[str, P.Color], name: str) -> str:
     groups = {
         "Colors:Window": block(window, group),
         "Colors:View": block(surface, alt),
-        "Colors:Button": block(button, P.over(t["raised"], window)),
+        "Colors:Button": block(button, P.over(t["control"], window)),
         "Colors:Header": block(window, group),
         "Colors:Header][Inactive": block(window, group),
         "Colors:Tooltip": block(tooltip, window),
@@ -327,8 +328,9 @@ def apply_plasma_theme(glass: float) -> None:
     """Rebuild the Plasma style in the user's data folder with this glass opacity.
 
     The colours already follow the scheme; only the opacity is baked into the
-    SVGs. Rebuilt when it moves by more than 3 %, and only while qdrnt Glass is
-    the Plasma style in use."""
+    SVGs. Rebuilt when it moves by more than 3 %, or when the generator itself has
+    changed (this copy shadows the packaged one, so an update would otherwise
+    never show). Only while qdrnt Glass is the Plasma style in use."""
     # kreadconfig6 sees the whole cascade, including ~/.config/kdedefaults from the global theme
     if _kread("plasmarc", "Theme", "name", "default") != PLASMA_THEME:
         return
@@ -337,10 +339,11 @@ def apply_plasma_theme(glass: float) -> None:
     cfg.optionxform = str
     cfg.read(path)
     previous = float(cfg.get("Adaptive", "PlasmaGlass", fallback="-1"))
-    if abs(previous - glass) <= 0.03:
-        return
     generator = _theme_generator()
     if generator is None:
+        return
+    version = hashlib.sha256(generator.read_bytes()).hexdigest()[:16]
+    if abs(previous - glass) <= 0.03 and cfg.get("Adaptive", "PlasmaGenerator", fallback="") == version:
         return
     out = DATA / "plasma" / "desktoptheme" / PLASMA_THEME
     subprocess.run([sys.executable, "-I", str(generator), str(out), "--glass", f"{glass:.3f}"], check=True)
@@ -349,6 +352,7 @@ def apply_plasma_theme(glass: float) -> None:
             stale.unlink(missing_ok=True)
     cfg.setdefault("Adaptive", {})
     cfg["Adaptive"]["PlasmaGlass"] = f"{glass:.3f}"
+    cfg["Adaptive"]["PlasmaGenerator"] = version
     with path.open("w") as f:
         cfg.write(f, space_around_delimiters=False)
     # Plasma keeps the rendered SVGs; switching away and back makes it load the new ones
