@@ -6,9 +6,13 @@
  */
 #include "qdrntbutton.h"
 
+#include "qdrntspring.h"
+
 #include <KColorUtils>
 #include <KDecoration3/DecoratedWindow>
 #include <KIconLoader>
+
+#include <algorithm>
 
 #include <QPainter>
 #include <QPainterPath>
@@ -29,9 +33,12 @@ Button::Button(DecorationButtonType type, Decoration *decoration, QObject *paren
     // It is important start and end value are of the same type, hence 0.0 and not just 0
     m_animation->setStartValue(0.0);
     m_animation->setEndValue(1.0);
-    m_animation->setEasingCurve(QEasingCurve::InOutQuad);
+    m_animation->setEasingCurve(Spring::snappy());
     connect(m_animation, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-        setOpacity(value.toReal());
+        // changing the duration or the end value also emits, with nothing hovered
+        if (m_animation->state() == QAbstractAnimation::Running) {
+            setOpacity(value.toReal());
+        }
     });
 
     // connections
@@ -158,7 +165,9 @@ void Button::drawIcon(QPainter *painter) const
     if (backgroundColor.isValid()) {
         painter->setPen(Qt::NoPen);
         painter->setBrush(backgroundColor);
-        painter->drawEllipse(QRectF(0, 0, 18, 18));
+        // qdrnt: the circle grows out of the glyph on hover, and gives a little when pressed
+        const qreal radius = 9 * (showsAtRest() ? 1.0 : std::max(m_opacity, 0.0)) * (isPressed() ? 0.92 : 1.0);
+        painter->drawEllipse(QPointF(9, 9), radius, radius);
     }
 
     // render mark
@@ -308,26 +317,38 @@ QColor Button::foregroundColor() const
     auto d = qobject_cast<Decoration *>(decoration());
     if (!d) {
         return QColor();
+    }
 
-    } else if (isPressed()) {
-        return d->titleBarColor();
+    // on the close button's red, the glyph is white whatever the title bar's colour
+    const bool close = type() == DecorationButtonType::Close;
+    const QColor onCircle = close ? QColor(Qt::white) : d->titleBarColor();
+    if (isPressed() || isLatched() || (close && d->internalSettings()->outlineCloseButton())) {
+        return onCircle;
+    }
+    return KColorUtils::mix(d->fontColor(), onCircle, std::clamp(m_opacity, 0.0, 1.0));
+}
 
-    } else if (type() == DecorationButtonType::Close && d->internalSettings()->outlineCloseButton()) {
-        return d->titleBarColor();
+//__________________________________________________________________
+bool Button::showsAtRest() const
+{
+    auto d = qobject_cast<Decoration *>(decoration());
+    return isLatched() || (d && type() == DecorationButtonType::Close && d->internalSettings()->outlineCloseButton());
+}
 
-    } else if ((type() == DecorationButtonType::KeepBelow || type() == DecorationButtonType::KeepAbove || type() == DecorationButtonType::Shade
-                || type() == DecorationButtonType::ExcludeFromCapture)
-               && isChecked()) {
-        return d->titleBarColor();
-
-    } else if (m_animation->state() == QAbstractAnimation::Running) {
-        return KColorUtils::mix(d->fontColor(), d->titleBarColor(), m_opacity);
-
-    } else if (isHovered()) {
-        return d->titleBarColor();
-
-    } else {
-        return d->fontColor();
+//__________________________________________________________________
+bool Button::isLatched() const
+{
+    if (!isChecked()) {
+        return false;
+    }
+    switch (type()) {
+    case DecorationButtonType::KeepBelow:
+    case DecorationButtonType::KeepAbove:
+    case DecorationButtonType::Shade:
+    case DecorationButtonType::ExcludeFromCapture:
+        return true;
+    default:
+        return false;
     }
 }
 
@@ -339,51 +360,23 @@ QColor Button::backgroundColor() const
         return QColor();
     }
 
-    auto c = d->window();
-    QColor redColor(c->color(ColorGroup::Warning, ColorRole::Foreground));
-
+    const bool close = type() == DecorationButtonType::Close;
+    const QColor red(0xda, 0x44, 0x53);
     if (isPressed()) {
-        if (type() == DecorationButtonType::Close) {
-            return redColor.darker();
-        } else {
-            return KColorUtils::mix(d->titleBarColor(), d->fontColor(), 0.3);
-        }
-
-    } else if ((type() == DecorationButtonType::KeepBelow || type() == DecorationButtonType::KeepAbove || type() == DecorationButtonType::Shade)
-               && isChecked()) {
-        return d->fontColor();
-    } else if (type() == DecorationButtonType::ExcludeFromCapture && isChecked()) {
-        return redColor;
-    } else if (m_animation->state() == QAbstractAnimation::Running) {
-        if (type() == DecorationButtonType::Close) {
-            if (d->internalSettings()->outlineCloseButton()) {
-                return c->isActive() ? KColorUtils::mix(redColor, redColor.lighter(), m_opacity) : KColorUtils::mix(redColor.lighter(), redColor, m_opacity);
-
-            } else {
-                QColor color(redColor.lighter());
-                color.setAlpha(color.alpha() * m_opacity);
-                return color;
-            }
-
-        } else {
-            QColor color(d->fontColor());
-            color.setAlpha(color.alpha() * m_opacity);
-            return color;
-        }
-
-    } else if (isHovered()) {
-        if (type() == DecorationButtonType::Close) {
-            return c->isActive() ? redColor.lighter() : redColor;
-        } else {
-            return d->fontColor();
-        }
-
-    } else if (type() == DecorationButtonType::Close && d->internalSettings()->outlineCloseButton()) {
-        return c->isActive() ? redColor : d->fontColor();
-
-    } else {
+        return close ? red.darker(125) : KColorUtils::mix(d->titleBarColor(), d->fontColor(), 0.3);
+    }
+    if (isLatched()) {
+        return type() == DecorationButtonType::ExcludeFromCapture ? red : d->fontColor();
+    }
+    if (close && d->internalSettings()->outlineCloseButton()) {
+        return d->window()->isActive() ? red : d->fontColor();
+    }
+    if (m_opacity <= 0) {
         return QColor();
     }
+    QColor color = close ? red : d->fontColor();
+    color.setAlphaF(color.alphaF() * std::min(m_opacity, 1.0));
+    return color;
 }
 
 //________________________________________________________________
@@ -404,21 +397,27 @@ void Button::reconfigure()
         break;
     }
 
-    m_animation->setDuration(d->animationsDuration());
+    m_animation->setDuration(d->animationsDuration() * Spring::Duration / 100);
 }
 
 //__________________________________________________________________
 void Button::updateAnimationState(bool hovered)
 {
     auto d = qobject_cast<Decoration *>(decoration());
-    if (!(d && d->animationsDuration() > 0)) {
+    if (!d) {
+        return;
+    }
+    const qreal target = hovered ? 1.0 : 0.0;
+    m_animation->stop();
+    if (d->animationsDuration() <= 0) {
+        setOpacity(target);
         return;
     }
 
-    m_animation->setDirection(hovered ? QAbstractAnimation::Forward : QAbstractAnimation::Backward);
-    if (m_animation->state() != QAbstractAnimation::Running) {
-        m_animation->start();
-    }
+    // from wherever the circle is now, so a quick in and out doesn't jump
+    m_animation->setStartValue(m_opacity);
+    m_animation->setEndValue(target);
+    m_animation->start();
 }
 
 } // namespace

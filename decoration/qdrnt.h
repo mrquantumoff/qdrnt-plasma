@@ -28,7 +28,7 @@ namespace Metrics
 // which is always 2 on wayland, but can be something else on X11
 static constexpr qreal Frame_FrameRadius = 2.5;
 // qdrnt: rounder window corners (x smallSpacing), without widening the borders
-static constexpr qreal Frame_CornerRadius = 6;
+static constexpr qreal Frame_CornerRadius = 11;
 
 //* titlebar metrics, in units of small spacing
 static constexpr int TitleBar_TopMargin = 2;

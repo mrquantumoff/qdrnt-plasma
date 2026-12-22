@@ -110,8 +110,6 @@ private:
     //@{
     qreal borderSize(bool bottom, qreal scale) const;
     inline bool hasBorders() const;
-    inline bool hasNoBorders() const;
-    inline bool hasNoSideBorders() const;
     QMarginsF bordersFor(qreal scale) const;
     //@}
 
@@ -145,24 +143,6 @@ bool Decoration::hasBorders() const
         return m_internalSettings->borderSize() > InternalSettings::BorderNoSides;
     } else {
         return settings()->borderSize() > KDecoration3::BorderSize::NoSides;
-    }
-}
-
-bool Decoration::hasNoBorders() const
-{
-    if (m_internalSettings && m_internalSettings->mask() & BorderSize) {
-        return m_internalSettings->borderSize() == InternalSettings::BorderNone;
-    } else {
-        return settings()->borderSize() == KDecoration3::BorderSize::None;
-    }
-}
-
-bool Decoration::hasNoSideBorders() const
-{
-    if (m_internalSettings && m_internalSettings->mask() & BorderSize) {
-        return m_internalSettings->borderSize() == InternalSettings::BorderNoSides;
-    } else {
-        return settings()->borderSize() == KDecoration3::BorderSize::NoSides;
     }
 }
 

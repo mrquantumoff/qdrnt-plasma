@@ -97,6 +97,10 @@ private:
 
     //*@name colors
     //@{
+    //* qdrnt: a toggle that is on keeps its circle
+    bool isLatched() const;
+    bool showsAtRest() const;
+
     QColor foregroundColor() const;
     QColor backgroundColor() const;
     //@}

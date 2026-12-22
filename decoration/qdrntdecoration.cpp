@@ -343,11 +343,8 @@ qreal Decoration::borderSize(bool bottom, qreal scale) const
         case InternalSettings::BorderNone:
             return 0;
         case InternalSettings::BorderNoSides:
-            if (bottom) {
-                return KDecoration3::snapToPixelGrid(std::max(4.0, baseSize + Metrics::Frame_FrameRadius), scale);
-            } else {
-                return 0;
-            }
+            // qdrnt: a strip under the content would show below its rounded corners
+            return 0;
         default:
         case InternalSettings::BorderTiny:
             if (bottom) {
@@ -373,11 +370,8 @@ qreal Decoration::borderSize(bool bottom, qreal scale) const
         case KDecoration3::BorderSize::None:
             return 0;
         case KDecoration3::BorderSize::NoSides:
-            if (bottom) {
-                return KDecoration3::snapToPixelGrid(std::max(4.0, baseSize + Metrics::Frame_FrameRadius), scale);
-            } else {
-                return 0;
-            }
+            // qdrnt: a strip under the content would show below its rounded corners
+            return 0;
         default:
         case KDecoration3::BorderSize::Tiny:
             if (bottom) {
@@ -468,16 +462,13 @@ void Decoration::recalculateBorders()
     }
     qreal extSides = 0;
     qreal extBottom = 0;
-    if (hasNoBorders()) {
+    if (!hasBorders()) {
         if (!isMaximizedHorizontally()) {
             extSides = extSize;
         }
         if (!isMaximizedVertically()) {
             extBottom = extSize;
         }
-
-    } else if (hasNoSideBorders() && !isMaximizedHorizontally()) {
-        extSides = extSize;
     }
 
     setResizeOnlyBorders(QMarginsF(extSides, extTop, extSides, extBottom));
@@ -488,7 +479,7 @@ void Decoration::recalculateBorders()
     qreal topRightRadius = 0;
     qreal bottomLeftRadius = 0;
     qreal bottomRightRadius = 0;
-    if (!isTiled && hasNoBorders() && m_internalSettings->roundedCorners()) {
+    if (!isTiled && !hasBorders() && m_internalSettings->roundedCorners()) {
         if (!isBottomEdge()) {
             if (!isLeftEdge()) {
                 bottomLeftRadius = m_scaledCornerRadius;
@@ -524,7 +515,7 @@ void Decoration::recalculateBorders()
         if (!isTiled && (!hideTitleBar() || m_internalSettings->roundedCorners())) {
             topLeftRightRadius = m_scaledCornerRadius;
         }
-        if (!isTiled && (!hasNoBorders() || m_internalSettings->roundedCorners())) {
+        if (!isTiled && (hasBorders() || m_internalSettings->roundedCorners())) {
             bottomLeftRadius = m_scaledCornerRadius;
             bottomRightRadius = m_scaledCornerRadius;
         }
@@ -638,7 +629,7 @@ void Decoration::paint(QPainter *painter, const QRectF &repaintRegion)
         }
 
         if (s->isAlphaChannelSupported()) {
-            if (hasNoBorders() || isTiled) {
+            if (!hasBorders() || isTiled) {
                 painter->drawRoundedRect(rect(), 0, 0);
             } else {
                 painter->drawRoundedRect(rect(), m_scaledCornerRadius, m_scaledCornerRadius);
@@ -715,9 +706,8 @@ void Decoration::paintTitleBar(QPainter *painter, const QRectF &repaintRegion)
         painter->setClipRect(rect, Qt::IntersectClip);
 
         auto drawThe = [this, painter](const QRectF &r) {
-            painter->drawRoundedRect(r, m_scaledCornerRadius, m_scaledCornerRadius);
-            // remove the rounding on the bottom
-            painter->drawRect(QRectF(r.bottomLeft() - QPointF(0, m_scaledCornerRadius), r.bottomRight()));
+            // the clip cuts the bottom off: a bar lower than two radii would squash the corners
+            painter->drawRoundedRect(r.adjusted(0, 0, 0, m_scaledCornerRadius), m_scaledCornerRadius, m_scaledCornerRadius);
         };
 
         painter->setBrush(backBrush);
