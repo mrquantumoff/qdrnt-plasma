@@ -8,6 +8,7 @@ const bar = new Panel;
 bar.location = "top";
 bar.height = Math.round(gu * 1.8);
 bar.floating = true;
+bar.opacity = "translucent"; // the default turns solid when a window comes near
 bar.addWidget("org.kde.plasma.kickoff");
 bar.addWidget("org.kde.plasma.appmenu");
 bar.addWidget("org.kde.plasma.panelspacer");
@@ -20,6 +21,7 @@ const dock = new Panel;
 dock.location = "bottom";
 dock.height = Math.round(gu * 3.2);
 dock.floating = true;
+dock.opacity = "translucent"; // the default turns solid when a window comes near
 dock.lengthMode = "fit";
 dock.alignment = "center";
 dock.hiding = "dodgewindows";
