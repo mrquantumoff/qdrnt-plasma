@@ -81,6 +81,7 @@ void Animations::setupEngines()
     }
     _widgetStateEngine->setDuration(springDuration(Spring::Duration));
     _inputWidgetEngine->setDuration(springDuration(Spring::Duration));
+    _scrollBarEngine->setDuration(springDuration(Spring::Duration));
 
     // stacked widget transition has an extra flag for animations
     _stackedWidgetEngine->setEnabled(animationsEnabled && StyleConfigData::stackedWidgetTransitionsEnabled());

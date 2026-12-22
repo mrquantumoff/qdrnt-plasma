@@ -305,7 +305,32 @@ Style::Style()
 #endif
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    qApp->installEventFilter(this);
+    // qdrnt: only the palette change. The style itself as an application filter would
+    // run its filters twice on every widget it watches, and paint see-through layers twice
+    class PaletteFilter : public QObject
+    {
+    public:
+        using Callback = std::function<void()>;
+        PaletteFilter(QObject *parent, Callback callback)
+            : QObject(parent)
+            , _callback(std::move(callback))
+        {
+        }
+
+        bool eventFilter(QObject *object, QEvent *event) override
+        {
+            if (object == qApp && event->type() == QEvent::ApplicationPaletteChange) {
+                _callback();
+            }
+            return false;
+        }
+
+    private:
+        Callback _callback;
+    };
+    qApp->installEventFilter(new PaletteFilter(this, [this] {
+        configurationChanged();
+    }));
 #else
     connect(qApp, &QApplication::paletteChanged, this, &Style::configurationChanged);
 #endif
@@ -1767,11 +1792,6 @@ bool Style::eventFilter(QObject *object, QEvent *event)
     } else if (auto commandLinkButton = qobject_cast<QCommandLinkButton *>(object)) {
         return eventFilterCommandLinkButton(commandLinkButton, event);
     }
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    else if (object == qApp && event->type() == QEvent::ApplicationPaletteChange) {
-        configurationChanged();
-    }
-#endif
 
     if (object->isWidgetType()) {
         QWidget *widget = static_cast<QWidget *>(object);
@@ -1999,8 +2019,35 @@ bool Style::eventFilterComboBoxContainer(QWidget *widget, QEvent *event)
 }
 
 //____________________________________________________________________________
+bool Style::isSidebar(const QDockWidget *dockWidget)
+{
+    const auto window = qobject_cast<QMainWindow *>(dockWidget->parentWidget());
+    if (!window || dockWidget->isFloating()) {
+        return false;
+    }
+    const auto area = window->dockWidgetArea(const_cast<QDockWidget *>(dockWidget));
+    return area == Qt::LeftDockWidgetArea || area == Qt::RightDockWidgetArea;
+}
+
+//____________________________________________________________________________
 bool Style::eventFilterDockWidget(QDockWidget *dockWidget, QEvent *event)
 {
+    // qdrnt: sidebars are inset cards, a little lighter than the window
+    constexpr int gap = 6;
+    if (event->type() == QEvent::Show || event->type() == QEvent::Resize || event->type() == QEvent::WindowStateChange) {
+        constexpr int margin = gap + 4;
+        const QMargins margins = isSidebar(dockWidget) ? QMargins(margin, 6, margin, margin) : QMargins();
+        if (dockWidget->contentsMargins() != margins) {
+            dockWidget->setContentsMargins(margins);
+        }
+    } else if (event->type() == QEvent::Paint && isSidebar(dockWidget)) {
+        QPainter painter(dockWidget);
+        const auto text = dockWidget->palette().color(QPalette::WindowText);
+        const QRectF card = QRectF(dockWidget->rect()).adjusted(gap, 2, -gap, -gap);
+        _helper->renderPill(&painter, card, _helper->alphaColor(text, 0.04), QColor(), 0, Metrics::Frame_CardRadius);
+        _helper->renderRim(&painter, card, Metrics::Frame_CardRadius, _helper->alphaColor(text, 0.7));
+    }
+
     if (event->type() == QEvent::Paint && dockWidget->isFloating()) {
         // create painter and clip
         QPainter painter(dockWidget);
@@ -4102,6 +4149,12 @@ bool Style::drawPanelLineEditPrimitive(const QStyleOption *option, QPainter *pai
         return true;
     }
 
+    // qdrnt: the breadcrumb is the same pill as the location bar it turns into
+    if (widget && widget->inherits("KUrlNavigator")) {
+        _helper->renderPill(painter, QRectF(option->rect), _helper->inputBackgroundColor(widget->palette()));
+        return true;
+    }
+
     // qdrnt: the editor inside a combo box or a spin box sits on that box's pill
     const auto parent = widget ? widget->parentWidget() : nullptr;
     const auto comboBox = qobject_cast<const QComboBox *>(parent);
@@ -4244,7 +4297,7 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
     }
     outlineColor = outlineColor.lighter(Metrics::Focus_LightenColorValue);
 
-    auto drawItemViewFocus = [option, painter, widget, outlineColor, this]() {
+    auto drawItemViewFocus = [option, painter, widget, this]() {
         auto rect(option->rect);
 
         QStyleOptionViewItem viewItemOption;
@@ -4258,7 +4311,9 @@ bool Style::drawFrameFocusRectPrimitive(const QStyleOption *option, QPainter *pa
             return;
         }
 
-        _helper->renderFocusRect(painter, rect, Qt::transparent, outlineColor, AllSides);
+        // qdrnt: the very shape of the selection, so the two never show as separate corners
+        const QRectF at = QRectF(rect).adjusted(1, 1, -1, -1);
+        _helper->renderPill(painter, at, Qt::transparent, _helper->focusColor(option->palette), 1, selectedItemRadius(at));
     };
 
     // no focus indicator on selected list items
@@ -5469,6 +5524,11 @@ bool Style::drawDockWidgetResizeHandlePrimitive(const QStyleOption *option, QPai
 {
     Q_UNUSED(widget);
 
+    // qdrnt: sidebars are cards, set off by their own edge
+    if (option->rect.height() > option->rect.width()) {
+        return true;
+    }
+
     painter->setBrush(_helper->separatorColor(option->palette));
     painter->setPen(Qt::NoPen);
     painter->drawRect(option->rect);
@@ -6548,13 +6608,16 @@ bool Style::drawScrollBarSliderControl(const QStyleOption *option, QPainter *pai
     }
 
     // define handle rect
-    QRect handleRect;
+    // qdrnt: thin at rest, swells when the pointer comes to the scrollbar
+    const QPointF centre = QRectF(rect).center();
+    const qreal thickness = Metrics::ScrollBar_SliderWidth * (0.5 + 0.5 * grooveAnimationOpacity);
+    QRectF handleRect;
     const State &state(option->state);
     const bool horizontal(state & State_Horizontal);
     if (horizontal) {
-        handleRect = centerRect(rect, rect.width(), Metrics::ScrollBar_SliderWidth);
+        handleRect = QRectF(rect.left(), centre.y() - thickness / 2, rect.width(), thickness);
     } else {
-        handleRect = centerRect(rect, Metrics::ScrollBar_SliderWidth, rect.height());
+        handleRect = QRectF(centre.x() - thickness / 2, rect.top(), thickness, rect.height());
     }
 
     const bool enabled(state & State_Enabled);
@@ -6574,7 +6637,7 @@ bool Style::drawScrollBarSliderControl(const QStyleOption *option, QPainter *pai
     const qreal opacity(_animations->scrollBarEngine().opacity(widget, SC_ScrollBarSlider));
     auto color = _helper->scrollBarHandleColor(palette, mouseOver, hasFocus, opacity, mode);
     if (StyleConfigData::animationsEnabled()) {
-        color.setAlphaF(color.alphaF() * (0.7 + Metrics::Blend_Value * grooveAnimationOpacity));
+        color.setAlphaF(color.alphaF() * std::clamp(0.7 + Metrics::Blend_Value * grooveAnimationOpacity, 0.0, 1.0));
     }
 
     _helper->renderScrollBarHandle(painter, handleRect, color, palette.color(QPalette::Window));
@@ -8412,15 +8475,7 @@ bool Style::drawScrollBarComplexControl(const QStyleOptionComplex *option, QPain
         return true;
     }
 
-    QRect separatorRect;
-    if (option->state & State_Horizontal) {
-        separatorRect = QRect(0, 0, option->rect.width(), PenWidth::Frame);
-    } else {
-        separatorRect = alignedRect(option->direction, Qt::AlignLeft, QSize(PenWidth::Frame, option->rect.height()), option->rect);
-    }
-
-    _helper->renderScrollBarBorder(painter, separatorRect, _helper->alphaColor(option->palette.color(QPalette::Text), _helper->frameIntensityBias()));
-
+    // qdrnt: scrollbars float on the content, with no line beside them
     // call base class primitive
     ParentStyleClass::drawComplexControl(CC_ScrollBar, option, painter, widget);
 

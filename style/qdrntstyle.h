@@ -490,6 +490,9 @@ private:
     //* qdrnt: a colour as see-through as menus and other popups are
     static QColor glass(QColor color);
 
+    //* qdrnt: docks at the sides of a window
+    static bool isSidebar(const QDockWidget *dockWidget);
+
     //* qdrnt: tab bars drawn as a segmented control
     static bool isSegmentedTabBar(const QTabBar *tabBar, bool documentMode, bool vertical);
 

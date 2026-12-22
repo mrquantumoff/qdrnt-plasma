@@ -6,6 +6,8 @@
 
 #include "qdrntscrollbardata.h"
 
+#include <algorithm>
+
 #include <QHoverEvent>
 #include <QScrollBar>
 #include <QStyleOptionSlider>
@@ -32,6 +34,7 @@ ScrollBarData::ScrollBarData(QObject *parent, QObject *target, int duration)
     setupAnimation(addLineAnimation(), "addLineOpacity");
     setupAnimation(subLineAnimation(), "subLineOpacity");
     setupAnimation(grooveAnimation(), "grooveOpacity");
+    grooveAnimation().data()->setEasingCurve(Spring::snappy());
 }
 
 //______________________________________________
@@ -45,10 +48,7 @@ bool ScrollBarData::eventFilter(QObject *object, QEvent *event)
     switch (event->type()) {
     case QEvent::HoverEnter:
         setGrooveHovered(true);
-        grooveAnimation().data()->setDirection(Animation::Forward);
-        if (!grooveAnimation().data()->isRunning()) {
-            grooveAnimation().data()->start();
-        }
+        grooveAnimation().data()->runTo(std::max(grooveOpacity(), 0.0), 1.0);
         break;
 
     case QEvent::HoverMove:
@@ -57,10 +57,7 @@ bool ScrollBarData::eventFilter(QObject *object, QEvent *event)
 
     case QEvent::HoverLeave:
         setGrooveHovered(false);
-        grooveAnimation().data()->setDirection(Animation::Backward);
-        if (!grooveAnimation().data()->isRunning()) {
-            grooveAnimation().data()->start();
-        }
+        grooveAnimation().data()->runTo(std::max(grooveOpacity(), 0.0), 0.0);
         hoverLeaveEvent(object, event);
         break;
 
@@ -162,10 +159,7 @@ void ScrollBarData::updateSubLineArrow(QStyle::SubControl hoverControl)
         if (!subLineArrowHovered()) {
             setSubLineArrowHovered(true);
             if (enabled()) {
-                subLineAnimation().data()->setDirection(Animation::Forward);
-                if (!subLineAnimation().data()->isRunning()) {
-                    subLineAnimation().data()->start();
-                }
+                subLineAnimation().data()->runTo(std::max(subLineOpacity(), 0.0), 1.0);
             } else {
                 setDirty();
             }
@@ -175,10 +169,7 @@ void ScrollBarData::updateSubLineArrow(QStyle::SubControl hoverControl)
         if (subLineArrowHovered()) {
             setSubLineArrowHovered(false);
             if (enabled()) {
-                subLineAnimation().data()->setDirection(Animation::Backward);
-                if (!subLineAnimation().data()->isRunning()) {
-                    subLineAnimation().data()->start();
-                }
+                subLineAnimation().data()->runTo(std::max(subLineOpacity(), 0.0), 0.0);
             } else {
                 setDirty();
             }
@@ -193,10 +184,7 @@ void ScrollBarData::updateAddLineArrow(QStyle::SubControl hoverControl)
         if (!addLineArrowHovered()) {
             setAddLineArrowHovered(true);
             if (enabled()) {
-                addLineAnimation().data()->setDirection(Animation::Forward);
-                if (!addLineAnimation().data()->isRunning()) {
-                    addLineAnimation().data()->start();
-                }
+                addLineAnimation().data()->runTo(std::max(addLineOpacity(), 0.0), 1.0);
             } else {
                 setDirty();
             }
@@ -206,10 +194,7 @@ void ScrollBarData::updateAddLineArrow(QStyle::SubControl hoverControl)
         if (addLineArrowHovered()) {
             setAddLineArrowHovered(false);
             if (enabled()) {
-                addLineAnimation().data()->setDirection(Animation::Backward);
-                if (!addLineAnimation().data()->isRunning()) {
-                    addLineAnimation().data()->start();
-                }
+                addLineAnimation().data()->runTo(std::max(addLineOpacity(), 0.0), 0.0);
             } else {
                 setDirty();
             }
