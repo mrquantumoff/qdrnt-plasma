@@ -50,6 +50,9 @@ public:
     //* caption height
     qreal captionHeight() const;
 
+    //* qdrnt: margin above and beside the buttons, in units of small spacing
+    int outerMargin() const;
+
     //* button size
     int buttonSize() const;
 

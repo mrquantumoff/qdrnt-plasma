@@ -445,7 +445,7 @@ QMarginsF Decoration::bordersFor(qreal scale) const
         top += KDecoration3::snapToPixelGrid(baseSize * Metrics::TitleBar_BottomMargin, scale);
 
         // padding above
-        top += KDecoration3::snapToPixelGrid(baseSize * Metrics::TitleBar_TopMargin, scale);
+        top += KDecoration3::snapToPixelGrid(baseSize * outerMargin(), scale);
     }
     return QMarginsF(left, top, right, bottom);
 }
@@ -549,7 +549,7 @@ void Decoration::updateButtonsGeometry()
     for (KDecoration3::DecorationButton *button : buttonList) {
         auto btn = static_cast<Button *>(button);
 
-        const int verticalOffset = (isTopEdge() ? s->smallSpacing() * Metrics::TitleBar_TopMargin : 0);
+        const int verticalOffset = (isTopEdge() ? s->smallSpacing() * outerMargin() : 0);
 
         const QSizeF preferredSize = btn->preferredSize();
         const int bHeight = preferredSize.height() + verticalOffset;
@@ -565,8 +565,8 @@ void Decoration::updateButtonsGeometry()
         m_leftButtons->setSpacing(s->smallSpacing() * Metrics::TitleBar_ButtonSpacing);
 
         // padding
-        const int vPadding = isTopEdge() ? 0 : s->smallSpacing() * Metrics::TitleBar_TopMargin;
-        const int hPadding = s->smallSpacing() * Metrics::TitleBar_SideMargin;
+        const int vPadding = isTopEdge() ? 0 : s->smallSpacing() * outerMargin();
+        const int hPadding = s->smallSpacing() * outerMargin();
         if (isLeftEdge()) {
             // add offsets on the side buttons, to preserve padding, but satisfy Fitts law
             auto button = static_cast<Button *>(m_leftButtons->buttons().front());
@@ -589,8 +589,8 @@ void Decoration::updateButtonsGeometry()
         m_rightButtons->setSpacing(s->smallSpacing() * Metrics::TitleBar_ButtonSpacing);
 
         // padding
-        const int vPadding = isTopEdge() ? 0 : s->smallSpacing() * Metrics::TitleBar_TopMargin;
-        const int hPadding = s->smallSpacing() * Metrics::TitleBar_SideMargin;
+        const int vPadding = isTopEdge() ? 0 : s->smallSpacing() * outerMargin();
+        const int hPadding = s->smallSpacing() * outerMargin();
         if (isRightEdge()) {
             auto button = static_cast<Button *>(m_rightButtons->buttons().back());
 
@@ -732,6 +732,14 @@ void Decoration::paintTitleBar(QPainter *painter, const QRectF &repaintRegion)
 }
 
 //________________________________________________________________
+int Decoration::outerMargin() const
+{
+    // the corners are square as soon as the window touches a screen edge
+    const bool isTiled = isTopEdge() || isLeftEdge() || isBottomEdge() || isRightEdge();
+    return isTiled ? Metrics::TitleBar_SideMargin : Metrics::TitleBar_CornerMargin;
+}
+
+//________________________________________________________________
 int Decoration::buttonSize() const
 {
     const int baseSize = settings()->gridUnit();
@@ -753,7 +761,7 @@ int Decoration::buttonSize() const
 //________________________________________________________________
 qreal Decoration::captionHeight() const
 {
-    return hideTitleBar() ? borderTop() : borderTop() - settings()->smallSpacing() * (Metrics::TitleBar_BottomMargin + Metrics::TitleBar_TopMargin);
+    return hideTitleBar() ? borderTop() : borderTop() - settings()->smallSpacing() * (Metrics::TitleBar_BottomMargin + outerMargin());
 }
 
 //________________________________________________________________
@@ -763,17 +771,17 @@ QPair<QRectF, Qt::Alignment> Decoration::captionRect() const
         return qMakePair(QRectF(), Qt::AlignCenter);
     } else {
         const qreal leftOffset =
-            KDecoration3::snapToPixelGrid(m_leftButtons->buttons().isEmpty() ? Metrics::TitleBar_SideMargin * settings()->smallSpacing()
+            KDecoration3::snapToPixelGrid(m_leftButtons->buttons().isEmpty() ? outerMargin() * settings()->smallSpacing()
                                                                              : m_leftButtons->geometry().x() + m_leftButtons->geometry().width()
                                                   + Metrics::TitleBar_SideMargin * settings()->smallSpacing(),
                                           window()->scale());
 
-        const qreal rightOffset = KDecoration3::snapToPixelGrid(m_rightButtons->buttons().isEmpty() ? Metrics::TitleBar_SideMargin * settings()->smallSpacing()
+        const qreal rightOffset = KDecoration3::snapToPixelGrid(m_rightButtons->buttons().isEmpty() ? outerMargin() * settings()->smallSpacing()
                                                                                                     : size().width() - m_rightButtons->geometry().x()
                                                                         + Metrics::TitleBar_SideMargin * settings()->smallSpacing(),
                                                                 window()->scale());
 
-        const qreal yOffset = KDecoration3::snapToPixelGrid(settings()->smallSpacing() * Metrics::TitleBar_TopMargin, window()->scale());
+        const qreal yOffset = KDecoration3::snapToPixelGrid(settings()->smallSpacing() * outerMargin(), window()->scale());
         const QRectF maxRect(leftOffset, yOffset, size().width() - leftOffset - rightOffset, captionHeight());
 
         switch (m_internalSettings->titleAlignment()) {

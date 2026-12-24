@@ -35,6 +35,9 @@ static constexpr int TitleBar_TopMargin = 2;
 static constexpr int TitleBar_BottomMargin = 2;
 static constexpr int TitleBar_SideMargin = 2;
 static constexpr int TitleBar_ButtonSpacing = 2;
+// qdrnt: from a rounded corner to the button in it, so that a default button's circle
+// and the corner share a centre: corner radius 11, minus half of the 10 wide button
+static constexpr int TitleBar_CornerMargin = 6;
 
 // shadow dimensions (pixels)
 static constexpr int Shadow_Overlap = 3;
