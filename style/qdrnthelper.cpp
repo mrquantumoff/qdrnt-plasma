@@ -32,6 +32,7 @@
 
 #include <QDialog>
 #include <algorithm>
+#include <cmath>
 
 namespace Qdrnt
 {
@@ -641,11 +642,21 @@ void Helper::renderRim(QPainter *painter, const QRectF &rect, qreal radius, cons
     painter->restore();
 }
 
-QRegion Helper::roundedRegion(const QRectF &rect, qreal radius)
+QRegion Helper::roundedRegion(const QRect &rect, int radius)
 {
-    QPainterPath path;
-    path.addRoundedRect(rect, radius, radius);
-    return QRegion(path.toFillPolygon().toPolygon());
+    // only whole pixels inside the curve: one that sticks out shows as a dark notch at the corner
+    radius = std::min({radius, rect.width() / 2, rect.height() / 2});
+    QRegion region(rect.adjusted(0, radius, 0, -radius));
+    for (int row = 0; row < radius; ++row) {
+        const qreal rise = radius - row;
+        const int inset = std::ceil(radius - std::sqrt(radius * radius - rise * rise));
+        const int width = rect.width() - 2 * inset;
+        if (width > 0) {
+            region += QRect(rect.left() + inset, rect.top() + row, width, 1);
+            region += QRect(rect.left() + inset, rect.bottom() - row, width, 1);
+        }
+    }
+    return region;
 }
 
 QRegion Helper::menuFrameRegion(const QMenu *widget)
@@ -659,9 +670,9 @@ QRegion Helper::menuFrameRegion(const QMenu *widget)
     const auto roundCorners = hasAlpha;
 
     if (roundCorners) {
-        QRectF frameRect(widget->rect());
+        QRect frameRect(widget->rect());
 
-        qreal radius(Metrics::Menu_Radius);
+        constexpr int radius(Metrics::Menu_Radius);
 
         frameRect.adjust( //
             seamlessEdges.testFlag(Qt::LeftEdge) ? -radius : 0,
@@ -669,13 +680,7 @@ QRegion Helper::menuFrameRegion(const QMenu *widget)
             seamlessEdges.testFlag(Qt::RightEdge) ? radius : 0,
             seamlessEdges.testFlag(Qt::BottomEdge) ? radius : 0);
 
-        // outline is always valid/drawn
-        frameRect = strokedRect(frameRect);
-        radius = frameRadiusForNewPenWidth(radius, PenWidth::Frame);
-
-        QPainterPath path;
-        path.addRoundedRect(frameRect, radius, radius);
-        return QRegion(path.toFillPolygon().toPolygon()).intersected(widget->rect());
+        return roundedRegion(frameRect, radius).intersected(widget->rect());
     }
 
     return QRegion(widget->rect());

@@ -221,7 +221,7 @@ public:
     void renderRim(QPainter *, const QRectF &, qreal radius, const QColor &light) const;
 
     //* qdrnt: a rounded window, for the blur behind it
-    static QRegion roundedRegion(const QRectF &rect, qreal radius);
+    static QRegion roundedRegion(const QRect &rect, int radius);
 
     QRegion menuFrameRegion(const QMenu *widget);
 
