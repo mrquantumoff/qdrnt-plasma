@@ -24,7 +24,7 @@ const blacklist = {
 
 // OutBack passes the end by a tenth of the distance: 1 % of the window here.
 const kinds = {
-    window: { from: 0.90, to: 0.94, open: 320, fadeIn: 160, close: 160 },
+    window: { from: 0.90, to: 0.94, open: 320, close: 160 },
     // KWin's Fading Popups effect does the fade of these.
     popup: { from: 0.94, open: 260 },
 };
@@ -43,7 +43,6 @@ class SpringEffect {
     loadConfig() {
         this.times = {
             windowOpen: animationTime(kinds.window.open),
-            windowFadeIn: animationTime(kinds.window.fadeIn),
             windowClose: animationTime(kinds.window.close),
             popupOpen: animationTime(kinds.popup.open),
         };
@@ -110,9 +109,11 @@ class SpringEffect {
                         from: kinds.window.from
                     },
                     {
+                        // Mostly done halfway, but it has to last as long as the
+                        // scale: the first animation to end takes the forced blur
+                        // away, and KWin doesn't blur a window that's still scaled.
                         type: Effect.Opacity,
-                        curve: QEasingCurve.OutCubic,
-                        duration: this.times.windowFadeIn,
+                        curve: QEasingCurve.OutExpo,
                         from: 0
                     }
                 ]
