@@ -88,14 +88,6 @@ RefractionEdgeSize=20
 RefractionCornerRadius=20
 ```
 
-KWin puts the tooltips of titlebar buttons right under the pointer, over the
-window's toolbar. The buttons explain themselves, so turn the tooltips off:
-
-```ini
-[org.kde.kdecoration2]
-ShowToolTips=false
-```
-
 Apps that render video, games
 or GL are excluded (`FrostedWindowsExclude` in `~/.config/qdrntrc`).
 
