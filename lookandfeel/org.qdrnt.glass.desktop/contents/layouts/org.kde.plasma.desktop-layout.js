@@ -30,6 +30,8 @@ tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("launchers", [
     "preferred://filemanager",
     "preferred://browser",
-    "applications:org.kde.konsole.desktop",
-    "applications:systemsettings.desktop",
+    // an app that is not installed would show as an empty icon
+    ...["org.kde.konsole.desktop", "systemsettings.desktop"]
+        .filter(id => applicationExists(id))
+        .map(id => "applications:" + id),
 ]);
