@@ -18,7 +18,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `decoration/` | Window decoration (KDecoration3, forked from Breeze): Breeze-style buttons on the right, 22 px corners that the content follows |
 | `kwin/qdrnt-spring/` | KWin effect: windows and popups spring open, windows shrink away when closed |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
-| `lookandfeel/` | Global theme *qdrnt Glass*, with an optional top bar + dock layout |
+| `lookandfeel/` | Global theme *qdrnt Glass*, with an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
 | `adapt/` | `qdrnt-adapt`: derives a colour scheme, glass opacity and Papirus folder colour from the current wallpaper, and re-applies them when it changes |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout |
 | `docs/` | Design concept and the generator for its mockup |
@@ -101,5 +101,6 @@ GPL-3.0. The project's own code is GPL-3.0-or-later (`LICENSE`). The style and
 decoration are forked from KDE Breeze and keep their original copyright
 notices and SPDX headers (GPL-2.0-or-later, MIT, or
 GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL); their texts are
-in `LICENSES/`. All of these are compatible with distributing the whole under
-GPL-3.0.
+in `LICENSES/`. The logo on the splash screen is from
+[Quadrant](https://github.com/QuadrantMC/quadrant) (MPL-2.0). All of these are
+compatible with distributing the whole under GPL-3.0.
