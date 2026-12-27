@@ -190,6 +190,13 @@ void ItemMover::travel(QQuickItem *item, const QPointF &from, const QPointF &to,
     const bool arc = std::abs(way.x.position) > 1 && std::abs(way.y.position) > 1;
     way.x.setTime(MoveTime * _speed);
     way.y.setTime(MoveTime * _speed * (arc ? Motion::Lead : 1));
+    for (Motion::Spring *axis : {&way.x, &way.y}) {
+        // sent somewhere nearer than its speed would take it: slow down instead of going past
+        const double rush = axis->velocity + axis->omega * axis->position;
+        if (rush * axis->position <= 0) {
+            axis->velocity -= rush;
+        }
+    }
 
     if (card && !way.card) {
         const auto object = card->create(card->creationContext());

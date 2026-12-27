@@ -43,7 +43,11 @@ struct Motion {
     void advance(double ms, double time)
     {
         const double omega = Settled / time;
-        const double b = speed + omega * offset;
+        double b = speed + omega * offset;
+        if (b * offset <= 0) {
+            // sent somewhere nearer than its speed would take it: slow down instead of going past
+            b = 0;
+        }
         const double decay = std::exp(-omega * ms);
         offset = (offset + b * ms) * decay;
         speed = b * decay - omega * offset;
