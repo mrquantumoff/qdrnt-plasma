@@ -1,6 +1,6 @@
 # Builds the working tree this PKGBUILD sits in: makepkg -si in packaging/arch
 pkgname=qdrnt-plasma
-pkgver=0.9.4 # also in CMakeLists.txt and kwin/PKGBUILD
+pkgver=0.9.5 # also in CMakeLists.txt and kwin/PKGBUILD
 # The style is built with Qt's private headers and is slower to notice new views on
 # any other Qt, so each Qt version is a release of its own: 1.61201 is for Qt 6.12.1.
 _qt="$(pacman -Q qt6-base 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
