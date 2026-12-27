@@ -12,7 +12,7 @@ class QAbstractScrollArea;
 
 namespace Qdrnt
 {
-//* Dolphin's folders push each other out like the pages of a stacked widget, and its files move on springs
+//* Dolphin's folders push each other out like the pages of a stacked widget, its breadcrumb fades, and its files move on springs
 /**
 Needs no headers of Dolphin's, only the names of its classes and signals. Where
 these have changed, nothing is animated.
@@ -27,6 +27,9 @@ public:
     //* takes KItemListContainers
     void registerWidget(QAbstractScrollArea *area);
 
+    //* takes KUrlNavigators, which file dialogs have too
+    void registerBreadcrumb(QWidget *bar);
+
 public Q_SLOTS:
     bool unregisterWidget(QObject *object) override
     {
@@ -34,6 +37,6 @@ public Q_SLOTS:
     }
 
 private:
-    QSet<QObject *> _areas;
+    QSet<QObject *> _areas; // and breadcrumbs
 };
 }

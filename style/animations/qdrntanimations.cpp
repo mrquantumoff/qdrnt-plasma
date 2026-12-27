@@ -206,6 +206,8 @@ void Animations::registerWidget(QObject *widget) const
 
     if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget)) {
         _dolphinMotion->registerWidget(scrollArea);
+    } else if (widget->inherits("KUrlNavigator")) {
+        _dolphinMotion->registerBreadcrumb(static_cast<QWidget *>(widget));
     }
 
     // stacked widgets
