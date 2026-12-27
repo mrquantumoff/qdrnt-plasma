@@ -43,6 +43,9 @@ Item {
 
     // --- the indicator
 
+    // linear, 120 ms at an animation speed factor of 1
+    readonly property real fade: Kirigami.Units.longDuration * 0.6
+
     // from rest, so apps that are already running grow theirs too
     property bool ready: false
     readonly property real length: {
@@ -68,18 +71,14 @@ Item {
         // under its icon, wherever that has moved
         x: (root.width - width) / 2 + root.push
         y: root.atTop ? edge : root.height - edge - height
-        width: Math.max(0, stretch)
+        width: stretch.value
         height: 4
         radius: height / 2
         antialiasing: true
 
-        property real stretch: root.length
-        Behavior on stretch {
-            NumberAnimation {
-                duration: Kirigami.Units.longDuration * 2
-                easing.type: Easing.OutBack
-                easing.overshoot: 2.2
-            }
+        Spring {
+            id: stretch
+            to: root.length
         }
 
         color: root.status === "focus" ? view.focusColor
@@ -87,10 +86,10 @@ Item {
             : Kirigami.Theme.textColor
         opacity: root.status === "focus" || root.status === "attention" ? 1 : root.status === "minimized" ? 0.35 : root.status === "" ? 0 : 0.7
         Behavior on color {
-            ColorAnimation { duration: Kirigami.Units.longDuration }
+            ColorAnimation { duration: root.fade }
         }
         Behavior on opacity {
-            NumberAnimation { duration: Kirigami.Units.longDuration }
+            NumberAnimation { duration: root.fade }
         }
     }
 

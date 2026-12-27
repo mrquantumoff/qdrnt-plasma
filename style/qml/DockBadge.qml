@@ -55,11 +55,9 @@ Rectangle {
     }
 
     visible: scale > 0
-    scale: shown ? 1 : 0
-    Behavior on scale {
-        NumberAnimation {
-            duration: Kirigami.Units.longDuration * 1.5
-            easing.type: root.shown ? Easing.OutBack : Easing.InCubic
-        }
+    scale: size.value
+    Spring {
+        id: size
+        to: root.shown ? 1 : 0
     }
 }

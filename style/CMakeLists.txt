@@ -94,7 +94,7 @@ if( QDRNT_HAVE_QTQUICK )
         KF${QT_MAJOR_VERSION}::CoreAddons
     )
     target_sources(qdrnt${QT_MAJOR_VERSION} PRIVATE qdrnttaskindicators.cpp)
-    set(qdrnt_QML qml/TaskIndicator.qml qml/Dock.qml qml/DockBadge.qml)
+    set(qdrnt_QML qml/TaskIndicator.qml qml/Dock.qml qml/DockBadge.qml qml/Spring.qml)
     foreach(file qml/StackMotion.qml qml/ListMotion.qml)
         if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${file})
             list(APPEND qdrnt_QML ${file})

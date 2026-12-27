@@ -42,13 +42,10 @@ QtObject {
     readonly property int stageX: 40
     readonly property int stageY: Math.ceil(panel.height * zoom / 4) * 4
 
-    property real presence: magnifies && hovered && live ? 1 : 0
-    Behavior on presence {
-        NumberAnimation {
-            duration: Kirigami.Units.longDuration * 1.5
-            easing.type: Easing.OutBack
-            easing.overshoot: 1.2
-        }
+    readonly property alias presence: approach.value
+    readonly property Spring approach: Spring {
+        id: approach
+        to: root.magnifies && root.hovered && root.live ? 1 : 0
     }
 
     onHoveredChanged: if (hovered && magnifies) stage.visible = true
