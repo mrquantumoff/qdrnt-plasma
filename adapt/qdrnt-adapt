@@ -25,6 +25,7 @@ import argparse
 import configparser
 import hashlib
 import json
+import mmap
 import os
 import pathlib
 import re
@@ -335,15 +336,34 @@ def apply_zed_theme(t: dict[str, P.Color], hue: float) -> None:
 QUADRANT_ID = "dev.mrquantumoff.mcmodpackmanager"
 
 
+def quadrant_apps() -> list[tuple[pathlib.Path, list[pathlib.Path]]]:
+    """Each data folder Quadrant may have, with the installed programs that read it."""
+    native = [pathlib.Path(p) for p in map(shutil.which, ("quadrant", "quadrant_next")) if p]
+    flatpak = [root / "app" / QUADRANT_ID / "current/active/files/bin/quadrant_next"
+               for root in (DATA / "flatpak", pathlib.Path("/var/lib/flatpak"))]
+    return [
+        (DATA / QUADRANT_ID, native),
+        (HOME / ".var/app" / QUADRANT_ID / "data" / QUADRANT_ID, [p for p in flatpak if p.is_file()]),
+    ]
+
+
+def quadrant_has_opacity(program: pathlib.Path) -> bool:
+    """Whether this Quadrant reads the window's opacity from a theme. An older one refuses
+    the whole file for it. Quadrant has no `--version` to ask."""
+    with program.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as binary:
+        return binary.find(qdrnt_quadrant.OPACITY_KEY.encode()) >= 0
+
+
 def apply_quadrant_theme(t: dict[str, P.Color], hue: float) -> None:
     """Quadrant reads its themes when it starts and when its settings open."""
-    for data in (DATA / QUADRANT_ID, HOME / ".var/app" / QUADRANT_ID / "data" / QUADRANT_ID):  # the second is the Flatpak's
+    for data, programs in quadrant_apps():
         if not data.is_dir():
             continue
+        frosted = bool(programs) and all(map(quadrant_has_opacity, programs))
         themes = data / "themes"
         themes.mkdir(exist_ok=True)
         partial = themes / "qdrnt-glass.json.partial"
-        partial.write_text(json.dumps(qdrnt_quadrant.theme(t, hue), indent=2) + "\n")
+        partial.write_text(json.dumps(qdrnt_quadrant.theme(t, hue, frosted), indent=2) + "\n")
         partial.replace(themes / "qdrnt-glass.json")
 
 

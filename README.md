@@ -151,6 +151,11 @@ Keywords take the wallpaper's hue.
 themes when it starts and when its settings open, so after a wallpaper change it
 keeps its colours until then.
 
+From Quadrant 27.1.1-preview.2 on, the window is frosted like the title bar, and its panels,
+cards and menus are matte. An older Quadrant refuses a theme with an opacity, so it gets an
+opaque one. After you update Quadrant, the frost comes with the next wallpaper change or login,
+or with `systemctl --user restart qdrnt-adapt`. An AppImage always gets the opaque theme.
+
 ## Konsole
 
 `qdrnt-adapt` keeps `~/.local/share/konsole/QdrntGlass.colorscheme` up to date.
