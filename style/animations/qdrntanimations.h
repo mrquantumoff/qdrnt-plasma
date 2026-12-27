@@ -106,6 +106,11 @@ public:
     }
 
     //* qdrnt: things that travel: tab pill, menu highlight, progress
+    [[nodiscard]] const DolphinMotion &dolphinMotion() const
+    {
+        return *_dolphinMotion;
+    }
+
     [[nodiscard]] SlideEngine &slideEngine() const
     {
         return *_slideEngine;

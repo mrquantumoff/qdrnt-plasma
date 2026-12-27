@@ -59,6 +59,9 @@ edge. On the way back the other axis leads.
   with it.
 - An item that leaves shrinks to 94 % and fades on its spring; the others start to
   close the gap 90 ms after it began.
+- A folder that opens in a tree moves what is below it away on the spring. Its files
+  stay where they belong and come into view above that, fading in with its progress.
+  Closing is the same backwards. The arrow turns by a quarter meanwhile.
 - An item that changes place travels above the others on an opaque surface with a
   1 px hairline and a `0 2px 8px` shadow at 14 %, not scaled; the others make room
   at the same time.

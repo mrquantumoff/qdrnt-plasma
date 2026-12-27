@@ -89,7 +89,8 @@ is and keeps its speed.
   and go back there. When both directions change, the vertical one leads, so they
   move in an arc.
 - **Inside apps and popups**, a new page comes from the right and going back
-  brings it from the left. Lists close the gap when an item leaves, and
+  brings it from the left. Lists close the gap when an item leaves, folders
+  unfold in Dolphin's trees, and
   highlights, tab pills, slider knobs and progress bars travel to where they are
   going.
 - **On the touchpad**, desktops and the overview stay under the fingers. Past a

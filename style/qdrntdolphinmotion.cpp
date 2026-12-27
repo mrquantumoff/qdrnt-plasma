@@ -14,6 +14,7 @@
 #include <QChildEvent>
 #include <QComboBox>
 #include <QElapsedTimer>
+#include <QGraphicsEffect>
 #include <QGraphicsPixmapItem>
 #include <QGraphicsScene>
 #include <QGraphicsView>
@@ -25,8 +26,52 @@
 
 #include <dlfcn.h>
 
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
 namespace Qdrnt
 {
+static QGraphicsView *canvasOf(const QAbstractScrollArea *area)
+{
+    return static_cast<QGraphicsView *>(area->viewport());
+}
+
+//* the column titles of the details view, which stay
+static QGraphicsWidget *headerOf(const QGraphicsWidget *content)
+{
+    const auto items = content->childItems();
+    for (auto item : items) {
+        if (item->isWidget() && item->isVisible() && static_cast<QGraphicsWidget *>(item)->inherits("KItemListHeaderWidget")) {
+            return static_cast<QGraphicsWidget *>(item);
+        }
+    }
+    return nullptr;
+}
+
+static int headerBottom(const QGraphicsWidget *content)
+{
+    const auto widget = headerOf(content);
+    return widget ? qRound(widget->geometry().bottom()) : 0;
+}
+
+//* what is below the header
+static QPixmap pictureOf(const QAbstractScrollArea *area, const QGraphicsWidget *content)
+{
+    QWidget *viewport = canvasOf(area)->viewport();
+    const QRect rect = viewport->rect().adjusted(0, headerBottom(content), 0, 0);
+    if (rect.isEmpty()) {
+        return QPixmap();
+    }
+    const qreal ratio = viewport->devicePixelRatio();
+    QPixmap out((QSizeF(rect.size()) * ratio).toSize());
+    out.setDevicePixelRatio(ratio);
+    out.fill(Qt::transparent);
+    // not QGraphicsView::render(), which gives the files no widget to look at
+    viewport->render(&out, QPoint(), rect, QWidget::DrawChildren);
+    return out;
+}
+
 //* one view of folders
 class FolderMotion : public QObject
 {
@@ -77,7 +122,7 @@ private Q_SLOTS:
                 _start = locationUrl(sender(), -1);
             }
         }
-        _before = picture();
+        _before = pictureOf(_area, _content);
         // the change follows at once or not at all
         QMetaObject::invokeMethod(
             this,
@@ -102,7 +147,7 @@ private Q_SLOTS:
             _content->scene()->addItem(_old);
         }
         _old->setPixmap(_before);
-        _at = canvas()->mapToScene(0, headerBottom());
+        _at = canvasOf(_area)->mapToScene(0, headerBottom(_content));
         _out.begin(_area->layoutDirection() == Qt::RightToLeft ? -direction : direction);
         _in = _out;
         _isLoaded = false;
@@ -117,44 +162,6 @@ private Q_SLOTS:
     }
 
 private:
-    QGraphicsView *canvas() const
-    {
-        return static_cast<QGraphicsView *>(_area->viewport());
-    }
-
-    //* the column titles of the details view, which stay
-    QGraphicsWidget *header() const
-    {
-        const auto items = _content->childItems();
-        for (auto item : items) {
-            if (item->isWidget() && item->isVisible() && static_cast<QGraphicsWidget *>(item)->inherits("KItemListHeaderWidget")) {
-                return static_cast<QGraphicsWidget *>(item);
-            }
-        }
-        return nullptr;
-    }
-
-    int headerBottom() const
-    {
-        const auto widget = header();
-        return widget ? qRound(widget->geometry().bottom()) : 0;
-    }
-
-    QPixmap picture() const
-    {
-        const QRect area = canvas()->viewport()->rect().adjusted(0, headerBottom(), 0, 0);
-        if (area.isEmpty()) {
-            return QPixmap();
-        }
-        const qreal ratio = canvas()->devicePixelRatio();
-        QPixmap out((QSizeF(area.size()) * ratio).toSize());
-        out.setDevicePixelRatio(ratio);
-        out.fill(Qt::transparent);
-        // not QGraphicsView::render(), which gives the files no widget to look at
-        canvas()->viewport()->render(&out, QPoint(), area, QWidget::DrawChildren);
-        return out;
-    }
-
     //* where the url lies: 1 further in, -1 back
     int follow(const QUrl &url)
     {
@@ -207,7 +214,7 @@ private:
         _old->setOpacity(_out.oldOpacity());
         _content->setTransform(QTransform::fromTranslate(_in.newPosition(), 0));
         _content->setOpacity(_in.newOpacity());
-        if (const auto widget = header()) {
+        if (const auto widget = headerOf(_content)) {
             widget->setFlag(QGraphicsItem::ItemIgnoresParentOpacity);
             widget->setTransform(QTransform::fromTranslate(-_in.newPosition(), 0));
         }
@@ -221,7 +228,7 @@ private:
         delete std::exchange(_old, nullptr);
         _content->setTransform({});
         _content->setOpacity(1);
-        if (const auto widget = header()) {
+        if (const auto widget = headerOf(_content)) {
             widget->setFlag(QGraphicsItem::ItemIgnoresParentOpacity, false);
             widget->setTransform({});
         }
@@ -247,6 +254,434 @@ private:
     ViewChange _in;
     bool _isLoaded = false;
     qreal _age = 0;
+};
+
+//* a part of a picture of the rows
+class RowPicture : public QGraphicsItem
+{
+public:
+    using QGraphicsItem::QGraphicsItem;
+
+    //* `part` is in logical px
+    void show(const QPixmap &picture, const QRectF &part)
+    {
+        if (_part.size() != part.size()) {
+            prepareGeometryChange();
+        }
+        _picture = picture;
+        _part = part;
+        update();
+    }
+
+    QRectF boundingRect() const override
+    {
+        return {QPointF(), _part.size()};
+    }
+
+    void paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *) override
+    {
+        const qreal ratio = _picture.devicePixelRatio();
+        painter->drawPixmap(boundingRect(), _picture, QRectF(_part.topLeft() * ratio, _part.size() * ratio));
+    }
+
+private:
+    QPixmap _picture;
+    QRectF _part;
+};
+
+//* cuts a row off below a height, or turns its arrow
+class RowEffect : public QGraphicsEffect
+{
+public:
+    explicit RowEffect(DolphinMotion *engine)
+        : _engine(engine)
+    {
+    }
+
+    void set(qreal bottom, qreal turn)
+    {
+        if (_bottom != bottom || _turn != turn) {
+            _bottom = bottom;
+            _turn = turn;
+            update();
+        }
+    }
+
+protected:
+    void draw(QPainter *painter) override
+    {
+        painter->save();
+        const QRectF rect = sourceBoundingRect();
+        if (_bottom < rect.bottom()) {
+            painter->setClipRect(QRectF(rect.topLeft(), QPointF(rect.right(), std::max(rect.top(), _bottom))), Qt::IntersectClip);
+        }
+        _engine->setArrowTurn(_turn);
+        drawSource(painter);
+        _engine->setArrowTurn(0);
+        painter->restore();
+    }
+
+private:
+    DolphinMotion *_engine;
+    qreal _bottom = 0;
+    qreal _turn = 0;
+};
+
+//* the layout of Dolphin's KItemRange
+struct ItemRange {
+    int index;
+    int count;
+};
+
+//* a folder that unfolds in the details view or in the folders panel
+/**
+Dolphin puts the rows where they belong at once. A transform on top lets those below the
+folder travel there, and its own come into view above them. Rows that have no place in the
+view any more are gone by then, so they are shown from a picture.
+*/
+class TreeMotion : public QObject
+{
+    Q_OBJECT
+
+public:
+    TreeMotion(DolphinMotion *engine, QAbstractScrollArea *area, QGraphicsWidget *content, QObject *model)
+        : QObject(engine)
+        , _engine(engine)
+        , _area(area)
+        , _content(content)
+        , _itemRect(reinterpret_cast<ItemRect>(dlsym(RTLD_DEFAULT, "_ZNK13KItemListView8itemRectEi")))
+        , _clock(nullptr, [this](qreal ms) {
+            advance(ms);
+        })
+    {
+        connect(area, &QObject::destroyed, this, &QObject::deleteLater);
+        if (!_itemRect) {
+            return;
+        }
+        // by their index, because the type of an argument is Dolphin's
+        const auto listen = [&](const char *signal, const char *slot) {
+            const int from = model->metaObject()->indexOfSignal(signal);
+            if (from >= 0) {
+                QMetaObject::connect(model, from, this, metaObject()->indexOfSlot(slot), Qt::DirectConnection);
+            }
+        };
+        listen("itemsChanged(KItemRangeList,QSet<QByteArray>)", "changed(QList<ItemRange>,QSet<QByteArray>)");
+        listen("itemsInserted(KItemRangeList)", "inserted(QList<ItemRange>)");
+        listen("itemsRemoved(KItemRangeList)", "removed(QList<ItemRange>)");
+    }
+
+    ~TreeMotion() override
+    {
+        if (_content) {
+            finish();
+        }
+    }
+
+private Q_SLOTS:
+    //* A folder says that it is open before its files are there, and that it is closed before they are gone.
+    void changed(const QList<ItemRange> &ranges, const QSet<QByteArray> &roles)
+    {
+        if (ranges.size() != 1 || !roles.contains("isExpanded")) {
+            return;
+        }
+        const int folder = ranges.first().index;
+        if (_isMoving && _isOpen && folder > _folder && folder <= _folder + _count) {
+            return; // it unfolds with the one it is in
+        }
+        const bool again = folder == _folder && _clock.isActive();
+        if (!again) {
+            finish();
+        }
+        _before = {};
+        const QRectF row = rectOf(folder);
+        if (!_engine->enabled() || !_area || !_area->isVisible() || row.bottom() <= headerBottom(_content) || row.bottom() >= viewHeight()) {
+            finish();
+            return;
+        }
+        _folder = folder;
+        _before = {pictureOf(_area, _content), qreal(headerBottom(_content)), row.bottom(), _isMoving ? height() : -1, {}};
+        _before.age.start();
+        _turn = again ? Spring::Motion{1 - _turn.offset, -_turn.speed} : Spring::Motion{1, 0};
+        _bottom = row.bottom();
+        _scroll = scroll();
+        _clock.start(_area, _engine->duration() / Spring::Move);
+        place();
+    }
+
+    void inserted(const QList<ItemRange> &ranges)
+    {
+        const int count = total(ranges);
+        if (_isMoving && _isOpen && areInside(ranges, _folder + 1 + _count)) {
+            resize(_count + count);
+        } else if (follows(ranges)) {
+            const qreal shown = _isMoving ? height() : 0;
+            begin(true, count, shown);
+        } else {
+            finish();
+        }
+    }
+
+    void removed(const QList<ItemRange> &ranges)
+    {
+        const int count = total(ranges);
+        if (follows(ranges)) {
+            const qreal full = count * rectOf(_folder).height();
+            const qreal shown = _before.shown >= 0 ? _before.shown : std::min(full, viewHeight() - _before.bottom);
+            begin(false, count, shown);
+        } else if (_isMoving && _isOpen && areInside(ranges, _folder + _count) && ranges.last().index + ranges.last().count <= _folder + 1 + _count) {
+            resize(_count - count);
+        } else {
+            finish();
+        }
+    }
+
+private:
+    using ItemRect = QRectF (*)(const void *, int);
+
+    //* for the files of a folder that opens, in ms; later the picture may be out of date
+    static constexpr qint64 MaximumWait = 1000;
+
+    struct Before {
+        QPixmap picture;
+        qreal top = 0; // of the picture
+        qreal bottom = 0; // of the folder's row
+        qreal shown = -1; // the height that its files took up, if they were moving
+        QElapsedTimer age;
+    };
+
+    //* a const method is called like a function that takes the object first
+    QRectF rectOf(int index) const
+    {
+        return _itemRect(static_cast<const QGraphicsObject *>(_content.data()), index);
+    }
+
+    qreal viewHeight() const
+    {
+        return _content->size().height();
+    }
+
+    qreal scroll() const
+    {
+        return _content->property("scrollOffset").toReal();
+    }
+
+    static int total(const QList<ItemRange> &ranges)
+    {
+        int count = 0;
+        for (const ItemRange &range : ranges) {
+            count += range.count;
+        }
+        return count;
+    }
+
+    bool areInside(const QList<ItemRange> &ranges, int last) const
+    {
+        return !ranges.isEmpty() && ranges.first().index > _folder && ranges.last().index <= last;
+    }
+
+    //* these are the files of the folder that has just changed
+    bool follows(const QList<ItemRange> &ranges) const
+    {
+        return !_before.picture.isNull() && _before.age.elapsed() < MaximumWait && ranges.size() == 1 && ranges.first().index == _folder + 1;
+    }
+
+    //* of the folder's files, as far as they are in the view
+    qreal height() const
+    {
+        return _goal + _rows.offset;
+    }
+
+    void begin(bool open, int count, qreal shown)
+    {
+        const QRectF row = rectOf(_folder);
+        // a list that gets shorter may have to scroll
+        _shift = {open ? 0 : _before.bottom - row.bottom(), 0};
+        _bottom = row.bottom();
+        _scroll = scroll();
+        _isOpen = open;
+        _count = open ? count : 0;
+        _full = open ? rectOf(_folder + count).bottom() - row.bottom() : 0;
+        _goal = std::min(_full, std::max(0.0, viewHeight() - _bottom));
+        _rows.offset = shown - _goal;
+        if (!_isMoving) {
+            _rows.speed = 0;
+        }
+        _start = shown;
+        _opacity = 0;
+        _isMoving = true;
+        _old = std::exchange(_before, {});
+        _clock.start(_area, _engine->duration() / Spring::Move);
+        place();
+    }
+
+    //* more files came in, or some went, while it opens
+    void resize(int count)
+    {
+        const qreal shown = height();
+        _count = count;
+        _full = rectOf(_folder + count).bottom() - rectOf(_folder).bottom();
+        _goal = std::min(_full, std::max(0.0, viewHeight() - _bottom));
+        _rows.offset = shown - _goal;
+        place();
+    }
+
+    void advance(qreal ms)
+    {
+        if (!_area || !_content) {
+            _clock.stop();
+            return;
+        }
+        _turn.advance(ms, Spring::Move);
+        _rows.advance(ms, Spring::Move);
+        _shift.advance(ms, Spring::Move);
+        if (_turn.resting(0.004)) {
+            _turn = {};
+        }
+        if (_rows.resting(0.3) && _shift.resting(0.3)) {
+            _isMoving = false;
+            delete std::exchange(_picture, nullptr);
+        }
+        if (!_isMoving && _turn.offset == 0) {
+            const Before before = std::exchange(_before, {}); // its files may still come
+            finish();
+            _before = before;
+        } else {
+            place();
+        }
+    }
+
+    RowEffect *effectOf(QGraphicsWidget *row)
+    {
+        auto effect = dynamic_cast<RowEffect *>(row->graphicsEffect());
+        if (!effect) {
+            effect = new RowEffect(_engine);
+            row->setGraphicsEffect(effect);
+        }
+        return effect;
+    }
+
+    void place()
+    {
+        const qreal ratio = _area->devicePixelRatio();
+        // on whole pixels, like the text in the rows
+        const auto snapped = [ratio](qreal y) {
+            return std::round(y * ratio) / ratio;
+        };
+        const qreal bottom = _bottom + _scroll - scroll();
+        const qreal shift = _isMoving ? snapped(_shift.offset) : 0;
+        const qreal height = _isMoving ? snapped(std::max(0.0, this->height())) : 0;
+        _opacity = std::max(_opacity, _goal > 0 ? std::clamp(height / _goal, 0.0, 1.0) : 1.0);
+
+        qreal last = 0; // how far the rows below go that are still there
+        QHash<QGraphicsWidget *, QPointer<QGraphicsWidget>> rows;
+        const auto items = _content->childItems();
+        for (auto item : items) {
+            const auto row = item->isWidget() ? static_cast<QGraphicsWidget *>(item) : nullptr;
+            if (!row || !row->isVisible() || !(row->inherits("KItemListWidget") || row->inherits("KItemListGroupHeader"))) {
+                continue;
+            }
+            const qreal y = row->pos().y();
+            const bool isFolder = y < bottom - 1 && y + row->size().height() > bottom - 1;
+            const bool isFile = _isMoving && _isOpen && y >= bottom - 1 && y < bottom + _full - 1;
+            const bool isBelow = _isMoving && y >= bottom - 1 && !isFile;
+            const qreal dy = shift + (isBelow ? height - snapped(_goal) : 0);
+            if (isBelow) {
+                last = std::max(last, y + row->size().height() - bottom - _full);
+            }
+            if (dy == 0 && !isFile && !(isFolder && _turn.offset > 0)) {
+                continue;
+            }
+            rows.insert(row, row);
+            row->setTransform(QTransform::fromTranslate(0, dy));
+            row->setOpacity(isFile ? _opacity : 1);
+            if (isFile) {
+                effectOf(row)->set(bottom + height - y, 0);
+            } else if (isFolder && _turn.offset > 0) {
+                effectOf(row)->set(row->size().height(), std::min(1.0, _turn.offset));
+            } else if (row->graphicsEffect()) {
+                row->setGraphicsEffect(nullptr);
+            }
+        }
+        for (auto it = _touched.cbegin(); it != _touched.cend(); ++it) {
+            if (it.value() && !rows.contains(it.key())) {
+                reset(it.value());
+            }
+        }
+        _touched = rows;
+
+        if (!_isMoving) {
+            return;
+        }
+        // the files that go, or the rows below that have to leave the view
+        const qreal from = _old.bottom - _old.top + (_isOpen ? std::max(0.0, _old.shown) + last : 0);
+        const QSizeF size = _old.picture.deviceIndependentSize();
+        const qreal to = _isOpen ? size.height() : std::min(size.height(), from + height);
+        const qreal at = bottom + shift + (_isOpen ? height + last : 0);
+        if (from >= to || at >= viewHeight()) {
+            if (_picture) {
+                _picture->hide();
+            }
+            return;
+        }
+        if (!_picture) {
+            _picture = new RowPicture(_content);
+        }
+        _picture->show(_old.picture, QRectF(0, from, size.width(), to - from));
+        _picture->setPos(0, at);
+        _picture->setOpacity(_isOpen || _start <= 0 ? 1 : std::clamp(height / _start, 0.0, 1.0));
+        _picture->QGraphicsItem::show();
+    }
+
+    static void reset(QGraphicsWidget *row)
+    {
+        row->setTransform({});
+        row->setOpacity(1);
+        row->setGraphicsEffect(nullptr);
+    }
+
+    void finish()
+    {
+        _clock.stop();
+        _isMoving = false;
+        _turn = _rows = _shift = {};
+        _before = _old = {};
+        delete std::exchange(_picture, nullptr);
+        for (const auto &row : std::as_const(_touched)) {
+            if (row) {
+                reset(row);
+            }
+        }
+        _touched.clear();
+    }
+
+    DolphinMotion *_engine;
+    QPointer<QAbstractScrollArea> _area;
+    QPointer<QGraphicsWidget> _content;
+    ItemRect _itemRect;
+    FrameClock _clock;
+
+    //* the folder's index and its files'
+    int _folder = -1;
+    int _count = 0;
+    bool _isOpen = false;
+    bool _isMoving = false;
+    //* where its row ends, when the view was scrolled to there
+    qreal _bottom = 0;
+    qreal _scroll = 0;
+    //* the height of its files, and of those that fit in the view
+    qreal _full = 0;
+    qreal _goal = 0;
+    qreal _start = 0;
+    qreal _opacity = 0;
+    Spring::Motion _rows;
+    Spring::Motion _shift;
+    //* its arrow, from 1 to 0
+    Spring::Motion _turn;
+    //* until its files come or go
+    Before _before;
+    Before _old;
+    RowPicture *_picture = nullptr;
+    QHash<QGraphicsWidget *, QPointer<QGraphicsWidget>> _touched;
 };
 
 //* what a breadcrumb bar showed before its folder changed, on its way out
@@ -601,13 +1036,25 @@ void DolphinMotion::registerWidget(QAbstractScrollArea *area)
     const auto content = std::ranges::find_if(items, [](const QGraphicsItem *item) {
         return item->isWidget() && static_cast<const QGraphicsWidget *>(item)->inherits("KItemListView");
     });
-    if (!view || content == items.end()) {
+    if (content == items.end()) {
         return;
     }
     _areas.insert(area);
     connect(area, &QObject::destroyed, this, &DolphinMotion::unregisterWidget);
 
     const auto list = static_cast<QGraphicsWidget *>(*content);
+    // the folders panel has a tree too; Dolphin's controller owns the list and its model
+    if (const QObject *controller = list->parent()) {
+        const auto siblings = controller->children();
+        for (auto model : siblings) {
+            if (model->inherits("KFileItemModel")) {
+                new TreeMotion(this, area, list, model);
+            }
+        }
+    }
+    if (!view) {
+        return;
+    }
     // in columns a folder opens beside the one it is in
     if (!view->inherits("DolphinColumnsView")) {
         new FolderMotion(this, area, view, list);

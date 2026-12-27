@@ -5699,7 +5699,18 @@ bool Style::drawIndicatorBranchPrimitive(const QStyleOption *option, QPainter *p
         const auto arrowColor(mouseOver ? _helper->hoverColor(palette) : _helper->arrowColor(palette, QPalette::Text));
 
         // render
+        const qreal turn = _animations->dolphinMotion().arrowTurn();
+        if (turn > 0) {
+            const QPointF centre = QRectF(arrowRect).center();
+            painter->save();
+            painter->translate(centre);
+            painter->rotate((expanderOpen != reverseLayout ? -90 : 90) * turn);
+            painter->translate(-centre);
+        }
         _helper->renderArrow(painter, arrowRect, arrowColor, orientation);
+        if (turn > 0) {
+            painter->restore();
+        }
     }
 
     // tree branches
