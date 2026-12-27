@@ -61,8 +61,9 @@ Animation.
 `qdrnt-adapt` keeps `~/.config/zed/themes/qdrnt-glass.json` up to date, and a
 running Zed follows it. Pick *qdrnt Glass* in Zed's theme selector
 (`Ctrl+K Ctrl+T`) once. If it isn't listed because you just installed Zed or
-updated this package, run `systemctl --user restart qdrnt-adapt`. The title bar, tabs, panels and status bar are frosted;
-the editor, terminal and menus are matte. Keywords take the wallpaper's hue.
+updated this package, run `systemctl --user restart qdrnt-adapt`. The whole
+window is frosted, the editor and terminal included; menus and popups are matte.
+Keywords take the wallpaper's hue.
 
 ## Install (Arch / CachyOS)
 

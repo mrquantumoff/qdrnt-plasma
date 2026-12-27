@@ -1,9 +1,9 @@
 """The qdrnt Glass theme for the Zed editor, from the palette's tokens.
 
 The title bar, the status bar and the window background lie side by side and each
-carry the frost; panels and tabs lie on the background, so they add little to it. What
-you read or type in is matte, as in the rest of the theme, and so is anything Zed
-draws on top of its own content, which KWin cannot blur.
+carry the frost. The panels, tabs, editor and terminal lie on the background, so
+they are clear or nearly so. What Zed draws on top of its own content is matte,
+because KWin cannot blur that.
 """
 import colorsys
 
@@ -51,7 +51,7 @@ def syntax_roles(hue: float) -> dict[str, P.Color]:
 
 def _syntax(t: dict[str, P.Color], roles: dict[str, P.Color]) -> dict[str, dict]:
     keyword, text, muted = t["focus"], t["text"], t["muted"]
-    comment = P.over(_alpha(muted, 0.72), t["surface"])
+    comment = P.over(_alpha(muted, 0.85), t["surface"])
     member = P.over(_alpha(keyword, 0.45), text)
     groups = [
         (keyword, ("keyword", "preproc", "tag", "label", "selector", "variable.special", "link_text", "primary")),
@@ -82,8 +82,8 @@ def _terminal(t: dict[str, P.Color]) -> dict[str, P.Color]:
         "blue": BLUE, "magenta": VIOLET, "cyan": CYAN, "white": P.over(_alpha(t["text"], 0.85), surface),
     }
     out = {
-        "terminal.background": surface,
-        "terminal.ansi.background": surface,
+        "terminal.background": CLEAR,
+        "terminal.ansi.background": CLEAR,
         "terminal.foreground": t["text"],
         "terminal.bright_foreground": t["text"],
         "terminal.dim_foreground": t["muted"],
@@ -128,11 +128,8 @@ def _chrome(t: dict[str, P.Color]) -> dict[str, P.Color]:
         "elevated_surface.background": popup,
         "panel.overlay_background": popup,
         "panel.overlay_hover": P.over(t["raised"], popup),
-        "editor.background": surface,
-        "editor.gutter.background": surface,
         "editor.subheader.background": P.over(t["raised"], surface),
-        "toolbar.background": surface,
-        "tab.active_background": surface,
+        "tab.active_background": _alpha(P.over(t["raised"], popup), 0.6),
         "tab.inactive_background": _alpha(t["window"], 0.6),  # also the label of a tab being dragged
 
         "border": _white(0.11),
@@ -207,9 +204,9 @@ def _chrome(t: dict[str, P.Color]) -> dict[str, P.Color]:
     }
     # Zed paints panel.background again under each row, so any fill shows as bands. The cost of a
     # clear one is the hatch that marks missing lines in a split diff, which uses the same key.
-    clear = ("panel.background", "tab_bar.background", "ghost_element.background", "ghost_element.disabled",
-             "border.transparent", "scrollbar.thumb.border", "scrollbar.track.background", "scrollbar.track.border",
-             "minimap.thumb.border")
+    clear = ("editor.background", "editor.gutter.background", "toolbar.background", "panel.background",
+             "tab_bar.background", "ghost_element.background", "ghost_element.disabled", "border.transparent",
+             "scrollbar.thumb.border", "scrollbar.track.background", "scrollbar.track.border", "minimap.thumb.border")
     return colors | dict.fromkeys(clear, CLEAR)
 
 
