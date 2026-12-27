@@ -14,7 +14,7 @@ url="https://github.com/mrquantumoff/qdrnt-plasma"
 license=(GPL-3.0-or-later GPL-2.0-or-later)
 # No version for kwin: it would block every KWin update until this is rebuilt.
 # KWin ignores effects of another version.
-depends=(kwin kconfig kcoreaddons kdecoration qt6-base qt6-declarative)
+depends=(kwin kconfig kcoreaddons kdecoration kio kservice qt6-base qt6-declarative)
 makedepends=(cmake extra-cmake-modules ninja qt6-shadertools vulkan-headers)
 
 _src() { echo "$startdir"; }

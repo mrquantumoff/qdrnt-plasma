@@ -40,6 +40,8 @@ class Overview : public QObject
     Q_PROPERTY(qreal horizontal READ horizontal NOTIFY moved)
     Q_PROPERTY(qreal vertical READ vertical NOTIFY moved)
     Q_PROPERTY(qreal grid READ grid NOTIFY moved)
+    //* the apps are open or opening
+    Q_PROPERTY(bool apps READ hasApps NOTIFY moved)
     Q_PROPERTY(bool open READ isOpen NOTIFY moved)
 
 public:
@@ -52,6 +54,7 @@ public:
     qreal horizontal() const;
     qreal vertical() const;
     qreal grid() const;
+    bool hasApps() const;
     //* a view is open or opening
     bool isOpen() const;
     //* @p item is, or no longer is, the window on the desktop that opens and closes
@@ -62,6 +65,8 @@ public:
      * the radius of the corners. Null if it has no blur.
      */
     Q_INVOKABLE QVariant glass(KWin::Window *window) const;
+    //* from the windows to the apps, and back
+    Q_INVOKABLE void showApps(bool shown);
     //* the settings of the blur effect
     Q_INVOKABLE QVariantMap look() const;
 
@@ -91,7 +96,7 @@ private:
         GridState,
         StateCount
     };
-    //* how much of the overview, by axis, and of the grid
+    //* how much of the overview, by axis, and of the grid: KWin's third view, which shows the apps here
     struct View {
         double x = 0;
         double y = 0;

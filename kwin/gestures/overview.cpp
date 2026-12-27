@@ -150,6 +150,18 @@ bool Overview::isOpen() const
     return m_grip || m_x.target > 0 || m_grid.target > 0;
 }
 
+bool Overview::hasApps() const
+{
+    return m_grid.target > 0;
+}
+
+void Overview::showApps(bool shown)
+{
+    if (m_effect) {
+        m_states[shown ? GridState : OverviewState]->activate();
+    }
+}
+
 //* as the panels, it is gone halfway
 double Overview::veil() const
 {

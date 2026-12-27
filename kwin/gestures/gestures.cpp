@@ -4,6 +4,7 @@
 
 #include "desktops.h"
 #include "fingers.h"
+#include "apps.h"
 #include "overview.h"
 
 #include <effect/effect.h>
@@ -58,6 +59,7 @@ public:
     }
 
 private:
+    Apps m_apps;
     Fingers m_fingers;
     Overview m_overview;
     Desktops m_desktops;

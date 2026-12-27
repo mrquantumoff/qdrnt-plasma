@@ -17,7 +17,7 @@ kde_enable_exceptions()
 
 # KWinConfig.cmake forgets Widgets
 find_package(Qt6 6.11 REQUIRED COMPONENTS Core Gui Widgets DBus Quick ShaderTools)
-find_package(KF6 6.30 REQUIRED COMPONENTS Config CoreAddons WindowSystem)
+find_package(KF6 6.30 REQUIRED COMPONENTS Config CoreAddons KIO Service WindowSystem)
 find_package(KDecoration3 REQUIRED)
 find_package(KWin REQUIRED)
 
