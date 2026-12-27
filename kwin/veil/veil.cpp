@@ -19,6 +19,9 @@
 #include "wayland_server.h"
 #include "window.h"
 
+#include <KConfigGroup>
+#include <KSharedConfig>
+
 #include <QMatrix4x4>
 #include <QSet>
 #include <QSharedData>
@@ -27,13 +30,12 @@ namespace KWin
 {
 using namespace Qdrnt;
 
-// logical px
-static constexpr qreal Reach = 200;
-static constexpr qreal TooltipReach = 110;
-static constexpr qreal Sigma = 2;
-static constexpr float Saturation = 0.88;
-//* how far the blur looks: 2.5 sigmas
-static constexpr qreal Kernel = 5;
+// logical px, and percent; Tokamak's are 2, 200 and 88
+static constexpr double DefaultSigma = 0.7;
+static constexpr double DefaultReach = 120;
+static constexpr int DefaultSaturation = 94;
+//* a tooltip's reach, of the others'
+static constexpr qreal TooltipReach = 0.55;
 //* around what stays sharp the veil comes in from here to there
 static constexpr QVector2D SharpEdge(2, 10);
 //* an anchor smaller than this is only a point: where a context menu was asked for, or the pointer
@@ -292,6 +294,7 @@ VeilEffect::VeilEffect()
     m_pass.strength = m_pass.shader->uniformLocation("strength");
     m_pass.luma = m_pass.shader->uniformLocation("luma");
     m_pass.vertical = m_pass.shader->uniformLocation("vertical");
+    reconfigure(ReconfigureAll);
 
     connect(effects, &EffectsHandler::windowAdded, this, [this](EffectWindow *w) {
         watch(w);
@@ -342,6 +345,29 @@ VeilEffect::~VeilEffect()
     m_veils.clear();
     m_scratch = {};
     m_pass.shader.reset();
+}
+
+void VeilEffect::reconfigure(ReconfigureFlags)
+{
+    const KConfigGroup group = effects->config()->group(QStringLiteral("Effect-qdrnt_veil"));
+    m_sigma = std::clamp(group.readEntry("Blur", DefaultSigma), 0.0, 8.0);
+    m_reach = std::clamp(group.readEntry("Reach", DefaultReach), 1.0, 1000.0);
+    m_saturation = std::clamp(group.readEntry("Saturation", DefaultSaturation), 0, 100) / 100.0f;
+    for (auto &[w, veil] : m_veils) {
+        veil.reach = reachOf(w);
+    }
+    effects->addRepaintFull();
+}
+
+//* how far the blur looks: 2.5 sigmas
+qreal VeilEffect::kernel() const
+{
+    return 2.5 * m_sigma;
+}
+
+qreal VeilEffect::reachOf(const EffectWindow *w) const
+{
+    return isPopup(w) && isTooltip(w) ? TooltipReach * m_reach : m_reach;
 }
 
 bool VeilEffect::supported()
@@ -404,7 +430,7 @@ void VeilEffect::update()
     for (EffectWindow *w : std::as_const(shown)) {
         const auto [it, added] = m_veils.try_emplace(w);
         if (added) {
-            it->second.reach = isPopup(w) && isTooltip(w) ? TooltipReach : Reach;
+            it->second.reach = reachOf(w);
             w->windowItem()->windowContainer()->scheduleFrame();
         }
     }
@@ -529,8 +555,8 @@ void VeilEffect::place(EffectWindow *w, Veil &veil)
     const RectF &out = veil.bounds;
     const RectF in = veil.surface.rect & out;
     const std::array<RectF, 4> sides{
-        RectF(QPointF(out.left(), out.top()), QPointF(out.right(), in.top() + Kernel)),
-        RectF(QPointF(out.left(), in.bottom() - Kernel), QPointF(out.right(), out.bottom())),
+        RectF(QPointF(out.left(), out.top()), QPointF(out.right(), in.top() + kernel())),
+        RectF(QPointF(out.left(), in.bottom() - kernel()), QPointF(out.right(), out.bottom())),
         RectF(QPointF(out.left(), in.top()), QPointF(in.left(), in.bottom())),
         RectF(QPointF(in.right(), in.top()), QPointF(out.right(), in.bottom())),
     };
@@ -543,7 +569,7 @@ void VeilEffect::place(EffectWindow *w, Veil &veil)
             // After blur's: a change beside the surface is no reason to blur what is behind it again
             item->setZ(item->z() + 1);
         }
-        item->setPixelsToExpandRepaintsBelowOpaqueRegions(std::ceil(Kernel * w->screen()->scale()) + 1); // device px
+        item->setPixelsToExpandRepaintsBelowOpaqueRegions(std::ceil(kernel() * w->screen()->scale()) + 1); // device px
         item->setGeometry(sides[i].isValid() ? sides[i].translated(-w->pos()) : RectF());
     }
 }
@@ -660,8 +686,8 @@ void VeilEffect::paintVeil(const RenderTarget &renderTarget, const RenderViewpor
         backdrop.framebuffer->blitFromRenderTarget(renderTarget, device, rect, rect.translated(-bounds.topLeft()));
     }
 
-    const int kernel = std::ceil(Kernel * scale) + 1;
-    const Region first = region.grownBy(QMargins(0, kernel, 0, kernel)) & bounds;
+    const int margin = std::ceil(kernel() * scale) + 1;
+    const Region first = region.grownBy(QMargins(0, margin, 0, margin)) & bounds;
     const int firstCount = first.rects().size() * 6;
     const int count = region.rects().size() * 6;
     GLVertexBuffer *vbo = GLVertexBuffer::streamingBuffer();
@@ -710,10 +736,10 @@ void VeilEffect::paintVeil(const RenderTarget &renderTarget, const RenderViewpor
     shader->setUniform(m_pass.origin, QVector2D(bounds.topLeft()));
     shader->setUniform(m_pass.extent, QVector2D(bounds.width(), bounds.height()));
     shader->setUniform(m_pass.reach, float(veil.reach * scale));
-    shader->setUniform(m_pass.menuReach, float(Reach * scale));
+    shader->setUniform(m_pass.menuReach, float(m_reach * scale));
     shader->setUniform(m_pass.edge, SharpEdge * scale);
-    shader->setUniform(m_pass.sigma, float(Sigma * scale));
-    shader->setUniform(m_pass.saturation, Saturation);
+    shader->setUniform(m_pass.sigma, float(m_sigma * scale));
+    shader->setUniform(m_pass.saturation, m_saturation);
     shader->setUniform(m_pass.strength, float(strength));
     const auto toXYZ = renderTarget.colorDescription()->containerColorimetry().toXYZ();
     shader->setUniform(m_pass.luma, QVector3D(toXYZ(1, 0), toXYZ(1, 1), toXYZ(1, 2)));

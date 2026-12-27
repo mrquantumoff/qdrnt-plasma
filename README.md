@@ -70,9 +70,21 @@ Apps that render video, games or GL are excluded (`FrostedWindowsExclude` in
 ## Veil
 
 What lies right around the active window, an open popup or menu, KRunner or a
-tooltip is slightly blurred and loses some colour, and gets clear again further
+tooltip is very slightly blurred and loses some colour, and gets clear again further
 away. A dialog veils its whole parent window. Panels, windows tiled next to the
 active one, and the button a menu came from stay sharp.
+
+It is subtle on purpose. To change it, in `~/.config/kwinrc`:
+
+```ini
+[Effect-qdrnt_veil]
+Blur=0.7
+Saturation=94
+Reach=120
+```
+
+`Blur=0` only takes colour away, and Tokamak's own values are 2, 88 and 200. Apply it
+with `busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects reconfigureEffect s qdrnt_veil`.
 
 ## Motion
 
