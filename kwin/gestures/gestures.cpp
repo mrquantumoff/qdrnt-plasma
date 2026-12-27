@@ -47,6 +47,7 @@ public:
         const auto time = data.view->nextPresentationTimestamp();
         m_overview.step(time);
         m_desktops.step(data.screen, time);
+        m_overview.publish();
         KWin::effects->prePaintScreen(data);
     }
 

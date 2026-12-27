@@ -15,10 +15,15 @@
 
 #include <array>
 #include <optional>
+#include <vector>
+
+class QQuickItem;
 
 namespace KWin
 {
+class EffectWindow;
 class QuickSceneEffect;
+class Window;
 }
 
 namespace Qdrnt
@@ -48,6 +53,8 @@ public:
     qreal grid() const;
     //* a view is open or opening
     bool isOpen() const;
+    //* @p item is, or no longer is, the window on the desktop that opens and closes
+    Q_INVOKABLE void draws(KWin::Window *window, QQuickItem *item, bool shown);
 
     bool isRunning() const;
     //* whether its desktops go where EffectsHandler::desktopChanging says, at once
@@ -60,6 +67,8 @@ public:
         return m_moving;
     }
     void step(std::chrono::nanoseconds time);
+    //* tells the veil where the windows are in this frame
+    void publish();
 
 Q_SIGNALS:
     void moved();
@@ -104,6 +113,7 @@ private:
     void settle();
     void reset();
     void show();
+    double veil() const;
 
     Track m_track;
     QPointer<KWin::QuickSceneEffect> m_effect;
@@ -121,5 +131,11 @@ private:
     FrameClock m_clock;
     //* the change on its way is ours
     bool m_ours = false;
+
+    struct Drawn {
+        QPointer<KWin::EffectWindow> window;
+        QPointer<QQuickItem> item;
+    };
+    std::vector<Drawn> m_drawn;
 };
 }

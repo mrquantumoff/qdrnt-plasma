@@ -83,5 +83,12 @@ daily use. A dialog veils its whole parent window. The panel, windows tiled besi
 the active one, and what a menu or tooltip belongs to stay sharp; around a tooltip
 only the item it describes does, not the rest of its panel.
 
+In the overview only the active window has its veil. It stays around the window's
+picture and goes with the horizontal progress, `1 - 2x`, as the panels do: gone
+halfway, and on the way back it returns from there. When the desktop slides, the
+window on top of every desktop has its full veil and takes it along; the panels do
+not move and stay sharp. Under any other full-screen effect there is no veil, nor in
+KWin's own overview, without `qdrnt_gestures`.
+
 The three numbers are `Blur`, `Saturation` and `Reach` in the `[Effect-qdrnt_veil]`
 group of `~/.config/kwinrc`.

@@ -67,5 +67,10 @@ enum DataRole {
     VisibleOpacityRole,
     //* QRectF, global logical: what the surface came from (a menu's button, a tooltip's task); unset if unknown
     OriginRectRole,
+    //* QRectF, global logical: where a full-screen effect's scene, not the window's own item, draws its frame now
+    SceneRectRole,
 };
+
+/** Of a full-screen effect that sets SceneRectRole: a dynamic property, how much of the veil its scene keeps, 0 to 1. */
+inline constexpr const char *SceneVeil = "qdrntSceneVeil";
 }

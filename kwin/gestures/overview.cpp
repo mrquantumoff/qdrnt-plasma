@@ -4,18 +4,23 @@
 
 #include "overview.h"
 
+#include <core/output.h>
 #include <effect/effecthandler.h>
+#include <effect/effectwindow.h>
 #include <effect/quickeffect.h>
+#include <window.h>
 
 #include <QCryptographicHash>
 #include <QFile>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickItem>
 #include <QScopedValueRollback>
 
 using KWin::effects;
 using KWin::EffectTogglableState;
+using KWin::EffectWindow;
 using KWin::QuickSceneEffect;
 using Status = KWin::EffectTogglableState::Status;
 
@@ -44,6 +49,7 @@ Overview::~Overview()
 {
     if (m_effect) {
         m_effect->setRunning(false);
+        m_effect->setProperty(Motion::SceneVeil, QVariant());
         // loaded again it has its own view and its own rule for gestures
         const auto reload = [] {
             effects->unloadEffect(effectName());
@@ -105,6 +111,7 @@ void Overview::useOwnView()
         if (status == QQmlComponent::Ready) {
             m_ownView = true;
             m_effect->setDelegate(view);
+            show();
         } else if (status == QQmlComponent::Error) {
             qWarning() << view->errorString();
         }
@@ -130,6 +137,43 @@ qreal Overview::grid() const
 bool Overview::isOpen() const
 {
     return m_grip || m_x.target > 0 || m_grid.target > 0;
+}
+
+//* as the panels, it is gone halfway
+double Overview::veil() const
+{
+    return std::max(0.0, 1 - 2 * (horizontal() + grid()));
+}
+
+void Overview::draws(KWin::Window *window, QQuickItem *item, bool shown)
+{
+    EffectWindow *w = window ? window->effectWindow() : nullptr;
+    std::erase_if(m_drawn, [item, w](const Drawn &drawn) {
+        return !drawn.item || drawn.item == item || !drawn.window;
+    });
+    if (w && shown) {
+        m_drawn.push_back({w, item});
+    } else if (w) {
+        w->setData(Motion::SceneRectRole, QVariant());
+    }
+}
+
+void Overview::publish()
+{
+    if (!m_ownView || !isRunning()) {
+        return;
+    }
+    const bool veiled = veil() > 0;
+    for (const auto &[w, item] : m_drawn) {
+        if (!w) {
+            continue;
+        }
+        const auto *view = veiled && item ? KWin::QuickSceneView::findView(item) : nullptr;
+        const QVariant rect = view ? QVariant(item->mapRectToScene(QRectF(0, 0, item->width(), item->height())).translated(view->screen()->geometryF().topLeft())) : QVariant();
+        if (w->data(Motion::SceneRectRole) != rect) {
+            w->setData(Motion::SceneRectRole, rect);
+        }
+    }
 }
 
 bool Overview::isRunning() const
@@ -299,13 +343,22 @@ void Overview::reset()
     for (Motion::Spring *spring : {&m_x, &m_y, &m_grid}) {
         spring->jump(0);
     }
+    for (const Drawn &drawn : m_drawn) {
+        if (drawn.window) {
+            drawn.window->setData(Motion::SceneRectRole, QVariant());
+        }
+    }
     show();
 }
 
 void Overview::show()
 {
     Q_EMIT moved();
-    if (m_ownView || !m_effect) {
+    if (!m_effect) {
+        return;
+    }
+    if (m_ownView) {
+        m_effect->setProperty(Motion::SceneVeil, veil());
         return;
     }
     // KWin's view reads one scalar from the states, and only takes it as it is during a gesture

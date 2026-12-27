@@ -626,6 +626,12 @@ FocusScope {
                             contentItem.height = cell.height * vertical + naturalHeight * (1 - vertical);
                         }
 
+                        // for the veil
+                        readonly property bool opens: mainBackground.current
+                        onOpensChanged: qdrntOverview?.draws(window, contentItem, opens)
+                        Component.onCompleted: qdrntOverview?.draws(window, contentItem, opens)
+                        Component.onDestruction: qdrntOverview?.draws(window, contentItem, false)
+
                         // the cell has just placed it, with its one factor for both axes
                         readonly property Connections placed: Connections {
                             target: contentItem

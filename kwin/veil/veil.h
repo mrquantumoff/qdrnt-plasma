@@ -14,6 +14,7 @@
 
 #include <QHash>
 #include <QPointer>
+#include <QSet>
 
 #include <array>
 #include <chrono>
@@ -47,17 +48,23 @@ struct Veil {
         Rect rect; // global device px; empty: out of date
     };
 
+    //* global logical px
+    struct Layout {
+        Shape surface;
+        QList<Shape> parents; // a dialog's: under the veil as a whole
+        QList<Shape> menus; // that opened this one, and have a veil of their own already
+        QList<RectF> sharp;
+        QList<RectF> panels; // sharp too, and they stay when the desktop slides
+        QList<Shape> above; // what covers the veil, where it is drawn over the finished frame
+        RectF bounds;
+        bool finished = false; // it goes over the finished frame, not under the surface
+    };
+
     State state = Shown;
     qreal reach = 0;
     double fade = 0;
     double strength = 0;
-
-    // Global logical px, set for every frame
-    Shape surface;
-    QList<Shape> parents; // a dialog's: under the veil as a whole
-    QList<Shape> menus; // that opened this one, and have a veil of their own already
-    QList<RectF> sharp;
-    RectF bounds;
+    Layout layout; // set for every frame
 
     //* above the surface, below it, left and right: they tell the scene what to repaint
     std::array<std::unique_ptr<BackgroundEffectItem>, 4> items;
@@ -85,18 +92,33 @@ public:
     int requestedEffectChainPosition() const override;
 
 private:
+    //* what the frame shows
+    enum Mode {
+        Desktop,
+        Slide, // from desktop to desktop
+        Scene, // of a full-screen effect that says where the windows are in it
+        Other, // something without veils
+    };
+
     void watch(EffectWindow *w);
+    Mode mode() const;
+    double sceneVeil() const;
+    bool isScene(LogicalOutput *screen) const;
+    void addOtherDesktops(QSet<EffectWindow *> &shown) const;
     void update();
     void step(EffectWindow *w, Veil &veil, double ms);
+    void arrange(EffectWindow *w, Veil::Layout &layout, qreal reach, bool scene) const;
     void place(EffectWindow *w, Veil &veil);
     void paintVeil(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, const Region &deviceRegion, const WindowPaintData &data, Veil &veil);
+    void paintScene(const RenderTarget &renderTarget, const RenderViewport &viewport, LogicalOutput *screen);
+    void draw(const RenderTarget &renderTarget, const RenderViewport &viewport, const Region &deviceRegion, const Veil::Layout &layout, double strength, Veil &veil);
     RectF originOf(EffectWindow *w) const;
     qreal reachOf(const EffectWindow *w) const;
     qreal kernel() const;
 
     struct {
         std::unique_ptr<GLShader> shader;
-        int mvp, origin, extent, boxes, radii, around, beneath, count, reach, menuReach, edge, sigma, saturation, strength, luma, vertical;
+        int mvp, origin, extent, boxes, radii, around, beneath, sharp, count, reach, menuReach, edge, sigma, saturation, strength, luma, finished, rim, vertical;
     } m_pass;
     std::unordered_map<EffectWindow *, Veil> m_veils;
     QHash<SurfaceInterface *, QPointer<XdgPopupInterface>> m_popups;
@@ -105,6 +127,10 @@ private:
     float m_saturation = 1;
     RenderView *m_view = nullptr;
     GLFramebuffer *m_screen = nullptr;
+    Mode m_mode = Desktop;
+    bool m_inScene = false; // this frame's output shows one
+    //* over the scene, so that KWin composes it and does not send it to the screen as it is
+    std::unique_ptr<Item> m_composed;
     std::chrono::nanoseconds m_time{0}; // of the last frame, while something fades
     bool m_fading = false;
 };

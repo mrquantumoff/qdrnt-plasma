@@ -10,11 +10,14 @@
 #include "core/rendertarget.h"
 #include "core/renderviewport.h"
 #include "effect/effecthandler.h"
+#include "effect/quickeffect.h"
 #include "opengl/glshadermanager.h"
 #include "opengl/glvertexbuffer.h"
 #include "scene/scene.h"
 #include "scene/surfaceitem.h"
 #include "scene/windowitem.h"
+#include "scene/workspacescene.h"
+#include "wayland/surface.h"
 #include "wayland/xdgshell.h"
 #include "wayland_server.h"
 #include "window.h"
@@ -23,8 +26,10 @@
 #include <KSharedConfig>
 
 #include <QMatrix4x4>
-#include <QSet>
 #include <QSharedData>
+
+#include <ranges>
+#include <span>
 
 namespace KWin
 {
@@ -38,6 +43,8 @@ static constexpr int DefaultSaturation = 94;
 static constexpr qreal TooltipReach = 0.55;
 //* around what stays sharp the veil comes in from here to there
 static constexpr QVector2D SharpEdge(2, 10);
+//* a window's outline, around its frame; in a scene the veil begins beyond it
+static constexpr qreal Rim = 1.5;
 //* an anchor smaller than this is only a point: where a context menu was asked for, or the pointer
 static constexpr qreal SmallestOrigin = 8;
 //* room in the shader's arrays
@@ -63,10 +70,11 @@ static const QByteArray s_fragment = QByteArrayLiteral(R"(
 uniform sampler2D backdrop;
 uniform vec2 origin; // of the texture
 uniform vec2 extent; // of what is used of it
-uniform vec4 boxes[24]; // centre and half size: the surface, its parents, the menus before it, what stays sharp
+uniform vec4 boxes[24]; // centre and half size: the surface, its parents, the menus before it, what stays sharp, what covers it
 uniform vec4 radii[24];
 uniform int around; // the ends of these
 uniform int beneath;
+uniform int sharp;
 uniform int count;
 uniform float reach;
 uniform float menuReach;
@@ -75,6 +83,8 @@ uniform float sigma;
 uniform float saturation;
 uniform float strength;
 uniform vec3 luma;
+uniform bool finished; // the surface is there already
+uniform float rim; // and the outline around it
 uniform bool vertical;
 in vec2 at;
 out vec4 fragColor;
@@ -102,7 +112,8 @@ vec2 amount()
     float here = 0.0, already = 0.0, mask = 1.0;
     for (; i < around; ++i) here = max(here, falloff(distanceTo(i, at), reach));
     for (; i < beneath; ++i) already = max(already, falloff(distanceTo(i, at), menuReach));
-    for (; i < count; ++i) mask *= smoothstep(edge.x, edge.y, distanceTo(i, at));
+    for (; i < sharp; ++i) mask *= smoothstep(edge.x, edge.y, distanceTo(i, at));
+    for (; i < count; ++i) mask *= clamp(distanceTo(i, at) - rim + 0.5, 0.0, 1.0);
     return strength * mask * max(vec2(blurred(here) - blurred(already), here - already), 0.0);
 }
 
@@ -114,7 +125,7 @@ vec4 texel(ivec2 p)
 void main()
 {
     float inside = distanceTo(0, at);
-    if (inside < -1.0) {
+    if (inside < (finished ? rim : -1.0)) {
         discard;
     }
     vec2 a = amount();
@@ -127,8 +138,8 @@ void main()
         int k = int(ceil(2.5 * s));
         for (int i = -k; i <= k; ++i) {
             ivec2 p = centre + axis * i;
-            // what is under an opaque surface may not have been painted
-            if (i == 0 || (inside < float(k) + 1.0 && distanceTo(0, origin + vec2(p) + 0.5) < 0.0)) {
+            // not the surface; and what is under an opaque one may not have been painted
+            if (i == 0 || (inside < float(k) + 1.0 && distanceTo(0, origin + vec2(p) + 0.5) < (finished ? rim : 0.0))) {
                 continue;
             }
             float g = exp(-0.5 * float(i * i) / (s * s));
@@ -158,6 +169,18 @@ static bool isShown(const EffectWindow *w)
     return !w->isDeleted() && w->isVisible() && !w->isHiddenByShowDesktop();
 }
 
+//* the same when that desktop is the current one
+static bool isShownOn(const EffectWindow *w, VirtualDesktop *desktop)
+{
+    return !w->isDeleted() && !w->isMinimized() && !w->isHidden() && w->isOnCurrentActivity() && w->isOnDesktop(desktop) && !w->isHiddenByShowDesktop();
+}
+
+//* the desktop to look at for what is around it
+static VirtualDesktop *desktopOf(const EffectWindow *w)
+{
+    return w->isOnCurrentDesktop() || w->desktops().isEmpty() ? effects->currentDesktop(w->screen()) : w->desktops().first();
+}
+
 static bool isKRunner(const EffectWindow *w)
 {
     return w->window()->resourceClass() == QLatin1StringView("krunner") || w->window()->resourceClass() == QLatin1StringView("org.kde.krunner");
@@ -179,9 +202,10 @@ static bool coversScreen(const EffectWindow *w)
     return w->isFullScreen() || w->window()->maximizeMode() == MaximizeFull;
 }
 
+//* once it is shown
 static bool canCarry(const EffectWindow *w)
 {
-    return isShown(w) && !isPopup(w) && (w->isNormalWindow() || w->isDialog() || w->isUtility()) && !w->isLockScreen();
+    return !isPopup(w) && (w->isNormalWindow() || w->isDialog() || w->isUtility()) && !w->isLockScreen();
 }
 
 //* where it is drawn in this frame
@@ -191,9 +215,18 @@ static RectF visibleRect(const EffectWindow *w)
     return moving.isValid() ? RectF(moving.toRectF()) : w->frameGeometry();
 }
 
-static Veil::Shape shapeOf(const EffectWindow *w)
+static bool isInScene(const EffectWindow *w)
 {
-    const RectF rect = visibleRect(w);
+    return w->data(Motion::SceneRectRole).isValid();
+}
+
+static RectF sceneRect(const EffectWindow *w)
+{
+    return w->data(Motion::SceneRectRole).toRectF();
+}
+
+static Veil::Shape shapeOf(const EffectWindow *w, const RectF &rect)
+{
     BorderRadius radius = w->window()->borderRadius();
     if (radius.isNull()) {
         // it rounds itself, unless it says that its corner is opaque
@@ -204,13 +237,16 @@ static Veil::Shape shapeOf(const EffectWindow *w)
         // KWin only knows the lower corners, the decoration draws the upper ones itself
         radius = BorderRadius(std::max(radius.topLeft(), radius.bottomLeft()), std::max(radius.topRight(), radius.bottomRight()), radius.bottomRight(), radius.bottomLeft());
     }
-    return {rect, radius.toVector()};
+    const RectF frame = w->frameGeometry();
+    const qreal scale = isInScene(w) && frame.width() > 0 ? rect.width() / frame.width() : 1;
+    return {rect, radius.toVector() * scale};
 }
 
-static Veil::Shape scaled(const Veil::Shape &shape, qreal scale)
+//* KWin puts windows on whole pixels, a scene does not
+static Veil::Shape scaled(const Veil::Shape &shape, qreal scale, bool exact = false)
 {
-    const Rect rect = shape.rect.scaled(scale).rounded();
-    const float largest = std::min(rect.width(), rect.height()) / 2.0f;
+    const RectF rect = exact ? shape.rect.scaled(scale) : RectF(shape.rect.scaled(scale).rounded());
+    const float largest = std::min(rect.width(), rect.height()) / 2;
     QVector4D radius = shape.radius * scale;
     for (int i = 0; i < 4; ++i) {
         radius[i] = std::min(radius[i], largest);
@@ -239,6 +275,14 @@ static RectF panelRect(const EffectWindow *panel, const RectF &popup)
         return frame;
     }
     return all;
+}
+
+//* the visible part of a panel that floats in its window
+static RectF glassOf(const EffectWindow *panel)
+{
+    const RectF frame = panel->frameGeometry();
+    const RectF glass = panel->surface() ? RectF(panel->surface()->blurRegion().boundingRect()).translated(panel->contentsRect().topLeft() + panel->pos()) & frame : RectF();
+    return glass.isEmpty() ? frame : glass;
 }
 
 //* what a tooltip leaves sharp of the panel it belongs to: the item it is about, from edge to edge
@@ -285,6 +329,7 @@ VeilEffect::VeilEffect()
     m_pass.radii = m_pass.shader->uniformLocation("radii[0]");
     m_pass.around = m_pass.shader->uniformLocation("around");
     m_pass.beneath = m_pass.shader->uniformLocation("beneath");
+    m_pass.sharp = m_pass.shader->uniformLocation("sharp");
     m_pass.count = m_pass.shader->uniformLocation("count");
     m_pass.reach = m_pass.shader->uniformLocation("reach");
     m_pass.menuReach = m_pass.shader->uniformLocation("menuReach");
@@ -293,6 +338,8 @@ VeilEffect::VeilEffect()
     m_pass.saturation = m_pass.shader->uniformLocation("saturation");
     m_pass.strength = m_pass.shader->uniformLocation("strength");
     m_pass.luma = m_pass.shader->uniformLocation("luma");
+    m_pass.finished = m_pass.shader->uniformLocation("finished");
+    m_pass.rim = m_pass.shader->uniformLocation("rim");
     m_pass.vertical = m_pass.shader->uniformLocation("vertical");
     reconfigure(ReconfigureAll);
 
@@ -312,7 +359,7 @@ VeilEffect::VeilEffect()
     connect(effects, &EffectsHandler::showingDesktopChanged, this, &VeilEffect::update);
     connect(effects, &EffectsHandler::desktopChanged, this, &VeilEffect::update);
     connect(effects, &EffectsHandler::currentActivityChanged, this, &VeilEffect::update);
-    connect(effects, &EffectsHandler::hasActiveFullScreenEffectChanged, this, &VeilEffect::update);
+    connect(effects, &EffectsHandler::activeFullScreenEffectChanged, this, &VeilEffect::update);
     connect(effects, &EffectsHandler::windowDataChanged, this, [this](EffectWindow *w, int role) {
         // the end of a motion, after this frame's place()
         if (!m_view && (role == Motion::VisibleRectRole || role == Motion::VisibleOpacityRole) && m_veils.contains(w)) {
@@ -402,13 +449,24 @@ void VeilEffect::watch(EffectWindow *w)
 //* which windows carry a veil: where it is, place() finds out in every frame
 void VeilEffect::update()
 {
+    const bool slides = mode() == Slide && m_mode != Slide;
+    m_mode = mode();
+    if (m_mode != Scene) {
+        m_composed.reset();
+    } else if (!m_composed) {
+        m_composed = std::make_unique<Item>(effects->scene()->overlayItem());
+        m_composed->setZ(0.5); // the scene is at 0, the pointer at 1
+        m_composed->addEffect();
+        m_composed->setGeometry(RectF(effects->virtualScreenGeometry()));
+    }
+
     QSet<EffectWindow *> shown;
-    if (!effects->hasActiveFullScreenEffect()) {
+    if (m_mode != Other) {
         EffectWindow *active = effects->activeWindow();
         while (active && active->isPopupWindow()) {
             active = active->transientFor();
         }
-        if (active && canCarry(active) && !coversScreen(active)) {
+        if (active && isShown(active) && canCarry(active) && !coversScreen(active)) {
             shown.insert(active);
         }
         const auto windows = effects->stackingOrder();
@@ -417,6 +475,9 @@ void VeilEffect::update()
                 shown.insert(w);
             }
         }
+    }
+    if (m_mode == Slide) {
+        addOtherDesktops(shown);
     }
 
     // It darkens the parents of a dialog, which is what the veil is for. Not from here: the caller may be an effect
@@ -433,12 +494,65 @@ void VeilEffect::update()
             it->second.reach = reachOf(w);
             w->windowItem()->windowContainer()->scheduleFrame();
         }
+        if (slides && !isPopup(w) && it->second.fade == 0) {
+            it->second.fade = 1; // it comes with its desktop
+        }
     }
     for (auto &[w, veil] : m_veils) {
         const Veil::State state = shown.contains(w) ? Veil::Shown : isShown(w) && !coversScreen(w) ? Veil::Unfocused : Veil::Gone;
         if (veil.state != state) {
             veil.state = state;
             w->windowItem()->windowContainer()->scheduleFrame();
+        }
+    }
+}
+
+VeilEffect::Mode VeilEffect::mode() const
+{
+    const Effect *fullScreen = effects->activeFullScreenEffect();
+    if (!fullScreen) {
+        return Desktop;
+    }
+    if (fullScreen->property(Motion::SceneVeil).isValid()) {
+        return Scene;
+    }
+    return fullScreen == effects->findEffect(QStringLiteral("slide")) ? Slide : Other;
+}
+
+double VeilEffect::sceneVeil() const
+{
+    const Effect *fullScreen = effects->activeFullScreenEffect();
+    return fullScreen ? fullScreen->property(Motion::SceneVeil).toDouble() : 0;
+}
+
+//* its view comes some frames after the effect starts
+bool VeilEffect::isScene(LogicalOutput *screen) const
+{
+    const auto *scene = m_mode == Scene ? qobject_cast<QuickSceneEffect *>(effects->activeFullScreenEffect()) : nullptr;
+    return scene && scene->viewForScreen(screen);
+}
+
+//* The other desktops come into view with the window that will be active there, or that was.
+void VeilEffect::addOtherDesktops(QSet<EffectWindow *> &shown) const
+{
+    const auto windows = effects->stackingOrder();
+    const auto desktops = effects->desktops();
+    for (VirtualDesktop *desktop : desktops) {
+        EffectWindow *carrier = nullptr;
+        double most = 0;
+        for (EffectWindow *w : windows | std::views::reverse) {
+            if (desktop == effects->currentDesktop(w->screen()) || !isShownOn(w, desktop) || !canCarry(w)) {
+                continue;
+            }
+            const auto it = m_veils.find(w);
+            const double fade = it == m_veils.end() ? 0 : it->second.fade;
+            if (!carrier || fade > most) {
+                carrier = w;
+                most = fade;
+            }
+        }
+        if (carrier && !coversScreen(carrier)) {
+            shown.insert(carrier);
         }
     }
 }
@@ -452,9 +566,15 @@ void VeilEffect::prePaintScreen(ScreenPrePaintData &data)
     const double ms = m_fading ? std::max(0.0, std::chrono::duration<double, std::milli>(now - m_time).count()) : 0;
     m_time = m_fading ? std::max(m_time, now) : now;
     m_fading = false;
+    m_inScene = isScene(data.screen);
     for (auto &[w, veil] : m_veils) {
         step(w, veil, ms);
-        place(w, veil);
+        if (!m_inScene) {
+            place(w, veil);
+        }
+    }
+    if (m_composed) {
+        m_composed->setVisible(sceneVeil() > 0);
     }
 }
 
@@ -487,20 +607,31 @@ void VeilEffect::step(EffectWindow *w, Veil &veil, double ms)
     }
 }
 
-void VeilEffect::place(EffectWindow *w, Veil &veil)
+//* what is around it, on the desktop or in the scene
+void VeilEffect::arrange(EffectWindow *w, Veil::Layout &layout, qreal reach, bool scene) const
 {
-    veil.surface = shapeOf(w);
+    const auto rectOf = [scene](const EffectWindow *w) {
+        return scene ? sceneRect(w) : visibleRect(w);
+    };
+    VirtualDesktop *desktop = desktopOf(w);
+    const auto isThere = [scene, desktop](const EffectWindow *w) {
+        return isShownOn(w, desktop) && (!scene || isInScene(w));
+    };
+
+    layout.surface = shapeOf(w, rectOf(w));
     if (!w->isDeleted()) { // else what it was open on is all that is known
-        veil.parents.clear();
-        veil.menus.clear();
-        veil.sharp.clear();
+        const Veil::Shape shape = layout.surface;
+        const RectF surface = shape.rect;
+        layout = {};
+        layout.surface = shape;
+        layout.finished = scene;
 
         const bool popup = isPopup(w);
-        for (EffectWindow *parent = w->transientFor(); parent && isShown(parent); parent = parent->transientFor()) {
+        for (EffectWindow *parent = w->transientFor(); parent && isThere(parent); parent = parent->transientFor()) {
             if (popup && parent->isPopupWindow()) {
-                veil.menus.append(shapeOf(parent));
+                layout.menus.append(shapeOf(parent, rectOf(parent)));
             } else if (!popup && !w->isUtility() && canCarry(parent)) {
-                veil.parents.append(shapeOf(parent));
+                layout.parents.append(shapeOf(parent, rectOf(parent)));
             } else {
                 break;
             }
@@ -512,48 +643,62 @@ void VeilEffect::place(EffectWindow *w, Veil &veil)
         }
 
         const auto windows = effects->stackingOrder();
-        const auto below = std::span(windows).first(std::max<qsizetype>(0, windows.indexOf(w)));
+        const qsizetype index = std::max<qsizetype>(0, windows.indexOf(w));
+        const auto below = std::span(windows).first(index);
         for (auto it = below.begin(); it != below.end(); ++it) {
-            if (!isShown(*it)) {
+            const RectF rect = (*it)->frameGeometry();
+            if ((*it)->isDock() && isShownOn(*it, desktop)) {
+                const RectF panel = panelRect(*it, surface);
+                layout.panels.append(isTooltip(w) && !origin.isEmpty() && rect.contains(origin.center()) ? itemOf(panel, origin) : panel);
                 continue;
             }
-            const RectF rect = (*it)->frameGeometry();
             // tiled beside it, and not under a window that floats over both
-            const bool beside = !popup && w->window()->tile() && (*it)->window()->tile() && (*it)->screen() == w->screen()
+            const bool beside = !popup && isThere(*it) && w->window()->tile() && (*it)->window()->tile() && (*it)->screen() == w->screen()
                 && std::none_of(it + 1, below.end(), [&](const EffectWindow *other) {
-                       return canCarry(other) && !other->window()->tile() && other->frameGeometry().intersects(rect);
+                       return isShownOn(other, desktop) && canCarry(other) && !other->window()->tile() && other->frameGeometry().intersects(rect);
                    });
-            if ((*it)->isDock()) {
-                const RectF panel = panelRect(*it, veil.surface.rect);
-                veil.sharp.append(isTooltip(w) && !origin.isEmpty() && rect.contains(origin.center()) ? itemOf(panel, origin) : panel);
-            } else if (beside) {
-                veil.sharp.append(rect);
+            if (beside) {
+                layout.sharp.append(scene ? sceneRect(*it) : rect);
             }
         }
         if (!origin.isEmpty()) {
-            veil.sharp.append(origin);
+            layout.sharp.append(origin);
+        }
+        if (scene) {
+            for (const EffectWindow *other : std::span(windows).subspan(index)) {
+                if (other != w && other->isDock() && isShownOn(other, desktop)) {
+                    layout.above.append(shapeOf(other, glassOf(other)));
+                } else if (other != w && isThere(other)) {
+                    layout.above.append(shapeOf(other, sceneRect(other)));
+                }
+            }
         }
     }
 
     // on the outputs that these are on, not over to the next
-    const QMarginsF reach(veil.reach, veil.reach, veil.reach, veil.reach);
-    RectF shapes = veil.surface.rect;
-    for (const Veil::Shape &parent : std::as_const(veil.parents)) {
+    const QMarginsF margins(reach, reach, reach, reach);
+    RectF shapes = layout.surface.rect;
+    for (const Veil::Shape &parent : std::as_const(layout.parents)) {
         shapes |= parent.rect;
     }
-    veil.bounds = RectF();
+    layout.bounds = RectF();
     const auto screens = effects->screens();
     for (const LogicalOutput *screen : screens) {
         if (shapes.intersects(screen->geometryF())) {
-            veil.bounds |= shapes.marginsAdded(reach) & screen->geometryF();
+            layout.bounds |= shapes.marginsAdded(margins) & screen->geometryF();
         }
     }
+}
+
+void VeilEffect::place(EffectWindow *w, Veil &veil)
+{
+    arrange(w, veil.layout, veil.reach, false);
 
     // The scene repaints all of an item when something changes under it, hence one per side. Those above and below
     // reach over the ends of the other two by the kernel, so that a change in one of them that shows in the other
     // repaints both.
-    const RectF &out = veil.bounds;
-    const RectF in = veil.surface.rect & out;
+    const RectF &out = veil.layout.bounds;
+    const RectF in = veil.layout.surface.rect & out;
     const std::array<RectF, 4> sides{
         RectF(QPointF(out.left(), out.top()), QPointF(out.right(), in.top() + kernel())),
         RectF(QPointF(out.left(), in.bottom() - kernel()), QPointF(out.right(), out.bottom())),
@@ -599,7 +744,37 @@ bool VeilEffect::paintScreen(const RenderTarget &renderTarget, const RenderViewp
     m_screen = renderTarget.framebuffer();
     const bool ok = effects->paintScreen(renderTarget, viewport, mask, deviceRegion, screen);
     m_screen = nullptr;
+    if (ok && m_inScene) {
+        paintScene(renderTarget, viewport, screen);
+    }
     return ok;
+}
+
+//* The scene is one picture with all windows in it, so the veil goes over that.
+void VeilEffect::paintScene(const RenderTarget &renderTarget, const RenderViewport &viewport, LogicalOutput *screen)
+{
+    for (auto &[w, veil] : m_veils) {
+        veil.backdrops[m_view].rect = Rect();
+    }
+    const double left = sceneVeil();
+    if (left <= 0) {
+        return;
+    }
+    const auto windows = effects->stackingOrder();
+    for (EffectWindow *w : windows) {
+        const auto it = m_veils.find(w);
+        if (it == m_veils.end() || it->second.strength <= 0 || !isInScene(w)) {
+            continue;
+        }
+        Veil::Layout layout;
+        arrange(w, layout, it->second.reach, true);
+        if (Item *pointer = effects->scene()->cursorItem(); pointer->isVisible() && m_view->shouldRenderItem(pointer)) {
+            layout.above.append({pointer->mapToScene(pointer->boundingRect()), {}});
+        }
+        if (layout.bounds.intersects(screen->geometryF())) {
+            draw(renderTarget, viewport, Region::infinite(), layout, left * it->second.strength * w->opacity(), it->second);
+        }
+    }
 }
 
 void VeilEffect::postPaintScreen()
@@ -622,7 +797,7 @@ void VeilEffect::postPaintScreen()
 bool VeilEffect::drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
 {
     // thumbnails and snapshots of the window are drawn with this too
-    if (m_screen && renderTarget.framebuffer() == m_screen) {
+    if (m_screen && !m_inScene && renderTarget.framebuffer() == m_screen) {
         if (const auto it = m_veils.find(w); it != m_veils.end()) {
             paintVeil(renderTarget, viewport, w, deviceRegion, data, it->second);
         }
@@ -633,22 +808,44 @@ bool VeilEffect::drawWindow(const RenderTarget &renderTarget, const RenderViewpo
 void VeilEffect::paintVeil(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, const Region &deviceRegion, const WindowPaintData &data, Veil &veil)
 {
     // without qdrnt_motion, another effect may move it or fade it
-    Veil::Shape surface = veil.surface;
+    Veil::Layout layout = veil.layout;
     if (!w->data(Motion::VisibleRectRole).isValid()) {
-        surface.rect = RectF(surface.rect.x() + data.xTranslation(), surface.rect.y() + data.yTranslation(), surface.rect.width() * data.xScale(), surface.rect.height() * data.yScale());
+        const RectF &rect = veil.layout.surface.rect;
+        layout.surface.rect = RectF(rect.x() + data.xTranslation(), rect.y() + data.yTranslation(), rect.width() * data.xScale(), rect.height() * data.yScale());
+    }
+    if (m_mode == Slide) {
+        // the whole desktop moves
+        const QPointF offset(data.xTranslation(), data.yTranslation());
+        for (QList<Veil::Shape> *shapes : {&layout.parents, &layout.menus}) {
+            for (Veil::Shape &shape : *shapes) {
+                shape.rect.translate(offset);
+            }
+        }
+        for (RectF &rect : layout.sharp) {
+            rect.translate(offset);
+        }
+        layout.bounds.translate(offset);
     }
     const double strength = veil.strength * w->opacity() * (w->data(Motion::VisibleOpacityRole).isValid() ? 1 : data.opacity());
+    draw(renderTarget, viewport, deviceRegion, layout, strength, veil);
+}
 
+void VeilEffect::draw(const RenderTarget &renderTarget, const RenderViewport &viewport, const Region &deviceRegion, const Veil::Layout &layout, double strength, Veil &veil)
+{
     // Everything here is in global device px, as viewport.projectionMatrix() takes them; deviceRegion starts at the
     // corner of the target
     const qreal scale = viewport.scale();
     const Rect output = viewport.scaledRenderRect();
-    const Rect bounds = veil.bounds.scaled(scale).rounded() & output;
-    surface = scaled(surface, scale);
+    Rect bounds = layout.bounds.scaled(scale).rounded() & output;
+    const Veil::Shape surface = scaled(layout.surface, scale, layout.finished);
 
     Region region = bounds;
     if (deviceRegion != Region::infinite()) {
         region &= deviceRegion.translated(output.topLeft() - viewport.renderOffset());
+    }
+    const bool whole = m_mode == Slide || m_mode == Scene; // every frame is new
+    if (whole) {
+        bounds = region.boundingRect();
     }
     // the largest rect that clears the round corners
     const float radius = std::max({surface.radius[0], surface.radius[1], surface.radius[2], surface.radius[3]});
@@ -671,7 +868,9 @@ void VeilEffect::paintVeil(const RenderTarget &renderTarget, const RenderViewpor
     if (!backdrop.ensure(format, bounds.size()) || !m_scratch.ensure(format, bounds.size())) {
         return;
     }
-    if (backdrop.rect != bounds || backdrop.texture.get() != old) {
+    if (whole) {
+        backdrop.rect = Rect();
+    } else if (backdrop.rect != bounds || backdrop.texture.get() != old) {
         backdrop.rect = bounds;
         const Region all = Region(bounds) - surface.rect.rounded();
         if (!(all - region).isEmpty()) {
@@ -721,16 +920,22 @@ void VeilEffect::paintVeil(const RenderTarget &renderTarget, const RenderViewpor
         }
     };
     add(surface);
-    for (const Veil::Shape &parent : std::as_const(veil.parents)) {
+    for (const Veil::Shape &parent : std::as_const(layout.parents)) {
         add(scaled(parent, scale));
     }
     shader->setUniform(m_pass.around, shapes);
-    for (const Veil::Shape &menu : std::as_const(veil.menus)) {
+    for (const Veil::Shape &menu : std::as_const(layout.menus)) {
         add(scaled(menu, scale));
     }
     shader->setUniform(m_pass.beneath, shapes);
-    for (const RectF &rect : std::as_const(veil.sharp)) {
-        add(scaled({rect, {}}, scale));
+    for (const QList<RectF> &rects : {layout.panels, layout.sharp}) {
+        for (const RectF &rect : rects) {
+            add(scaled({rect, {}}, scale));
+        }
+    }
+    shader->setUniform(m_pass.sharp, shapes);
+    for (const Veil::Shape &shape : std::as_const(layout.above)) {
+        add(scaled(shape, scale, true));
     }
     shader->setUniform(m_pass.count, shapes);
     shader->setUniform(m_pass.origin, QVector2D(bounds.topLeft()));
@@ -741,6 +946,8 @@ void VeilEffect::paintVeil(const RenderTarget &renderTarget, const RenderViewpor
     shader->setUniform(m_pass.sigma, float(m_sigma * scale));
     shader->setUniform(m_pass.saturation, m_saturation);
     shader->setUniform(m_pass.strength, float(strength));
+    shader->setUniform(m_pass.finished, int(layout.finished));
+    shader->setUniform(m_pass.rim, float(Rim * scale));
     const auto toXYZ = renderTarget.colorDescription()->containerColorimetry().toXYZ();
     shader->setUniform(m_pass.luma, QVector3D(toXYZ(1, 0), toXYZ(1, 1), toXYZ(1, 2)));
 
