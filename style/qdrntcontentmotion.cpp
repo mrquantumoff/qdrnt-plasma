@@ -206,17 +206,23 @@ void ItemMover::travel(QQuickItem *item, const QPointF &from, const QPointF &to,
     show(way);
 }
 
-void ItemMover::leave(QQuickItem *item)
+void ItemMover::leave(QQuickItem *item, QObject *attached)
 {
     if (!item || _speed <= 0) {
         return;
     }
+    connect(attached, SIGNAL(reused()), this, SLOT(reused()), Qt::UniqueConnection);
     Way &way = this->way(item);
     way.leaving = true;
     way.age = 0;
     way.presence.jump(0);
     way.presence.target = 1;
     way.presence.setTime(LeaveTime * _speed);
+}
+
+void ItemMover::reused()
+{
+    restore(static_cast<QQuickItem *>(sender()->parent()));
 }
 
 void ItemMover::dip(QQuickItem *item)

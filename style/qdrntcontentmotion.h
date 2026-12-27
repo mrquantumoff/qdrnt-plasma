@@ -68,8 +68,8 @@ public:
 
     //* a row whose place changed; it waits for one that leaves first, and lies on the card if it is the one that was moved
     Q_INVOKABLE void travel(QQuickItem *item, const QPointF &from, const QPointF &to, bool waits, QQmlComponent *card);
-    //* a row that was removed
-    Q_INVOKABLE void leave(QQuickItem *item);
+    //* a row that was removed. The view may use it again, which `attached`, its ListView or GridView, tells
+    Q_INVOKABLE void leave(QQuickItem *item, QObject *attached);
     //* rows that change places because a proxy model sorted anew
     Q_INVOKABLE void follow(QQuickItem *view, QQmlComponent *card);
     //* something that rows pass over, a section header
@@ -89,6 +89,10 @@ Q_SIGNALS:
 
 protected:
     void updateCurrentTime(int time) override;
+
+private Q_SLOTS:
+    //* a row that comes back must not be half faded
+    void reused();
 
 private:
     class Shift;
