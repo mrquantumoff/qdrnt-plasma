@@ -84,6 +84,34 @@ QVariantList Apps::all()
     return *m_all;
 }
 
+QString Apps::launcherIcon() const
+{
+    const KConfig plasma(QStringLiteral("plasma-org.kde.plasma.desktop-appletsrc"), KConfig::SimpleConfig);
+    const KConfigGroup containments(&plasma, QStringLiteral("Containments"));
+    QString icon;
+    for (const QString &containment : containments.groupList()) {
+        const KConfigGroup applets = containments.group(containment).group(QStringLiteral("Applets"));
+        QString own;
+        bool isDock = false;
+        for (const QString &name : applets.groupList()) {
+            const KConfigGroup applet = applets.group(name);
+            const QString plugin = applet.readEntry("plugin");
+            if (plugin == QLatin1String("org.kde.plasma.icontasks") || plugin == QLatin1String("org.kde.plasma.taskmanager")) {
+                isDock = true;
+            } else if (plugin == QLatin1String("org.kde.plasma.kickoff") || plugin == QLatin1String("org.kde.plasma.kicker") || plugin == QLatin1String("org.kde.plasma.kickerdash")) {
+                own = applet.group(QStringLiteral("Configuration")).group(QStringLiteral("General")).readEntry("icon", QStringLiteral("start-here-kde-symbolic"));
+            }
+        }
+        if (!own.isEmpty() && isDock) {
+            return own;
+        }
+        if (icon.isEmpty()) {
+            icon = own;
+        }
+    }
+    return icon;
+}
+
 QVariantList Apps::pinned() const
 {
     const KConfig plasma(QStringLiteral("plasma-org.kde.plasma.desktop-appletsrc"), KConfig::SimpleConfig);

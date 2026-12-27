@@ -5,5 +5,7 @@
         <file>AppTile.qml</file>
         <file>AppGrid.qml</file>
         <file>Dash.qml</file>
+        <file>Results.qml</file>
+        <file>Spring.qml</file>
     </qresource>
 </RCC>

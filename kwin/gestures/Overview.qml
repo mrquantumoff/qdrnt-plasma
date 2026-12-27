@@ -47,7 +47,10 @@ FocusScope {
     readonly property real overviewVertical: Math.min(1, qdrntOverview.vertical + qdrntOverview.grid)
     readonly property real gridVal: 0
     readonly property real appsVal: qdrntOverview.grid
-    readonly property bool searching: effect.searchText.length > 0
+    readonly property bool searching: effect.searchText.length > 0 && qdrntOverview.open
+    // the results in place of the desktops and the apps
+    property real searchVal: searching ? 1 : 0
+    Behavior on searchVal { NumberAnimation { duration: 120 * Kirigami.Units.longDuration / 200 } }
 
     function currentDesktopIndex() {
         for (let i = 0; i < allDesktopHeaps.count; i++) {
@@ -277,7 +280,7 @@ FocusScope {
         // gridVal too.
         // qdrnt: comes in over the second half of the way
         // with one desktop it is only there to take a window to a new one
-        opacity: (2 * overviewVal - 1) * (1 - Math.min(1, 2 * appsVal)) * (!container.searching && (container.manyDesktops || (allDesktopHeaps.currentHeap?.dragActive ?? false)))
+        opacity: (2 * overviewVal - 1) * (1 - Math.min(1, 2 * appsVal)) * (1 - searchVal) * (container.manyDesktops || (allDesktopHeaps.currentHeap?.dragActive ?? false))
         visible: opacity > 0
         z: container.manyDesktops ? 0 : 1
 
@@ -378,9 +381,8 @@ FocusScope {
         property var dndManagerStore: ({})
 
         // qdrnt: the desktop makes room for the apps, and goes for the search
-        opacity: container.searching ? 0 : 1
+        opacity: 1 - searchVal
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         readonly property real cardY: height / 2 + container.shift
         transform: [
             Scale {
@@ -823,44 +825,34 @@ FocusScope {
     // qdrnt: what KRunner finds, in place of the desktops
     Loader {
         id: searchResults
-        active: container.searching
+        active: false
+        readonly property bool wanted: container.searching
+        onWantedChanged: if (wanted) active = true
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: topBar.bottom
         anchors.bottom: dash.top
         anchors.margins: Kirigami.Units.largeSpacing
         width: Math.min(parent.width - 4 * Kirigami.Units.gridUnit, 40 * Kirigami.Units.gridUnit)
 
-        sourceComponent: Item {
-            Rectangle {
-                width: parent.width
-                height: Math.min(parent.height, milouView.contentHeight + 2 * milouView.anchors.margins)
-                visible: milouView.count > 0
-                radius: 22
-                color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
-                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
+        function unload() {
+            if (!wanted) {
+                active = false;
             }
+        }
 
-            Milou.ResultsView {
-                id: milouView
-                anchors.fill: parent
-                anchors.margins: Kirigami.Units.largeSpacing
-                clip: true
+        sourceComponent: Results {
+            manager: effect.manager
+            query: ""
+            onActivated: effect.deactivate()
+            onGoneChanged: if (gone) Qt.callLater(searchResults.unload)
+            Component.onCompleted: shown = Qt.binding(() => container.searching)
 
-                runnerManager: effect.manager
-
-                // Only bind queryString after init is done. Otherwise, the model initializes its own RunnerManager instance
-                property bool initialized: false
-                queryString: initialized ? effect.searchText : ""
-                Component.onCompleted: {
-                    initialized = true
-                }
-
-                onActivated: {
-                    effect.deactivate();
-                }
+            // keeps the last text while it goes
+            Binding on query {
+                value: effect.searchText
+                when: container.searching
+                restoreMode: Binding.RestoreNone
             }
-
-            Keys.forwardTo: milouView
         }
 
         Keys.forwardTo: item
@@ -878,7 +870,7 @@ FocusScope {
         height: dash.y - Kirigami.Units.largeSpacing - below
         x: (parent.width - width) / 2
         y: below + (1 - appsVal) * height / 2
-        opacity: container.searching ? 0 : 2 * appsVal - 1
+        opacity: (2 * appsVal - 1) * (1 - searchVal)
         visible: opacity > 0
         source: "AppGrid.qml"
 
