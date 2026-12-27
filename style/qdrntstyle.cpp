@@ -5269,6 +5269,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         if (selectionSlides(abstractItemView)) {
             painter->save();
             painter->setClipRect(option->rect, Qt::IntersectClip);
+            painter->resetTransform();
             renderPassingSelection(painter, abstractItemView);
             painter->restore();
         }
@@ -5334,7 +5335,9 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
                 // the places of the file dialogs and of Dolphin leave the index out
                 const auto model = abstractItemView->selectionModel();
                 const QModelIndex index = viewItemOption->index.isValid() || !model ? viewItemOption->index : model->selectedIndexes().value(0);
-                slide.moveTo(abstractItemView->viewport(), QPersistentModelIndex(index), itemRect);
+                // a delegate may have moved the painter, as the one for the places does
+                const QPointF row(painter->transform().dx(), painter->transform().dy());
+                slide.moveTo(abstractItemView->viewport(), QPersistentModelIndex(index), itemRect.translated(row));
                 if (!slide.position(abstractItemView->viewport()).isNull()) {
                     return true; // renderPassingSelection() has it
                 }
