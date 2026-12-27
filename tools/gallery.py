@@ -293,6 +293,13 @@ def render(args) -> None:
         f = max(1, radius // 2)
         small = part.scaled(max(1, part.width() // f), max(1, part.height() // f),
                             Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        # frost: saturation 215 %, contrast 128 %, brightness 96 %
+        for y in range(small.height()):
+            for x in range(small.width()):
+                c = small.pixelColor(x, y).getRgbF()
+                grey = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+                c = [min(1.0, max(0.0, 0.96 * (0.5 + 1.28 * (grey + 2.15 * (v - grey) - 0.5)))) for v in c[:3]]
+                small.setPixelColor(x, y, QColor.fromRgbF(*c))
         return small.scaled(part.size(), Qt.AspectRatioMode.IgnoreAspectRatio,
                             Qt.TransformationMode.SmoothTransformation)
 
@@ -300,7 +307,7 @@ def render(args) -> None:
     for img, pos in [(shots["window"], QPoint(80, 70)), (shots["controls"], QPoint(950, 90)),
                      (shots["menu"], QPoint(640, 330))]:
         rect = QRect(pos, img.size())
-        p.drawImage(pos, blurred(rect, 6))
+        p.drawImage(pos, blurred(rect, 27))
         p.drawImage(pos, img)
     p.end()
     canvas.save(str(out / "desktop.png"))

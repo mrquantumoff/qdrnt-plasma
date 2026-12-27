@@ -15,6 +15,9 @@ import tempfile
 FALLBACK_HUE = 221 / 360
 FALLBACK_SAT = 0.83
 ACCENT_L = 0.48
+# Frost: the tint over the blurred backdrop. The rest of the recipe (blur,
+# saturation, contrast, brightness) is KWin's, see README.
+FROST_A = 0.90
 
 
 def sample(path: pathlib.Path, size: int = 64) -> list[tuple[float, float, float]]:
@@ -99,10 +102,6 @@ def over(top: Color, below: Color) -> Color:
 
 def tokens(hue: float, sat: float, mean_lum: float) -> dict[str, Color]:
     tint_sat = min(sat, 0.5) * 0.55          # neutrals lean toward the hue, never loud
-    # Brighter wallpapers get denser glass, so text on it stays readable. The
-    # blur dims what is behind (see README), so white text holds about 4.5:1 even
-    # over a white page.
-    glass_a = min(0.46 + 0.45 * mean_lum, 0.75)
     accent_sat = min(max(sat, 0.6), 0.85)
     accent = hsla(hue, accent_sat, ACCENT_L)
     # White text like macOS, unless it falls under 4.5:1 on a light accent.
@@ -111,9 +110,9 @@ def tokens(hue: float, sat: float, mean_lum: float) -> dict[str, Color]:
     on_accent = white if 1.05 / (lum + 0.05) >= 4.5 else (11 / 255, 13 / 255, 18 / 255, 1.0)
     return {
         "base": hsla(hue, tint_sat, 0.10),
-        "glass": hsla(hue, tint_sat, 0.12, glass_a),
-        # Window chrome: denser than glass, and denser again on bright wallpapers.
-        "window": hsla(hue, tint_sat, 0.13, min(0.55 + 0.5 * mean_lum, 0.8)),
+        # Frost, on popups and window chrome alike.
+        "glass": hsla(hue, tint_sat, 0.14, FROST_A),
+        "window": hsla(hue, tint_sat, 0.14, FROST_A),
         "surface": hsla(hue, tint_sat, 0.10),
         # Matte: what you read or type in.
         "group": hsla(hue, tint_sat, 0.105),

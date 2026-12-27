@@ -7,7 +7,7 @@ qdrnt-adapt writes. Only the glass opacity is baked into the SVGs; pass
 --glass to regenerate with another one (qdrnt-adapt does, into the user's
 data folder).
 
-    build-desktoptheme.py OUT_DIR [--glass 0.70]
+    build-desktoptheme.py OUT_DIR [--glass 0.90]
 """
 
 from __future__ import annotations
@@ -38,13 +38,12 @@ def _hint(id_: str, x: float, y: float, w: float, h: float) -> str:
     return f'<rect id="{id_}" x="{x}" y="{y}" width="{w}" height="{h}" fill="none"/>'
 
 
-def frame(radius: float, alpha: float, margin: float, *, rim: float = 0.09, rim_light: float = 0.28,
+def frame(radius: float, alpha: float, margin: float, *, rim: float = 0.11, rim_light: float = 0.11,
           shadow: float = 0.0, shadow_alpha: float = 0.28, prefix: str = "",
           ox: float = 0.0, oy: float = 0.0) -> str:
     """The nine tiles of one rounded frame, plus margins and an optional shadow.
 
-    Fill: the scheme background at `alpha`. Rim: a hairline in the text colour,
-    brighter along the top, the way light catches the edge of glass."""
+    Fill: the scheme background at `alpha`. Rim: an even hairline in the text colour."""
     r = radius
     c = 10.0  # centre/edge tile length
     x0, y0 = ox + max(shadow, 0) + 2, oy + max(shadow, 0) + 2
@@ -499,13 +498,13 @@ def build(out: pathlib.Path, glass: float) -> None:
     (out / "plasmarc").write_text(
         "[Settings]\nFallbackTheme=default\n\n"
         "[AdaptiveTransparency]\nenabled=true\n\n"
-        # vivid and dimmed: colour comes through the glass, glare does not
-        "[ContrastEffect]\nenabled=true\ncontrast=1.0\nintensity=0.7\nsaturation=1.6\n")
+        # frost: vivid and a little dimmed under the tint
+        "[ContrastEffect]\nenabled=true\ncontrast=1.28\nintensity=0.96\nsaturation=2.15\n")
 
     # three variants: translucent (blur available), plain (compositing, no blur), opaque
     variants = {
         "translucent": glass,
-        "": min(0.9, glass + 0.35),
+        "": max(0.95, glass),  # nothing is blurred behind: denser
         "opaque": 1.0,
     }
     for folder, alpha in variants.items():
@@ -533,7 +532,7 @@ def build(out: pathlib.Path, glass: float) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out", type=pathlib.Path)
-    ap.add_argument("--glass", type=float, default=0.50, help="glass opacity, 0-1 (default 0.50)")
+    ap.add_argument("--glass", type=float, default=0.90, help="frost opacity, 0-1 (default 0.90)")
     a = ap.parse_args()
     build(a.out, max(0.3, min(1.0, a.glass)))
 

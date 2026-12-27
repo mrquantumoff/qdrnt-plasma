@@ -217,7 +217,7 @@ public:
                          Qt::Edges seamlessEdges = Qt::Edges(),
                          qreal radius = Metrics::Menu_Radius) const;
 
-    //* qdrnt: the rim of a sheet of glass: light caught on the top edge, a hint of it elsewhere
+    //* qdrnt: the hairline around a sheet of frost
     void renderRim(QPainter *, const QRectF &, qreal radius, const QColor &light) const;
 
     //* qdrnt: a rounded window, for the blur behind it

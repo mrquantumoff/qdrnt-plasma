@@ -1478,11 +1478,11 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
         auto color = _toolsAreaManager->palette().brush(mw->isActiveWindow() ? QPalette::Active : QPalette::Inactive, QPalette::Window);
 
         if (drawBackground) {
-            painter->setPen(Qt::transparent);
+            painter->setPen(Qt::NoPen); // qdrnt: a transparent pen would cut a line into the frost
             if (frosted) {
-                // the header is solid even in a frosted window
+                // qdrnt: toolbars are frost, like the title bar above them
                 auto c = color.color();
-                c.setAlphaF(1.0); // qdrnt: toolbars stay solid, like the title bar above them
+                c.setAlphaF(windowAlpha);
                 color = c;
                 painter->setCompositionMode(QPainter::CompositionMode_Source);
             }
@@ -1526,10 +1526,10 @@ bool Style::drawWidgetPrimitive(const QStyleOption *option, QPainter *painter, c
 
                 if (drawBackground) {
                     painter->save();
-                    painter->setPen(Qt::transparent);
+                    painter->setPen(Qt::NoPen); // qdrnt: a transparent pen would cut a line into the frost
                     if (frosted) {
                         auto c = color.color();
-                        c.setAlphaF(1.0); // qdrnt: toolbars stay solid, like the title bar above them
+                        c.setAlphaF(windowAlpha); // qdrnt: frost, like the title bar above
                         painter->setCompositionMode(QPainter::CompositionMode_Source);
                         painter->setBrush(c);
                     } else {

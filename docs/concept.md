@@ -28,12 +28,10 @@ Window buttons stay KDE: Breeze's layout and glyphs, on the right.
 
 ## Principles
 
-1. **Four materials.**
-   - *Glass*: the desktop shell and short-lived popups (panel, dock, menus,
-     combo popups, tooltips, OSDs). Light blur, clearly see-through.
-   - *Frosted*: window chrome (titlebar, toolbar, sidebar, window background).
-     The same blur, but 55–80 % opaque, so the wallpaper colours the window
-     without competing with it.
+1. **Three materials.**
+   - *Frost*: the desktop shell and short-lived popups (panel, dock, menus,
+     combo popups, tooltips, OSDs), and window chrome (titlebar, toolbar,
+     sidebar, window background). A strong, vivid blur under a 90 % tint.
    - *Cards*: lists and settings groups. A 45 % layer over the frosted window,
      so they are darker than it but still let its colour through.
    - *Matte*: what you type in (editors, text fields). Opaque.
@@ -45,7 +43,7 @@ Window buttons stay KDE: Breeze's layout and glyphs, on the right.
    destructive, whatever the wallpaper. Only the accent moves.
 4. **Pills and concentric corners.** Controls are fully rounded. Containers use
    radius = child radius + padding, so their corners line up.
-5. **Readability wins over prettiness.** Brighter wallpapers get denser glass.
+5. **Readability wins over prettiness.** The frost tint is dense on every wallpaper.
    Text on the accent is white unless it would fall under 4.5:1 contrast.
 6. **Things move like objects.** A highlight, knob or pill travels to its new
    place on a damped spring and overshoots slightly. It never fades out here
@@ -68,8 +66,8 @@ same steps.
 | Token | Value | Used for |
 |---|---|---|
 | `base` | hsl(*h*, 0.55·min(*s*, 0.5), 10 %) | Darkest neutral |
-| `glass` | hsl(*h*, same, 12 %) at alpha 0.46 + 0.45·*Y* (capped at 0.75), scaled by the transparency setting. The blur dims what is behind, so the tint can stay thin | Panel, dock, menus, tooltips, OSDs |
-| `window` | hsl(*h*, same, 13 %) at alpha 0.55 + 0.5·*Y* (capped at 0.8), over the same blur | Frosted: window background, titlebar, toolbar, sidebar |
+| `glass` | hsl(*h*, same, 14 %) at 90 % | Panel, dock, menus, tooltips, OSDs |
+| `window` | hsl(*h*, same, 14 %) at 90 % | Frosted: window background, titlebar, toolbar, sidebar |
 | `group` | hsl(*h*, same, 10.5 %), 45 % over a frosted window | Cards and settings groups |
 | `matte-control` | hsl(*h*, 0.8 × same, 20 %), opaque | Matte: text fields, search, breadcrumbs |
 | `surface` | hsl(*h*, same, 10 %), 45 % over a frosted window, opaque in editors | Lists, editors |
@@ -88,8 +86,8 @@ Fixed tokens:
 | `positive` | `#10b981`, button fill `#059669` |
 | `destructive` | `#dc2626`, only on hover or confirm |
 | `brand` | `#10b981` → `#fbbf24` → `#ea580c`: progress bars and the logo only |
-| `glass.rim` | white at 28 % on the top edge, 9 % elsewhere |
-| `glass.blur` | 6 px radius, saturation boosted 1.6×, brightness cut to 0.7× so text keeps its contrast over white. Behind `glass` and `window` only |
+| `glass.rim` | white at 11 % all round |
+| `glass.blur` | 27 px radius, saturation 2.15×, contrast 1.28×, brightness 0.96×. Behind `glass` and `window` only |
 | Radii | window 22, card 16, menu 20, control and menu item: full pill |
 | Spacing | 4 px grid. Controls 32 px tall, 36 px in touch mode |
 | Font | Inter: 13 px body, 800 weight on buttons, 600 on headings |

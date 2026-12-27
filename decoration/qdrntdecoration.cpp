@@ -400,9 +400,13 @@ void Decoration::reconfigure()
 {
     m_internalSettings = SettingsProvider::self()->internalSettings(this);
 
-    // qdrnt: the title bar stays solid. Most windows (GTK, Electron, games)
-    // have solid contents, and a see-through bar above them never matches.
-    m_titleAlpha = 1.0;
+    // qdrnt: the title bar is frost, at the opacity qdrnt-adapt wrote. The tint is
+    // dense enough to match the solid contents of GTK, Electron and games.
+    {
+        const auto qdrnt = KSharedConfig::openConfig(QStringLiteral("qdrntrc"));
+        qdrnt->reparseConfiguration();
+        m_titleAlpha = std::clamp(KConfigGroup(qdrnt, QStringLiteral("Adaptive")).readEntry("WindowOpacity", 1.0), 0.3, 1.0);
+    }
 
     setScaledCornerRadius();
 

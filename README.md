@@ -2,7 +2,7 @@
 
 **qdrnt Glass**: a KDE Plasma 6 theme that takes its colours from your
 wallpaper. Quadrant's pill shapes and emerald/orange accents, on subtle
-macOS-style frosted glass.
+frosted glass.
 
 ![Concept mockup](docs/concept.png)
 
@@ -19,7 +19,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin/qdrnt-spring/` | KWin effect: windows and popups spring open, windows shrink away when closed |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
 | `lookandfeel/` | Global theme *qdrnt Glass*, with an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
-| `adapt/` | `qdrnt-adapt`: derives a colour scheme, glass opacity and Papirus folder colour from the current wallpaper, and re-applies them when it changes |
+| `adapt/` | `qdrnt-adapt`: derives a colour scheme, frost opacity and Papirus folder colour from the current wallpaper, and re-applies them when it changes |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout |
 | `docs/` | Design concept and the generator for its mockup |
 | `tools/` | Breeze importer, offscreen style gallery |
@@ -32,8 +32,7 @@ changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
 1. picks the wallpaper's dominant hue from a chroma-weighted hue histogram;
 2. writes a full KDE colour scheme: dark neutrals of that hue, an accent at
    `hsl(h, 60–85 %, 48 %)`, fixed emerald/red semantic colours;
-3. sets how see-through menus, popups and windows are from the wallpaper's
-   brightness;
+3. writes the frost opacity for menus, popups, title bars and windows;
 4. points the `Papirus-qdrnt` icon theme's folders at the nearest Papirus
    colour.
 
@@ -74,18 +73,21 @@ cmake --build build
 sudo cmake --install build
 ```
 
-Frosted windows need a compositor with blur. The glass is thin, so it relies on
-the blur to dim and saturate what is behind it. With Better Blur DX, set this
-in the `[Effect-better-blur-dx]` group of `~/.config/kwinrc`:
+Popups, panels, title bars, toolbars and windows are *frost*, after
+[Tokamak](https://nicco.love/tokamak/design/)'s material of that name: a 27 px
+blur, saturation 215 %, contrast 128 %, brightness 96 %, and a 90 % tint of the
+wallpaper's hue on top. KWin does the first four. With Better Blur DX, set this
+in the `[Effect-better-blur-dx]` group of `~/.config/kwinrc` (strength 9 is
+27 px on a screen at 100 %; use 10 from 150 %):
 
 ```ini
 BlurStrength=9
-Brightness=70
-Saturation=160
+Saturation=215
+Contrast=128
+Brightness=96
 ForceContrastParams=true
-RefractionStrength=12
-RefractionEdgeSize=20
-RefractionCornerRadius=20
+NoiseStrength=0
+RefractionStrength=0
 ```
 
 Apps that render video, games
