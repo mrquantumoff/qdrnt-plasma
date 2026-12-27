@@ -26,6 +26,7 @@ struct Snapshot {
     std::unique_ptr<GLTexture> texture;
     RectF frame; // within the texture, without the shadow
     QVector4D radii;
+    float title; // the height of its title bar
 };
 
 struct Animation {
@@ -125,7 +126,7 @@ private:
 
     std::unique_ptr<GLShader> m_shader;
     struct {
-        int scale, density, now, nowRadii, before, beforeRadii, fade;
+        int scale, density, now, nowRadii, before, beforeRadii, title, pinned, fade;
     } m_uniform;
 };
 }

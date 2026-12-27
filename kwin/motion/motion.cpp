@@ -19,6 +19,7 @@
 #include <QVarLengthArray>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include <epoxy/gl.h>
@@ -39,6 +40,16 @@ static constexpr double Corner = 20;
 static constexpr double ToolTipCorner = 12;
 //* and between the corners: the hairline
 static constexpr double Hairline = 2;
+
+//* logical px that stay at an edge while a window gets a new size: the buttons at the ends of the title bar and
+//* the toolbar, and below them the scroll bar and the outline
+static constexpr float BarEnd = 160;
+static constexpr float Edge = 14;
+static constexpr float ToolBar = 44;
+//* a picture that ends inside of the window has no edge there
+static constexpr float SoftEnd = 32;
+//* the part of the way in which the content changes, short, so that it is not seen twice
+static constexpr double FadeFrom = 0.1, FadeTo = 0.75;
 
 //* clear of the units a window's own planes are bound to
 static constexpr int SnapshotUnit = 7;
@@ -72,6 +83,8 @@ uniform vec4 nowFrame;
 uniform vec4 beforeFrame;
 uniform vec4 nowRadii;
 uniform vec4 beforeRadii;
+uniform vec4 title; // the height of the title bar: now, before and on the screen; the outline
+uniform vec4 pinned; // how much stays at an edge: the ends of the bars, below them, the height of a toolbar, the soft end of a picture
 uniform float fade;
 in vec2 texcoord0;
 in vec2 at;
@@ -88,20 +101,60 @@ vec4 pixel(sampler2D picture, vec2 px)
     return texture(picture, vec2(place.x, 1.0 - place.y));
 }
 
+// 1 on a picture and 0 past its end, which is left px away; it is short of the box by gap
+float upTo(float left, float gap)
+{
+    return gap <= 0.0 ? 1.0 : clamp(left / min(gap, pinned.w), 0.0, 1.0);
+}
+
+// The picture of a window laid out for a box of another size, unscaled. The ends of
+// the title bar and the toolbar, the title, the scroll bar and the outline go with
+// the edges they belong to, the rest starts below the title bar at the left.
+// covered is 0 where the picture has nothing.
+vec4 layOut(sampler2D picture, vec4 frame, float bar, vec2 px, vec2 box, out float covered)
+{
+    vec2 more = frame.zw - box;
+    vec2 place = px;
+    float side = min(pinned.x, min(box.x, frame.z) / 3.0);
+    float right = px.y < title.z + pinned.z ? side : pinned.y;
+    float bottom = min(px.x, box.x - px.x) < pinned.y ? pinned.y : title.w; // the corners are whole
+    covered = 1.0;
+
+    if (px.x > box.x - right) {
+        place.x += more.x;
+    } else if (px.y < title.z && px.x > side) {
+        place.x += more.x * 0.5;
+        covered = upTo(min(place.x - side, frame.z - right - place.x), -more.x * 0.5);
+    } else {
+        covered = upTo(frame.z - right - place.x, -more.x);
+    }
+
+    if (px.y < title.z) {
+        place.y = clamp(px.y + (bar - title.z) * 0.5, min(px.y, 2.5), max(bar - 0.5, 0.0));
+    } else if (px.y > box.y - bottom) {
+        place.y += more.y;
+    } else {
+        place.y += bar - title.z;
+        covered *= upTo(frame.w - bottom - place.y, title.z - bar - more.y);
+    }
+    return pixel(picture, frame.xy + clamp(place, vec2(0.0), frame.zw - 0.5));
+}
+
 void main()
 {
     vec4 result;
     vec2 box = nowFrame.zw * scale;
     vec2 px = at * scale * density;
     if (all(greaterThanEqual(px, vec2(0.0))) && all(lessThanEqual(px, box))) {
-        // Both sizes unscaled from the same corner. One fades into the other where
-        // both have something, otherwise it is the one that has.
-        vec4 now = pixel(sampler, nowFrame.xy + min(px, nowFrame.zw - 1.0));
-        vec4 old = pixel(before, beforeFrame.xy + px);
-        result = mix(now, mix(old, now, fade * covers(px, nowFrame.zw, nowRadii)), covers(px, beforeFrame.zw, beforeRadii));
+        // One fades into the other where both have something, otherwise it is the one that has.
+        float hasNow, hasOld;
+        vec4 now = layOut(sampler, nowFrame, title.x, px, box, hasNow);
+        vec4 old = layOut(before, beforeFrame, title.y, px, box, hasOld);
+        result = mix(now, old, hasOld * (1.0 - fade * hasNow));
         // the shadow goes on around the corners, at the same distance from the edges
         vec2 near = mix(px, nowFrame.zw - (box - px), step(box * 0.5, px));
-        result = mix(pixel(sampler, nowFrame.xy + near), result, covers(px, box, nowRadii));
+        vec4 shadow = nowRadii.x > 0.0 ? pixel(sampler, nowFrame.xy + near) : vec4(0.0);
+        result = mix(shadow, result, covers(px, box, mix(beforeRadii, nowRadii, fade)));
     } else {
         result = texture(sampler, texcoord0);
     }
@@ -254,6 +307,12 @@ static QVector4D cornerRadii(const EffectWindow *w)
     return QVector4D(all, all, all, all);
 }
 
+//* the height of the title bar in device pixels, 0 if the window draws its own
+static float titleBar(const EffectWindow *w)
+{
+    return w->window()->frameMargins().top() * w->screen()->scale();
+}
+
 bool MotionEffect::supported()
 {
     return OffscreenEffect::supported() && effects->animationsSupported();
@@ -271,6 +330,8 @@ MotionEffect::MotionEffect()
             .nowRadii = m_shader->uniformLocation("nowRadii"),
             .before = m_shader->uniformLocation("beforeFrame"),
             .beforeRadii = m_shader->uniformLocation("beforeRadii"),
+            .title = m_shader->uniformLocation("title"),
+            .pinned = m_shader->uniformLocation("pinned"),
             .fade = m_shader->uniformLocation("fade"),
         };
         ShaderBinder binder(m_shader.get());
@@ -329,7 +390,12 @@ void MotionEffect::watch(EffectWindow *w)
         }
     };
     connect(w, &EffectWindow::windowMaximizedStateAboutToChange, this, resizing);
-    connect(w->window(), &Window::requestedTileChanged, this, resizing);
+    // requestedTileChanged is too late for X11 and for a tile of the same size: they have moved by then
+    connect(w->window(), &Window::frameGeometryAboutToChange, this, [w, resizing] {
+        if (w->window()->requestedTile() != w->window()->tile()) {
+            resizing();
+        }
+    });
 }
 
 void MotionEffect::added(EffectWindow *w)
@@ -419,7 +485,7 @@ void MotionEffect::geometryChanged(EffectWindow *w, const RectF &old)
         }
         return;
     }
-    if (!resizing.empty() && old.size() != home.size()) {
+    if (!resizing.empty() && old != home) {
         const bool back = home.width() * home.height() < old.width() * old.height();
         Animation &animation = animate(w, Animation::Resize, back, old, home);
         animation.before = resizing.mapped();
@@ -601,6 +667,7 @@ std::shared_ptr<Snapshot> MotionEffect::capture(EffectWindow *w)
     snapshot->texture->setWrapMode(GL_CLAMP_TO_EDGE);
     snapshot->frame = frame.translated(-all.topLeft()).scaled(scale);
     snapshot->radii = cornerRadii(w);
+    snapshot->title = titleBar(w);
 
     GLFramebuffer framebuffer(snapshot->texture.get());
     if (!framebuffer.valid()) {
@@ -803,7 +870,11 @@ void MotionEffect::apply(EffectWindow *w, int, WindowPaintData &data, WindowQuad
         m_shader->setUniform(m_uniform.nowRadii, cornerRadii(w));
         m_shader->setUniform(m_uniform.before, QVector4D(before.frame.x(), before.frame.y(), before.frame.width(), before.frame.height()));
         m_shader->setUniform(m_uniform.beforeRadii, before.radii);
-        m_shader->setUniform(m_uniform.fade, float(animation.shown.position));
+        const float title = titleBar(w), way = std::clamp(animation.shown.position, 0.0, 1.0);
+        m_shader->setUniform(m_uniform.title, QVector4D(title, before.title, std::lerp(before.title, title, way), Hairline * scale));
+        m_shader->setUniform(m_uniform.pinned, QVector4D(BarEnd, Edge, ToolBar, SoftEnd) * scale);
+        const double fade = std::clamp((way - FadeFrom) / (FadeTo - FadeFrom), 0.0, 1.0);
+        m_shader->setUniform(m_uniform.fade, float(fade * fade * (3 - 2 * fade)));
         glActiveTexture(GL_TEXTURE0 + SnapshotUnit);
         before.texture->bind();
         glActiveTexture(GL_TEXTURE0);

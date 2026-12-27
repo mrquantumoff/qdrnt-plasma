@@ -50,6 +50,22 @@ edge. On the way back the other axis leads.
 - A surface without an origin fades in place.
 - A popup that is opened again while it closes goes on from where it is.
 
+## A window that gets a new size
+
+Tokamak lays the app out again in every frame, which an effect cannot do. A window
+that is maximized, restored or tiled shows a picture of its old size and the new
+one instead, neither of them scaled, laid out for the size it has on the way:
+
+- The ends of the title bar and of a 44 px toolbar (160 px), the scroll bar (14 px)
+  and the outline go with the edges they belong to, the title stays centred. Below the
+  title bar, whose height goes from the old one to the new one, both begin at the
+  same place at the left, so a sidebar and a toolbar do not change at all.
+- The old picture fades into the new one between 10 % and 75 % of the way. Where only
+  one of them has something, that one is seen; it ends in 32 px, without its outline.
+- The corners go from the old radius to the new one.
+
+A tile of the same size only moves.
+
 ## Views and lists
 
 - A new view comes from the right going deeper and from the left going back.
