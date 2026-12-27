@@ -31,7 +31,7 @@ Window buttons stay KDE: Breeze's layout and glyphs, on the right.
 1. **Three materials.**
    - *Frost*: the desktop shell and short-lived popups (panel, dock, menus,
      combo popups, tooltips, OSDs), and window chrome (titlebar, toolbar,
-     sidebar, window background). A strong, vivid blur under a 90 % tint.
+     sidebar, window background). A strong, vivid blur under a 75 % tint.
    - *Cards*: lists and settings groups. A 45 % layer over the frosted window,
      so they are darker than it but still let its colour through.
    - *Matte*: what you type in (editors, text fields). Opaque.
@@ -43,7 +43,7 @@ Window buttons stay KDE: Breeze's layout and glyphs, on the right.
    destructive, whatever the wallpaper. Only the accent moves.
 4. **Pills and concentric corners.** Controls are fully rounded. Containers use
    radius = child radius + padding, so their corners line up.
-5. **Readability wins over prettiness.** The frost tint is dense on every wallpaper.
+5. **Readability wins over prettiness.** The frost tint is the same on every wallpaper, and most of what you see.
    Text on the accent is white unless it would fall under 4.5:1 contrast.
 6. **Things move like objects.** A highlight, knob or pill travels to its new
    place on a damped spring and overshoots slightly. It never fades out here
@@ -66,8 +66,8 @@ same steps.
 | Token | Value | Used for |
 |---|---|---|
 | `base` | hsl(*h*, 0.55·min(*s*, 0.5), 10 %) | Darkest neutral |
-| `glass` | hsl(*h*, same, 14 %) at 90 % | Panel, dock, menus, tooltips, OSDs |
-| `window` | hsl(*h*, same, 14 %) at 90 % | Frosted: window background, titlebar, toolbar, sidebar |
+| `glass` | hsl(*h*, same, 14 %) at 75 % | Panel, dock, menus, tooltips, OSDs |
+| `window` | hsl(*h*, same, 14 %) at 75 % | Frosted: window background, titlebar, toolbar, sidebar |
 | `group` | hsl(*h*, same, 10.5 %), 45 % over a frosted window | Cards and settings groups |
 | `matte-control` | hsl(*h*, 0.8 × same, 20 %), opaque | Matte: text fields, search, breadcrumbs |
 | `surface` | hsl(*h*, same, 10 %), 45 % over a frosted window, opaque in editors | Lists, editors |

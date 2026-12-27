@@ -17,7 +17,7 @@ FALLBACK_SAT = 0.83
 ACCENT_L = 0.48
 # Frost: the tint over the blurred backdrop. The rest of the recipe (blur,
 # saturation, contrast, brightness) is KWin's, see README.
-FROST_A = 0.90
+FROST_A = 0.75
 
 
 def sample(path: pathlib.Path, size: int = 64) -> list[tuple[float, float, float]]:

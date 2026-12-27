@@ -85,7 +85,7 @@ sudo cmake --install build
 
 Popups, panels, title bars, toolbars and windows are *frost*, after
 [Tokamak](https://nicco.love/tokamak/design/)'s material of that name: a 27 px
-blur, saturation 215 %, contrast 128 %, brightness 96 %, and a 90 % tint of the
+blur, saturation 215 %, contrast 128 %, brightness 96 %, and a 75 % tint of the
 wallpaper's hue on top. KWin does the first four. With Better Blur DX, set this
 in the `[Effect-better-blur-dx]` group of `~/.config/kwinrc` (strength 9 is
 27 px on a screen at 100 %; use 10 from 150 %):

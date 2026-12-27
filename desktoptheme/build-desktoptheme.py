@@ -7,7 +7,7 @@ qdrnt-adapt writes. Only the glass opacity is baked into the SVGs; pass
 --glass to regenerate with another one (qdrnt-adapt does, into the user's
 data folder).
 
-    build-desktoptheme.py OUT_DIR [--glass 0.90]
+    build-desktoptheme.py OUT_DIR [--glass 0.75]
 """
 
 from __future__ import annotations
@@ -532,7 +532,7 @@ def build(out: pathlib.Path, glass: float) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out", type=pathlib.Path)
-    ap.add_argument("--glass", type=float, default=0.90, help="frost opacity, 0-1 (default 0.90)")
+    ap.add_argument("--glass", type=float, default=0.75, help="frost opacity, 0-1 (default 0.75)")
     a = ap.parse_args()
     build(a.out, max(0.3, min(1.0, a.glass)))
 
