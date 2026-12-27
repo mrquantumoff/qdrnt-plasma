@@ -24,6 +24,7 @@
 #include <QFocusFrame>
 #include <QHash>
 #include <QIcon>
+#include <QGraphicsView>
 #include <QMdiSubWindow>
 #include <QStyleOption>
 #include <QWidget>
@@ -275,6 +276,7 @@ private:
     bool drawPanelScrollAreaCornerPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawPanelMenuPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawPanelTipLabelPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
+    bool drawPanelItemViewRowPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawPanelItemViewItemPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawIndicatorCheckBoxPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
     bool drawIndicatorRadioButtonPrimitive(const QStyleOption *, QPainter *, const QWidget *) const;
@@ -385,8 +387,14 @@ private:
     //* qdrnt: a card's fill, see-through when its window is frosted
     static QColor cardColor(QColor, const QWidget *);
 
+    //* true if the view fills nothing itself, so that the frosted window shows behind its contents
+    static bool showsFrost(const QAbstractScrollArea *);
+
     //* qdrnt: make a top-level main window or dialog frosted (translucent, blurred behind)
     void polishFrostedWindow(QWidget *);
+
+    //* see-through alternating rows in Dolphin's lists
+    void tintFileRows(QGraphicsView *view) const;
 
     //* qdrnt: true if the widget is a frosted top-level window
     static bool isFrostedWindow(const QWidget *);
