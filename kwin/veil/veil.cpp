@@ -281,6 +281,9 @@ VeilEffect::VeilEffect()
     connect(effects, &EffectsHandler::windowClosed, this, &VeilEffect::update);
     connect(effects, &EffectsHandler::windowDeleted, this, [this](EffectWindow *w) {
         effects->makeOpenGLContextCurrent();
+        // Without its veil the window is smaller. KWin crashes when it tells that to an effect that is just being
+        // unloaded and was the last to hold the window.
+        disconnect(w, &EffectWindow::windowExpandedGeometryChanged, nullptr, nullptr);
         m_veils.erase(w);
     });
     connect(effects, &EffectsHandler::windowActivated, this, &VeilEffect::update);
