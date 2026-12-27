@@ -219,6 +219,21 @@ void ItemMover::leave(QQuickItem *item)
     way.presence.setTime(LeaveTime * _speed);
 }
 
+void ItemMover::dip(QQuickItem *item)
+{
+    Way &way = this->way(item);
+    way.kind = Way::Header;
+    way.presence.jump(0);
+    way.presence.target = 1;
+    way.presence.setTime(MoveTime * _speed);
+}
+
+QPointF ItemMover::offset(QQuickItem *item) const
+{
+    const auto it = _ways.find(item);
+    return it == _ways.end() ? QPointF() : QPointF(it->second.x.position, it->second.y.position);
+}
+
 void ItemMover::restore(QQuickItem *item)
 {
     const auto it = _ways.find(item);
@@ -312,6 +327,10 @@ void ItemMover::show(Way &way)
         way.item->setOpacity(way.leaving ? std::min(opacity, way.item->opacity()) : opacity);
         return;
     }
+    if (way.kind == Way::Header) {
+        way.item->setOpacity(way.opacity * std::abs(1 - 2 * way.presence.position));
+        return;
+    }
 
     way.shift->set({way.x.position, way.y.position});
     if (way.card) {
@@ -326,7 +345,7 @@ void ItemMover::show(Way &way)
 
 void ItemMover::land(Way &way)
 {
-    if (way.kind == Way::Page || way.leaving) {
+    if (way.kind != Way::Row || way.leaving) {
         way.item->setOpacity(way.opacity);
         way.item->setScale(way.scale);
     }
@@ -410,7 +429,7 @@ void SortFollower::remember()
     for (const auto item : items) {
         const int row = rowOf(item);
         if (row >= 0) {
-            _places.append({_model->index(row, 0), item->position()});
+            _places.append({_model->index(row, 0), item->position() + _mover->offset(item), item});
         } else {
             _others.insert(item, item->position());
         }
@@ -436,7 +455,7 @@ void SortFollower::follow()
     int last = 0;
     for (int i = 0; i < count; ++i) {
         for (int j = 0; j < i; ++j) {
-            if (above(_places[j].position, _places[i].position) && length[j] >= length[i]) {
+            if (above(_places[j].seenAt, _places[i].seenAt) && length[j] >= length[i]) {
                 length[i] = length[j] + 1;
                 before[i] = j;
             }
@@ -454,19 +473,35 @@ void SortFollower::follow()
     if (count - length[last] > ItemMover::Few) {
         return;
     }
-    QSet<QQuickItem *> rows;
+    // the same delegate now shows another row
+    for (const auto &place : std::as_const(_places)) {
+        _mover->restore(place.item);
+    }
+    QSet<QQuickItem *> crossed;
+    const auto items = shown();
     for (int i = 0; i < count; ++i) {
-        if (const auto item = _places[i].index.isValid() ? itemAt(_places[i].index.row()) : nullptr) {
-            _mover->travel(item, _places[i].position, item->position(), false, moved[i] ? _card : nullptr);
-            rows.insert(item);
+        const auto item = _places[i].index.isValid() ? itemAt(_places[i].index.row()) : nullptr;
+        if (!item) {
+            continue;
+        }
+        const QPointF from = _places[i].seenAt;
+        const QPointF to = item->position();
+        _mover->travel(item, from, to, false, moved[i] ? _card : nullptr);
+        for (const auto other : items) {
+            if (other->y() + other->height() > std::min(from.y(), to.y()) && other->y() < std::max(from.y(), to.y()) + item->height()) {
+                crossed.insert(other);
+            }
         }
     }
-    // a section header fades in at its new place
-    const auto items = shown();
     for (const auto item : items) {
-        const auto other = _others.constFind(item);
-        if (!rows.contains(item) && rowOf(item) < 0 && (other == _others.cend() || *other != item->position())) {
+        if (rowOf(item) >= 0) {
+            continue;
+        }
+        const auto old = _others.constFind(item);
+        if (old == _others.cend() || *old != item->position()) {
             _mover->enter(item, {});
+        } else if (crossed.contains(item)) {
+            _mover->dip(item);
         }
     }
 }

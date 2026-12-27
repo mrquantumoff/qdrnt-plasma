@@ -72,6 +72,10 @@ public:
     Q_INVOKABLE void leave(QQuickItem *item);
     //* rows that change places because a proxy model sorted anew
     Q_INVOKABLE void follow(QQuickItem *view, QQmlComponent *card);
+    //* something that rows pass over, a section header
+    void dip(QQuickItem *item);
+    //* how far from its place a row is seen
+    QPointF offset(QQuickItem *item) const;
     //* ends whatever the item is doing
     Q_INVOKABLE void restore(QQuickItem *item);
 
@@ -105,13 +109,13 @@ private:
         double length = 0;
         QPointer<QQuickItem> card;
 
-        //* a page's place between -1, 0 (here) and 1, or how far a row has left
+        //* a page's place between -1, 0 (here) and 1, or how far a row has left or a header has dipped
         Motion::Spring presence;
         QPointF side;
         //* header and footer of a page
         std::vector<std::unique_ptr<Shift>> still;
 
-        enum { Row, Page } kind = Row;
+        enum { Row, Page, Header } kind = Row;
         bool leaving = false;
         bool moved = false;
         double age = 0;
@@ -201,7 +205,8 @@ private:
 
     struct Place {
         QPersistentModelIndex index;
-        QPointF position;
+        QPointF seenAt;
+        QQuickItem *item;
     };
     QQuickItem *_view;
     ItemMover *_mover;
