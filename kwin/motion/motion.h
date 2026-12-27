@@ -99,7 +99,7 @@ private:
     void geometryChanged(EffectWindow *w, const RectF &old);
 
     //* moves w between its place and its origin, or fades it if there is none
-    Animation &show(EffectWindow *w, const std::optional<RectF> &origin, bool back);
+    Animation &show(EffectWindow *w, std::optional<RectF> origin, bool back);
     Animation &slide(EffectWindow *w, bool back);
     Animation &animate(EffectWindow *w, Animation::Kind kind, bool back, const RectF &from, const RectF &to);
     void aim(EffectWindow *w, Animation &animation, const RectF &to);

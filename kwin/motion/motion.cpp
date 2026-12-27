@@ -19,6 +19,8 @@
 
 #include <QVarLengthArray>
 
+#include <algorithm>
+
 #include <epoxy/gl.h>
 
 using namespace std::chrono_literals;
@@ -32,8 +34,9 @@ static constexpr double WindowWidth = 28;
 //* a surface barely wider than its origin still has to look like it grows
 static constexpr double LargestStart = 0.5;
 
-//* logical px at the edges that stay whole while a surface is cropped: the corners of a window
-static constexpr double LargestCorner = 22;
+//* logical px at the edges that stay whole while a surface is cropped: the corners of the style
+static constexpr double Corner = 20;
+static constexpr double ToolTipCorner = 12;
 
 //* clear of the units a window's own planes are bound to
 static constexpr int SnapshotUnit = 7;
@@ -181,6 +184,12 @@ static bool isAnimated(const EffectWindow *w)
         && !(name.contains(QLatin1String("spectacle")) && w->tag() == QLatin1String("region-editor"));
 }
 
+static bool onSidePanel(const RectF &origin)
+{
+    const EffectWindow *panel = Origins::panelAt(origin.center());
+    return panel && panel->height() > panel->width();
+}
+
 //* the small copy of the surface at its origin
 static RectF startOf(const EffectWindow *w, const RectF &origin)
 {
@@ -193,14 +202,12 @@ static RectF startOf(const EffectWindow *w, const RectF &origin)
     if (isTopLevel(w)) {
         // touches the panel in the middle of the task
         const QSizeF size = copy(WindowWidth);
-        const EffectWindow *panel = Origins::panelAt(origin.center());
-        const RectF bar = panel ? panel->frameGeometry() : origin;
         const RectF screen = w->screen()->geometryF();
         QPointF at = origin.center() - QPointF(size.width() / 2, size.height() / 2);
-        if (bar.width() >= bar.height()) {
-            at.setY(bar.center().y() > screen.center().y() ? bar.top() - size.height() : bar.bottom());
+        if (onSidePanel(origin)) {
+            at.setX(origin.center().x() > screen.center().x() ? origin.left() - size.width() : origin.right());
         } else {
-            at.setX(bar.center().x() > screen.center().x() ? bar.left() - size.width() : bar.right());
+            at.setY(origin.center().y() > screen.center().y() ? origin.top() - size.height() : origin.bottom());
         }
         return RectF(at, size);
     }
@@ -211,7 +218,7 @@ static RectF startOf(const EffectWindow *w, const RectF &origin)
     const bool atLeft = std::abs(home.left() - origin.center().x()) <= std::abs(home.right() - origin.center().x());
     const bool atTop = std::abs(home.top() - origin.center().y()) <= std::abs(home.bottom() - origin.center().y());
 
-    if (w->isPopupWindow() && (beside > along || origin.size().width() < 4)) {
+    if (origin.width() < 4 || (beside > along && w->window()->hasPopupGrab())) {
         // a context menu or a submenu: from its corner
         const QSizeF size = copy(MenuWidth);
         return RectF(QPointF(atLeft ? home.left() : home.right() - size.width(), atTop ? home.top() : home.bottom() - size.height()), size);
@@ -416,21 +423,34 @@ void MotionEffect::setOrigin(EffectWindow *w, const RectF &origin)
     w->setData(OriginRectRole, QVariant::fromValue(QRectF(origin)));
 }
 
-Animation &MotionEffect::show(EffectWindow *w, const std::optional<RectF> &origin, bool back)
+Animation &MotionEffect::show(EffectWindow *w, std::optional<RectF> origin, bool back)
 {
     const RectF home = w->frameGeometry();
+    if (const auto it = m_animations.find(w); !origin && it != m_animations.end() && it->second.kind == Animation::Grow) {
+        origin = it->second.origin; // closed while it was on its way
+    }
     if (!origin) {
         return animate(w, Animation::Fade, back, home, home);
     }
+    // a popup opened again while the last one still closes is a new window: it goes on from there
+    const auto last = back ? m_animations.end() : std::ranges::find_if(m_animations, [&](const auto &other) {
+        return other.first->isDeleted() && other.first->pid() == w->pid() && other.second.kind == Animation::Grow && other.second.origin == origin;
+    });
     const RectF start = startOf(w, *origin);
-    const EffectWindow *panel = Origins::panelAt(origin->center());
-    const bool sideways = panel && panel->height() > panel->width();
+    const bool sideways = onSidePanel(*origin);
     Animation &animation = animate(w, Animation::Grow, back, back ? home : start, back ? start : home);
     animation.origin = origin;
-    if (animation.sideways != sideways) {
-        animation.sideways = sideways;
-        aim(w, animation, back ? start : home);
+    animation.sideways = sideways;
+    if (last != m_animations.end()) {
+        animation.left = last->second.left;
+        animation.right = last->second.right;
+        animation.top = last->second.top;
+        animation.bottom = last->second.bottom;
+        animation.shown = last->second.shown;
+        animation.shown.target = 1;
+        finish(last->first);
     }
+    aim(w, animation, back ? start : home);
     return animation;
 }
 
@@ -464,6 +484,9 @@ Animation &MotionEffect::animate(EffectWindow *w, Animation::Kind kind, bool bac
         w->setData(WindowForceBackgroundContrastRole, true);
     } else if (animation.kind != kind) {
         const double opacity = animation.opacity();
+        if (kind == Animation::Fade) {
+            animation.jump(to);
+        }
         animation.shown.jump(kind == Animation::Grow && opacity < 1 ? opacity / 2 : opacity);
     }
     if (scaled) {
@@ -672,10 +695,10 @@ struct Cuts {
  * out next to the edges and not at them, so that these keep their outline and
  * corners; pin says how much of it on the near side, 0 to 1.
  */
-static Cuts cut(double before, double frame, double after, double scale, double shadowScale, double visible, double pin)
+static Cuts cut(double before, double frame, double after, double scale, double shadowScale, double visible, double pin, double corner)
 {
     const double cropped = std::max(frame - visible, 0.0);
-    const double edge = std::min(LargestCorner, visible / 3);
+    const double edge = std::min(corner, visible / 3);
     const double stretch = frame / visible;
     const double left = cropped * pin;
 
@@ -710,8 +733,9 @@ void MotionEffect::apply(EffectWindow *w, int, WindowPaintData &data, WindowQuad
         pinY = std::clamp(pin.y() / frame.height(), 0.0, 1.0);
     }
     const double shadow = std::min(1.0, std::sqrt(sx * sy));
-    const Cuts x = cut(frame.left() - all.left(), frame.width(), all.right() - frame.right(), sx, shadow, visibleX, pinX);
-    const Cuts y = cut(frame.top() - all.top(), frame.height(), all.bottom() - frame.bottom(), sy, shadow, visibleY, pinY);
+    const double corner = w->isTooltip() || (w->isPopupWindow() && !w->window()->hasPopupGrab()) ? ToolTipCorner : Corner;
+    const Cuts x = cut(frame.left() - all.left(), frame.width(), all.right() - frame.right(), sx, shadow, visibleX, pinX, corner);
+    const Cuts y = cut(frame.top() - all.top(), frame.height(), all.bottom() - frame.bottom(), sy, shadow, visibleY, pinY, corner);
     quads.clear();
     for (int row = 0; row < y.from.size(); row++) {
         for (int column = 0; column < x.from.size(); column++) {

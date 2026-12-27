@@ -77,10 +77,9 @@ std::optional<RectF> Origins::told(EffectWindow *w)
     if (Clock::now() - told.time > 1s) {
         return {};
     }
-    // Plasma knows where its windows are, other programs don't
-    if (w->isPopupWindow()) {
-        const EffectWindow *parent = w->transientFor();
-        return parent ? std::optional(told.rect.translated(parent->clientGeometry().topLeft())) : std::nullopt;
+    // Plasma knows where its windows are, other programs only know their widgets
+    if (const EffectWindow *parent = w->transientFor(); parent && m_popups.value(w->surface())) {
+        return told.rect.translated(parent->clientGeometry().topLeft());
     }
     return told.rect;
 }
@@ -135,7 +134,7 @@ std::optional<RectF> Origins::pressed(std::chrono::milliseconds within)
 
 std::optional<RectF> Origins::find(EffectWindow *w)
 {
-    if (w->isPopupWindow()) {
+    if (m_popups.value(w->surface()) || (w->isX11Client() && w->isPopupWindow())) {
         // a menu's own anchor is exact, a tooltip's is the pointer
         if (!w->window()->hasPopupGrab()) {
             if (const auto rect = told(w)) {
@@ -145,7 +144,7 @@ std::optional<RectF> Origins::find(EffectWindow *w)
         if (const auto rect = anchor(w)) {
             return rect;
         }
-        return w->isX11Client() ? std::optional(RectF(effects->cursorPos(), QSizeF(1, 1))) : std::nullopt;
+        return RectF(effects->cursorPos(), QSizeF(1, 1));
     }
     if (w->isTooltip() || w->isAppletPopup()) {
         if (const auto rect = told(w)) {
