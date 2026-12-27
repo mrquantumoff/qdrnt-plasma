@@ -206,6 +206,29 @@ static Veil::Shape scaled(const Veil::Shape &shape, qreal scale)
     return {rect, radius};
 }
 
+//* With what sticks out of it towards the popup: the dock draws its magnified icons on a subsurface.
+static RectF panelRect(const EffectWindow *panel, const RectF &popup)
+{
+    const RectF frame = panel->frameGeometry();
+    const SurfaceItem *surface = panel->windowItem()->surfaceItem();
+    if (!surface) {
+        return frame;
+    }
+    RectF all = frame | surface->mapToScene(surface->boundingRect());
+    if (popup.bottom() <= frame.top()) {
+        all.setTop(std::max(all.top(), popup.bottom()));
+    } else if (popup.top() >= frame.bottom()) {
+        all.setBottom(std::min(all.bottom(), popup.top()));
+    } else if (popup.right() <= frame.left()) {
+        all.setLeft(std::max(all.left(), popup.right()));
+    } else if (popup.left() >= frame.right()) {
+        all.setRight(std::min(all.right(), popup.left()));
+    } else {
+        return frame;
+    }
+    return all;
+}
+
 //* a new one is a bit larger, so that a surface that grows doesn't need one per frame
 bool Veil::Buffer::ensure(GLenum format, const QSize &size)
 {
@@ -447,7 +470,9 @@ void VeilEffect::place(EffectWindow *w, Veil &veil)
                 && std::none_of(it + 1, below.end(), [&](const EffectWindow *other) {
                        return canCarry(other) && !other->window()->tile() && other->frameGeometry().intersects(rect);
                    });
-            if ((*it)->isDock() || beside) {
+            if ((*it)->isDock()) {
+                veil.sharp.append(panelRect(*it, veil.surface.rect));
+            } else if (beside) {
                 veil.sharp.append(rect);
             }
         }
