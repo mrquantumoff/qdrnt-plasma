@@ -699,6 +699,13 @@ void ContentMotion::adopt(QQuickItem *item, Kind kind)
             }
         }
         create(u"ListMotion"_s, item, {{u"stock"_s, stock}});
+
+        if (file.contains("/plasma/kickoff/"_L1)) {
+            const auto kickoff = qmlContext(item)->contextProperty(u"kickoff"_s).value<QObject *>();
+            if (const auto source = kickoff ? kickoff->property("dragSource") : QVariant(); source.isValid()) {
+                create(u"KickoffMotion"_s, item, {{u"dragSource"_s, source}});
+            }
+        }
         return;
     }
 
