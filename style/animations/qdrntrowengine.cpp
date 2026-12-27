@@ -240,10 +240,11 @@ void RowData::paint(QPainter *painter, const QPixmap &rows, const QPoint &at)
     painter->setOpacity(1);
     // what is between two rows, a heading perhaps, belongs to the lower one
     const auto strip = [&](qreal top, qreal bottom, qreal away) {
-        // whole pixels of the screen, so that the text stays sharp
-        const qreal y = std::round((top + away) * ratio) / ratio;
-        const QSizeF size(viewport->width(), bottom - top);
-        painter->drawPixmap(QRectF(QPointF(0, y), size), rows, QRectF((QPointF(0, top) - at) * ratio, size * ratio));
+        // whole pixels of the screen, so that the text stays sharp and a row at rest is where it was
+        const int y = qRound((top + away) * ratio);
+        const int height = qRound((bottom + away) * ratio) - y;
+        const qreal width = viewport->width() * ratio;
+        painter->drawPixmap(QRectF(0, y / ratio, width / ratio, height / ratio), rows, QRectF(-at.x() * ratio, qRound(top * ratio) - at.y() * ratio, width, height));
     };
     int top = 0;
     for (const Row &row : _rows) {

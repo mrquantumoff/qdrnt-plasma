@@ -5,16 +5,21 @@
 #include "qdrntdolphinmotion.h"
 
 #include "qdrntframeclock.h"
+#include "qdrntlastframe.h"
 #include "qdrntspring.h"
 #include "qdrntviewchange.h"
 
 #include <QAbstractScrollArea>
 #include <QApplication>
+#include <QChildEvent>
+#include <QComboBox>
 #include <QElapsedTimer>
 #include <QGraphicsPixmapItem>
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QGraphicsWidget>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPointer>
 #include <QUrl>
 
@@ -244,10 +249,143 @@ private:
     qreal _age = 0;
 };
 
+//* what a breadcrumb bar showed before its folder changed, on its way out
+/**
+It lies on the bar and lets more and more of the new crumbs through. What is the same in
+both stays as it is.
+*/
+class OldCrumbs : public QWidget
+{
+public:
+    explicit OldCrumbs(QWidget *bar)
+        : QWidget(bar)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setAttribute(Qt::WA_NoSystemBackground);
+        setFocusPolicy(Qt::NoFocus);
+    }
+
+    QPixmap picture;
+    qreal opacity = 1;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        // the picture has the window around the pill in it, which may be see-through
+        QPainterPath pill;
+        pill.addRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), height() / 2.0 - 1, height() / 2.0 - 1);
+        painter.setClipPath(pill);
+        painter.setOpacity(opacity);
+        painter.drawPixmap(0, 0, picture);
+    }
+};
+
+//* a breadcrumb bar whose folder changes: the crumbs that are not in both fade
+class CrumbMotion : public QObject
+{
+    Q_OBJECT
+
+public:
+    CrumbMotion(DolphinMotion *engine, QWidget *bar)
+        : QObject(engine)
+        , _engine(engine)
+        , _bar(bar)
+        , _clock(nullptr, [this](qreal ms) {
+            advance(ms);
+        })
+    {
+        connect(bar, &QObject::destroyed, this, &QObject::deleteLater);
+        connect(bar, SIGNAL(urlAboutToBeChanged(QUrl)), this, SLOT(aboutToChange()));
+        connect(bar, SIGNAL(urlChanged(QUrl)), this, SLOT(changed()));
+        bar->installEventFilter(this);
+    }
+
+    ~CrumbMotion() override
+    {
+        finish();
+    }
+
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        // the bar makes its new crumbs after it has told of the change, and they would lie on top;
+        // this comes before the next frame
+        if (event->type() == QEvent::ChildAdded && _old && static_cast<QChildEvent *>(event)->child() != _old) {
+            QMetaObject::invokeMethod(
+                this,
+                [this] {
+                    if (_old) {
+                        _old->raise();
+                    }
+                },
+                Qt::QueuedConnection);
+        }
+        return QObject::eventFilter(object, event);
+    }
+
+private Q_SLOTS:
+    void aboutToChange()
+    {
+        const auto editor = _bar->findChild<QComboBox *>();
+        if (!_engine->enabled() || !_bar->isVisible() || (editor && editor->isVisible())) {
+            return;
+        }
+        // in the middle of a change this has what is left of the older crumbs in it
+        _before = lastFrame(_bar, _bar->rect());
+        // the change follows at once or not at all
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                _before = QPixmap();
+            },
+            Qt::QueuedConnection);
+    }
+
+    void changed()
+    {
+        finish();
+        if (_before.isNull()) {
+            return;
+        }
+        _old = new OldCrumbs(_bar);
+        _old->picture = std::exchange(_before, QPixmap());
+        _old->setGeometry(_bar->rect());
+        _old->show();
+        _left = {.offset = 1};
+        _clock.start(_bar, _engine->duration() / Spring::Move);
+    }
+
+private:
+    void advance(qreal ms)
+    {
+        _left.advance(ms, Spring::Move);
+        if (!_old || _old->size() != _bar->size() || _left.resting(0.004)) {
+            finish();
+            return;
+        }
+        _old->opacity = _left.offset;
+        _old->update();
+    }
+
+    void finish()
+    {
+        _clock.stop();
+        delete _old;
+    }
+
+    const DolphinMotion *_engine;
+    QPointer<QWidget> _bar;
+    FrameClock _clock;
+    QPixmap _before;
+    QPointer<OldCrumbs> _old;
+    //* from 1 to 0
+    Spring::Motion _left;
+};
+
 //* the files of one view
 /**
-Dolphin moves and fades them itself, along curves of its own. What is left to a
-style is a transform on top, which makes up the difference to the spring.
+Dolphin moves and fades them itself, along curves of its own. A transform on top makes
+up the difference to the spring, and the opacity is set again each time Dolphin does.
 */
 class FileMotion : public QObject
 {
@@ -293,6 +431,7 @@ private Q_SLOTS:
             // Dolphin's animation ticks on its own, also after ours
             connect(widget, &QGraphicsWidget::xChanged, this, &FileMotion::moved, Qt::UniqueConnection);
             connect(widget, &QGraphicsWidget::yChanged, this, &FileMotion::moved, Qt::UniqueConnection);
+            connect(widget, &QGraphicsWidget::opacityChanged, this, &FileMotion::moved, Qt::UniqueConnection);
         }
         move.isOver = false;
         if (type == Deleting) {
@@ -317,9 +456,10 @@ private Q_SLOTS:
         }
         it->isOver = true;
         if (type == Deleting) {
-            // Dolphin uses it again for another file
-            reset(*it);
+            // Dolphin uses it again for another file, and may have made it ready for that already
+            const Move move = *it;
             _moves.erase(it);
+            reset(move);
         }
     }
 
@@ -371,6 +511,9 @@ private:
     static void reset(const Move &move)
     {
         if (move.widget) {
+            if (move.gone >= 0) {
+                move.widget->setOpacity(1);
+            }
             move.widget->setTransform({});
         }
     }
@@ -381,8 +524,10 @@ private:
         QTransform transform = QTransform::fromTranslate(off.x(), off.y());
         if (move.gone >= 0) {
             const QPointF centre = move.widget->boundingRect().center();
-            const qreal scale = 1 - (1 - Spring::LeaveScale) * Spring::progress(move.gone / Spring::Leave);
+            const qreal progress = Spring::progress(move.gone / Spring::Leave);
+            const qreal scale = 1 - (1 - Spring::LeaveScale) * progress;
             transform.translate(centre.x(), centre.y()).scale(scale, scale).translate(-centre.x(), -centre.y());
+            move.widget->setOpacity(1 - progress);
         }
         move.widget->setTransform(transform);
     }
@@ -393,11 +538,23 @@ private:
             Move &move = *it;
             if (move.gone >= 0) {
                 move.gone += ms;
-            } else if (move.wait > 0 && (move.wait -= ms) <= 0) {
-                move.turn();
             }
-            move.x.advance(ms, Spring::Move);
-            move.y.advance(ms, Spring::Move);
+            const auto go = [&move](qreal ms) {
+                move.x.advance(ms, Spring::Move);
+                move.y.advance(ms, Spring::Move);
+            };
+            if (move.wait > ms) {
+                move.wait -= ms;
+                go(ms);
+            } else {
+                const qreal before = std::max(0.0, move.wait);
+                go(before);
+                if (move.wait > 0) {
+                    move.wait = 0;
+                    move.turn();
+                }
+                go(ms - before);
+            }
 
             const bool rests = move.gone < 0 && move.wait <= 0 && move.isOver && move.x.resting(0.1) && move.y.resting(0.1);
             if (!move.widget || move.isLost() || rests) {
@@ -419,6 +576,16 @@ private:
     QHash<QGraphicsWidget *, Move> _moves;
     QElapsedTimer _sinceDeletion;
 };
+
+void DolphinMotion::registerBreadcrumb(QWidget *bar)
+{
+    if (_areas.contains(bar)) {
+        return;
+    }
+    _areas.insert(bar);
+    connect(bar, &QObject::destroyed, this, &DolphinMotion::unregisterWidget);
+    new CrumbMotion(this, bar);
+}
 
 void DolphinMotion::registerWidget(QAbstractScrollArea *area)
 {
