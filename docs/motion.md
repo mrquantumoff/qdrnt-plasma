@@ -1,0 +1,71 @@
+# Motion and the veil
+
+The rules of [Tokamak](https://nicco.love/tokamak/design/#motion), with the
+numbers measured from its 60 fps clips. Times are for an animation speed factor
+of 1; System Settings' animation speed scales all of them, and *Instant* turns
+them off.
+
+## Springs and fades
+
+Things that move or change size are critically damped springs: they never pass
+their target. `s(t) = 1 - (1 + ωt)·e^(-ωt)`, and a time below is the time to
+99 % of the way, so `ω = 6.638 / T`. A new target keeps the position and the
+speed. The time belongs to the transition, not to what is left of the way.
+
+| Transition | Out | Back |
+|---|---|---|
+| Popup, menu, tooltip | 240 ms | 160 ms |
+| Window: open, restore from the panel, maximize | 300 ms | 240 ms |
+| Anything that moves inside a window or popup | 240 ms | 240 ms |
+| An item that leaves a list | | 160 ms |
+| The whole screen: overview, virtual desktops | 350 ms | 350 ms |
+
+Colour and opacity alone are linear fades: 120 ms for hover, focus and a surface
+that appears in place, 50 ms for a press, 80 ms for a surface that goes in place.
+
+## Arcs
+
+When both axes change, one leads and takes 60 % of the time: the vertical one,
+or the horizontal one for a surface that belongs to a panel at the left or right
+edge. On the way back the other axis leads.
+
+## Origin
+
+- The start is a small copy of the surface, as wide as its origin, with the
+  surface's proportions. A popup or tooltip starts with the edge that faces its
+  origin already in place, centred on the origin. A window starts touching the
+  panel, centred on its task, 28 px wide. A menu starts with its corner at the
+  pointer, 24 px wide.
+- Opacity is `min(1, 2p)`, p being the vertical spring's progress, both ways.
+- With `rx`, `ry` the current size over the final one, the content is squeezed to
+  `sqrt(rx·ry)` on the narrower axis and the rest is cropped, pinned at the
+  origin's centre. The other axis is only scaled.
+- A surface without an origin fades in place.
+
+## Views and lists
+
+- A new view comes from the right going deeper and from the left going back.
+  Both move 72 px on one spring p. The old one's opacity is `1 - 1.5p`, the new
+  one's `1.5p - 0.5`. What both views share stays still; titles and buttons that
+  differ only fade.
+- An item that leaves shrinks to 94 % and fades on its spring; the others start to
+  close the gap 90 ms after it began.
+- An item that changes place travels above the others on an opaque surface with a
+  1 px hairline and a `0 2px 8px` shadow at 14 %, not scaled; the others make room
+  at the same time.
+
+## Gestures
+
+The content follows the fingers. In the overview the vertical progress is
+`1 - (1 - x)^(5/3)`, x being the horizontal one: the arc again. When the fingers
+lift, the springs go on at their speed. The transition completes past 25 %, or
+at any distance if the fingers would have covered the whole way in one second.
+
+## Veil
+
+Around the active window, an open popup or menu, KRunner (200 px) and a tooltip
+(110 px), what lies behind is blurred by 2 px and desaturated to 88 % right next to
+the surface, falling to nothing at the reach: `σ(d) = 2·(1 - d/R)` px and
+saturation `0.88^((1 - d/R)²)`. A dialog veils its whole parent window. The panel,
+windows tiled beside the active one, and what a menu or tooltip belongs to stay
+sharp.
