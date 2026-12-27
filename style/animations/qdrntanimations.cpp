@@ -36,6 +36,7 @@ Animations::Animations()
     _spinBoxEngine = new SpinBoxEngine(this);
     _toolBoxEngine = new ToolBoxEngine(this);
     _slideEngine = new SlideEngine(this);
+    _rowEngine = new RowEngine(this);
 
     registerEngine(_headerViewEngine = new HeaderViewEngine(this));
     registerEngine(_widgetStateEngine = new WidgetStateEngine(this));
@@ -68,7 +69,7 @@ void Animations::setupEngines()
     for (BaseEngine *engine : std::initializer_list<BaseEngine *>{_widgetEnabilityEngine, _comboBoxEngine, _toolButtonEngine, _spinBoxEngine, _toolBoxEngine}) {
         engine->setDuration(fade);
     }
-    for (BaseEngine *engine : std::initializer_list<BaseEngine *>{_slideEngine}) {
+    for (BaseEngine *engine : std::initializer_list<BaseEngine *>{_slideEngine, _rowEngine}) {
         engine->setEnabled(animationsEnabled);
         engine->setDuration(move);
     }
@@ -187,6 +188,7 @@ void Animations::registerWidget(QObject *widget) const
     // lists
     else if (auto itemView = qobject_cast<QAbstractItemView *>(widget)) {
         _inputWidgetEngine->registerWidget(itemView, AnimationHover | AnimationFocus);
+        _rowEngine->registerWidget(itemView);
     }
 
     // tabbar
@@ -199,6 +201,9 @@ void Animations::registerWidget(QObject *widget) const
         if (scrollArea->frameShadow() == QFrame::Sunken && (scrollArea->focusPolicy() & Qt::StrongFocus)) {
             _inputWidgetEngine->registerWidget(scrollArea, AnimationHover | AnimationFocus);
         }
+    }
+
+    if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget)) {
     }
 
     // stacked widgets
@@ -219,6 +224,7 @@ void Animations::unregisterWidget(QObject *widget) const
     _comboBoxEngine->unregisterWidget(widget);
     _busyIndicatorEngine->unregisterWidget(widget);
     _slideEngine->unregisterWidget(widget);
+    _rowEngine->unregisterWidget(widget);
 
     // the following allows some optimization of widget unregistration
     // it assumes that a widget can be registered atmost in one of the

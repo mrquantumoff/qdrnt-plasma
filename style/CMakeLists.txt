@@ -25,6 +25,7 @@ set(qdrnt_PART_SRCS
     animations/qdrntgenericdata.cpp
     animations/qdrntheaderviewdata.cpp
     animations/qdrntheaderviewengine.cpp
+    animations/qdrntrowengine.cpp
     animations/qdrntscrollbardata.cpp
     animations/qdrntscrollbarengine.cpp
     animations/qdrntslideengine.cpp
