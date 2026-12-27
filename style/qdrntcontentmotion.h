@@ -140,6 +140,8 @@ plain Qt Quick ones that take others at run time. This finds the views as they e
 window's scene and gives them docs/motion.md's: StackView, ListView, GridView and Kirigami's
 page row. Behaviors keep what they animate and get its curves. What an application animates
 itself on purpose is left alone: only transitions that come from a style are replaced.
+A view that was given them needs this until it is gone, also when the application is told to
+change its style. So there is one for the application, and not one for each style.
 */
 class ContentMotion : public QObject
 {
@@ -209,7 +211,7 @@ private:
         QQuickItem *item;
     };
     QQuickItem *_view;
-    ItemMover *_mover;
+    QPointer<ItemMover> _mover;
     QQmlComponent *_card;
     QPointer<QAbstractItemModel> _model;
     QList<Place> _places;
