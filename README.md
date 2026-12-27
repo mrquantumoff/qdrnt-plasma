@@ -1,12 +1,17 @@
 # qdrnt-plasma
 
-**qdrnt Glass**: a KDE Plasma 6 theme that takes its colours from your
-wallpaper. Quadrant's pill shapes and emerald/orange accents, on subtle
-frosted glass, with the materials and the motion of
+**qdrnt Glass**: a dark KDE Plasma 6 theme that takes its colours from your
+wallpaper. It has Quadrant's pill shapes, its emerald for buttons that add
+something, red for what deletes, and its emerald-to-orange gradient in progress
+bars. All of that is on subtle frosted glass, with the materials and the motion of
 [Tokamak](https://nicco.love/tokamak/design/). It runs on an unmodified KWin
 and Plasma.
 
-![Concept mockup](docs/concept.png)
+![Dolphin with an open context menu, over the Quadrant Effects page of System Settings, with the top bar and the dock](docs/screenshot.png)
+
+*Version 0.9.1 with its own top bar and dock, and qdrnt Linux's settings: Better Blur DX
+as [below](#frost), and a thin outline from KDE Rounded Corners. The wallpaper is Plasma's
+Elarun, by Nuno Pinheiro (LGPLv3).*
 
 The application style is a native C++ `QStyle` plugin, not a Kvantum theme.
 Qt Widgets apps use it directly; Kirigami/QML apps use it through
@@ -24,7 +29,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin-settings/` | *Quadrant Effects*, the page for these effects in System Settings |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
 | `lookandfeel/` | Global theme *qdrnt Glass*, with an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
-| `adapt/` | `qdrnt-adapt`: derives a colour scheme, frost opacity, Papirus folder colour, a Zed theme and a Konsole colour scheme from the current wallpaper, and re-applies them when it changes |
+| `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Zed theme and a Konsole colour scheme from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout; the one for the KWin effects is in `kwin/` |
 | `docs/` | [The rules of motion and veil](docs/motion.md), the design concept and the generator for its mockup |
 | `tools/` | Breeze importer, offscreen style gallery |
@@ -32,23 +37,34 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 ## How the colours adapt
 
 `qdrnt-adapt --watch` runs as a systemd user service. When the wallpaper
-changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
+changes (an image, or a waywallen / Wallpaper Engine scene), it:
 
 1. picks the wallpaper's dominant hue from a chroma-weighted hue histogram;
 2. writes a full KDE colour scheme: dark neutrals of that hue, an accent at
    `hsl(h, 60–85 %, 48 %)`, fixed emerald/red semantic colours;
-3. writes the frost opacity for menus, popups, title bars and windows;
+3. sets the frost opacity, 75 %, for menus, popups, panels, title bars and windows.
+   This also resets the *Menu* slider on the style's *Transparency* page; to keep your
+   own value, put `Manual=true` in the `[Adaptive]` group of `~/.config/qdrntrc`;
 4. points the `Papirus-qdrnt` icon theme's folders at the nearest Papirus
    colour;
 5. writes a *qdrnt Glass* theme for [Zed](https://zed.dev), if Zed is installed;
 6. writes a *qdrnt Glass* colour scheme for Konsole, if Konsole is installed.
 
 The style, decoration and Plasma style all draw from the colour scheme, so
-everything follows. Without a wallpaper image it falls back to Quadrant blue.
+everything follows. Without a wallpaper image, or with one that has almost no
+colour, it falls back to Quadrant blue.
+
+Three limits for now:
+
+- The desktop's layout has to be *Desktop* (right-click the desktop → Configure Desktop
+  and Wallpaper). With *Folder View*, Plasma's default, the theme stays Quadrant blue.
+- The colours do not change with each slide of a slideshow.
+- In Dolphin, only Home, Documents and the other special folders take the folder colour.
+  Plain folders keep Papirus' blue.
 
 ## Frost
 
-Popups, panels, title bars, toolbars and windows are *frost*, after Tokamak's
+Popups, panels, title bars, toolbars and many windows are *frost*, after Tokamak's
 material of that name: a 27 px blur, saturation 215 %, contrast 128 %,
 brightness 96 %, and a 75 % tint of the wallpaper's hue on top. The style draws the
 tint, KWin does the rest. For these numbers, use the Better Blur DX effect instead
@@ -65,15 +81,22 @@ NoiseStrength=0
 RefractionStrength=0
 ```
 
-Apps that render video, games or GL are excluded (`FrostedWindowsExclude` in
-`~/.config/qdrntrc`).
+Whole windows are frosted in Qt Widgets apps, such as Dolphin and Kate, and in Zed and
+Konsole. Kirigami, GTK and Electron windows are solid, and only their title bar is
+frosted, if KWin draws it. Some apps that render video or GL, such as Krita, Kdenlive,
+OBS and VLC, are excluded by name. The list is `FrostedWindowsExclude` in the `[Style]`
+group of `~/.config/qdrntrc`; your own value replaces the whole list.
+
+Panels are frosted when their opacity is *Translucent*, as in the theme's own layout.
+Plasma's default, *Adaptive*, turns solid when a window touches the panel.
 
 ## Veil
 
 What lies right around the active window, an open popup, KRunner or a
 tooltip is very slightly blurred and loses some colour, and gets clear again further
 away. Panels, windows tiled next to the active one, and the button a popup came
-from stay sharp. Menus and dialogs have no veil of their own unless you turn it on.
+from stay sharp; around a panel's tooltip, only the item it describes does.
+Menus and dialogs have no veil of their own unless you turn it on.
 
 It is subtle on purpose. System Settings → Window Management → *Quadrant Effects*
 has that, and sliders for the blur, the colour that is left and how far it reaches. Without
@@ -85,9 +108,12 @@ Things that move or change size are springs without overshoot, colours and
 opacity are short fades. An animation that is interrupted turns round where it
 is and keeps its speed.
 
-- **Windows and popups** grow out of the task, button or pointer they come from,
-  and go back there. When both directions change, the vertical one leads, so they
-  move in an arc.
+- **Popups, menus and tooltips** grow out of the button, item or pointer they come
+  from, and go back there. So do windows that you open from a panel, minimize or
+  restore; others fade in and out in place. When both directions change, one leads, so
+  they move in an arc.
+- **A window that is maximized, restored or tiled** moves to its new size without being
+  stretched: its buttons, scroll bar and outline go with the edges.
 - **Inside apps and popups**, a new page comes from the right and going back
   brings it from the left. Lists close the gap when an item leaves, folders
   unfold in Dolphin's trees, and
@@ -95,15 +121,15 @@ is and keeps its speed.
   going.
 - **On the touchpad**, desktops and the overview stay under the fingers. Past a
   quarter of the way, or after a flick, they finish at the speed of the fingers.
-- **In the dock**, icons grow towards the pointer (to twice their size; System
-  Settings → Application Style → configure *Qdrnt* → *Dock* has a slider for
-  it), and the dot under a running app stretches into a pill when the app gets
-  focus.
+- **In the dock**, icons grow towards the pointer (to twice their size, and only in a
+  panel at the bottom of the screen; System Settings → Application Style → configure
+  *Qdrnt* → *Dock* has a slider for it), and the dot under a running app stretches into
+  a pill when the app gets focus.
 
 [docs/motion.md](docs/motion.md) has all times and curves. The animation speed in
-System Settings scales all of it, and *Instant* turns it off. Veil, motion and
-gestures can be switched off one by one in System Settings → Window Management →
-*Quadrant Effects*.
+System Settings scales all of it, and *Instant* turns it off. Veil, the motion of
+windows and popups, and the gestures can be switched off one by one in System Settings →
+Window Management → *Quadrant Effects*.
 
 ## Zed
 
@@ -131,6 +157,9 @@ systemctl --user enable --now qdrnt-adapt.service
 plasma-apply-lookandfeel -a org.qdrnt.glass.desktop
 ```
 
+This keeps your panels. For the top bar and dock in the screenshot, add `--resetLayout`
+to the last command. It replaces your whole desktop layout, widgets included.
+
 The first package, `kwin-effects-qdrnt`, has the KWin effects, which are on by
 default; the theme depends on it. Log out and in to load them. While they run, they keep KWin's own
 animations of the same windows and *Dialog Parent* unloaded, so there is nothing to
@@ -140,9 +169,9 @@ login). Do turn off effects from the store that animate windows or popups.
 [qdrnt Linux](https://github.com/mrquantumoff/qdrnt-linux) does all of this, and
 the rebuilds below, on its own.
 
-Other distributions: build with CMake (Qt 6, KF6, KDecoration3,
-extra-cmake-modules, KWin's headers for the effects; at runtime Python 3, `vips`
-and the Papirus icon theme).
+Other distributions: build with CMake (Qt 6.11 or newer with its private headers,
+KF6 6.30 or newer, KDecoration3, extra-cmake-modules and Python 3; for the effects also
+KWin's and Vulkan's headers; at runtime Python 3, `vips` and the Papirus icon theme).
 
 ```sh
 for dir in . kwin; do
@@ -155,9 +184,9 @@ done
 ## Updates
 
 - **KWin:** it only loads effects built for exactly its version, so
-  `kwin-effects-qdrnt` has a release for each. The `[qdrnt]` repo builds it within a
-  day of a new KWin. Without the repo, build `kwin/` again after every KWin update.
-  Log in again afterwards; until then you see KWin's own animations. The theme
+  `kwin-effects-qdrnt` has a release for each. `[qdrnt]`, the package repo of qdrnt
+  Linux, builds it within a day of a new KWin. Without the repo, build `kwin/` again
+  after every KWin update. Log in again afterwards; until then you see KWin's own animations. The theme
   package has the source too, in `/usr/share/qdrnt/kwin-effects`: copy it and run
   `makepkg -si` in the copy. On a system with `qdrnt-settings`,
   `qdrnt-kwin-effects.service` does that in the background when the repo is behind;
@@ -165,7 +194,7 @@ done
 - **Qt:** the style keeps working after a Qt update. Until the theme is built again,
   new pages and lists in Qt Quick apps move Qt's way for up to a second, and text
   views can leave a hole while a page moves. The `[qdrnt]` repo builds it for a new
-  Qt within a week.
+  Qt within a day.
 
 ## Targets
 
@@ -174,8 +203,8 @@ Plasma 6.8, KF6 6.33, Qt 6.12.
 ## License
 
 GPL-3.0. The project's own code is GPL-3.0-or-later (`LICENSE`). The style and
-decoration are forked from KDE Breeze and keep their original copyright
-notices and SPDX headers (GPL-2.0-or-later, MIT, or
+decoration are forked from KDE Breeze, and the overview (`kwin/gestures/Overview.qml`)
+from KWin. They keep their original copyright notices and SPDX headers (GPL-2.0-or-later, MIT, or
 GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL); their texts are
 in `LICENSES/`. The logo on the splash screen is from
 [Quadrant](https://github.com/QuadrantMC/quadrant) (MPL-2.0). All of these are
