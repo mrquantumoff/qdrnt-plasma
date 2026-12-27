@@ -54,8 +54,9 @@ edge. On the way back the other axis leads.
 
 - A new view comes from the right going deeper and from the left going back.
   Both move 72 px on one spring p. The old one's opacity is `1 - 1.5p`, the new
-  one's `1.5p - 0.5`. What both views share stays still; titles and buttons that
-  differ only fade.
+  one's `1.5p - 0.5`. What both views share stays still; titles, buttons and
+  breadcrumbs that differ only fade. The selection and the hover of the old view leave
+  with it.
 - An item that leaves shrinks to 94 % and fades on its spring; the others start to
   close the gap 90 ms after it began.
 - An item that changes place travels above the others on an opaque surface with a
