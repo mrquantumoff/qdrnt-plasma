@@ -502,6 +502,12 @@ private:
     //* qdrnt: docks at the sides of a window
     bool isFileArea(const QAbstractScrollArea *scrollArea) const;
     static QWidget *fileCanvas(const QAbstractScrollArea *scrollArea);
+
+    //* lets Dolphin paint its files, but nothing outside the round corners of their card
+    void paintInsideCard(const QAbstractScrollArea *scrollArea, QWidget *canvas, QPaintEvent *event);
+
+    //* the canvas that paintInsideCard() is painting
+    QWidget *_clippedCanvas = nullptr;
     void placeStatusBubble(QWidget *bubble) const;
     static bool isSidebar(const QDockWidget *dockWidget);
 

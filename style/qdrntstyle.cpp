@@ -58,9 +58,11 @@
 #include <QSlider>
 #include <QMetaEnum>
 #include <QOpenGLContext>
+#include <QPaintEngine>
 #include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScopedValueRollback>
 #include <QScrollBar>
 #include <QSplitterHandle>
 #include <QStackedLayout>
@@ -1924,13 +1926,17 @@ bool Style::eventFilter(QObject *object, QEvent *event)
             return false;
         }
 
-        // qdrnt: Dolphin turns the square fill of its files back on with every change of colours
-        if (event->type() == QEvent::Paint && widget->autoFillBackground()) {
+        if (event->type() == QEvent::Paint && widget != _clippedCanvas) {
             const auto view = widget->parentWidget();
             const auto scrollArea = view ? qobject_cast<QAbstractScrollArea *>(view->parentWidget()) : nullptr;
             if (scrollArea && isFileArea(scrollArea) && fileCanvas(scrollArea) == widget) {
-                widget->setAutoFillBackground(false);
-                scrollArea->update();
+                // qdrnt: Dolphin turns the square fill of its files back on with every change of colours
+                if (widget->autoFillBackground()) {
+                    widget->setAutoFillBackground(false);
+                    scrollArea->update();
+                }
+                paintInsideCard(scrollArea, widget, static_cast<QPaintEvent *>(event));
+                return true;
             }
         }
 
@@ -2204,6 +2210,94 @@ QWidget *Style::fileCanvas(const QAbstractScrollArea *scrollArea)
     // a graphics view inside the container, whose own viewport has the fill
     const auto view = qobject_cast<QAbstractScrollArea *>(scrollArea->viewport());
     return view ? view->viewport() : nullptr;
+}
+
+//____________________________________________________________________________
+void Style::paintInsideCard(const QAbstractScrollArea *scrollArea, QWidget *canvas, QPaintEvent *event)
+{
+    // The header of Dolphin's columns and its shaded rows are square, and Dolphin fills those rows
+    // itself. So let it paint, and put back what was in the card's corners before
+    constexpr int radius = Metrics::Frame_CardRadius;
+    const QRect card = scrollArea->contentsRect().translated(-canvas->mapTo(scrollArea, QPoint()));
+    QPainterPath shape;
+    shape.addRoundedRect(card, radius, radius);
+
+    struct Corner {
+        QRect pixels;
+        QImage before;
+    };
+    QList<Corner> corners;
+    QTransform toPixels;
+
+    const auto pixelsOf = [](QPaintDevice *device, const QRect &rect) {
+        const auto image = device->devType() == QInternal::Image ? static_cast<QImage *>(device)->copy(rect)
+            : device->devType() == QInternal::Pixmap             ? static_cast<QPixmap *>(device)->copy(rect).toImage()
+                                                                 : QImage();
+        auto pixels = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        pixels.setDevicePixelRatio(1);
+        return pixels;
+    };
+    // the backing store, or the picture the canvas is rendered to
+    const auto target = [canvas, &toPixels] {
+        QPainter painter(canvas);
+        toPixels = painter.deviceTransform();
+        return painter.paintEngine()->paintDevice();
+    };
+
+    const QSize size(radius, radius);
+    auto device = target();
+    for (const QRect &corner : {QRect(card.topLeft(), size),
+                                QRect(card.topRight() - QPoint(radius - 1, 0), size),
+                                QRect(card.bottomLeft() - QPoint(0, radius - 1), size),
+                                QRect(card.bottomRight() - QPoint(radius - 1, radius - 1), size)}) {
+        const QRect visible = corner & canvas->rect();
+        if (visible.isEmpty() || !event->region().intersects(visible)) {
+            continue;
+        }
+        const QRect pixels = toPixels.mapRect(QRectF(visible)).toAlignedRect();
+        if (const auto before = pixelsOf(device, pixels); !before.isNull()) {
+            corners.append(Corner{pixels, before});
+        }
+    }
+
+    {
+        const QScopedValueRollback guard(_clippedCanvas, canvas);
+        QCoreApplication::sendEvent(canvas, event);
+    }
+    if (corners.isEmpty()) {
+        return;
+    }
+
+    device = target();
+    for (auto &[pixels, before] : corners) {
+        const auto toCorner = toPixels * QTransform::fromTranslate(-pixels.x(), -pixels.y());
+        const auto fillShape = [&](QImage &image, QPainter::CompositionMode mode) {
+            QPainter painter(&image);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setCompositionMode(mode);
+            painter.setTransform(toCorner);
+            painter.fillPath(shape, Qt::black);
+        };
+        QImage inside(before.size(), QImage::Format_ARGB32_Premultiplied);
+        inside.fill(Qt::transparent);
+        fillShape(inside, QPainter::CompositionMode_SourceOver);
+        fillShape(before, QPainter::CompositionMode_DestinationOut);
+
+        auto after = pixelsOf(device, pixels);
+        {
+            QPainter painter(&after);
+            painter.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            painter.drawImage(0, 0, inside);
+            painter.setCompositionMode(QPainter::CompositionMode_Plus);
+            painter.drawImage(0, 0, before);
+        }
+
+        QPainter painter(canvas);
+        painter.setClipRegion(event->region());
+        painter.setWorldTransform(toPixels.inverted());
+        painter.setCompositionMode(QPainter::CompositionMode_Source);
+        painter.drawImage(pixels.topLeft(), after);
+    }
 }
 
 //____________________________________________________________________________
