@@ -392,6 +392,9 @@ void MotionEffect::geometryChanged(EffectWindow *w, const RectF &old)
     const RectF home = w->frameGeometry();
     const auto it = m_animations.find(w);
     if (it != m_animations.end() && it->second.back && it->second.kind != Animation::Resize) {
+        if (it->second.kind == Animation::Fade) {
+            it->second.jump(home);
+        }
         return; // on its way out
     }
     if (w->isUserMove() || w->isUserResize() || !isAnimated(w) || !w->isVisible()) {
@@ -504,14 +507,12 @@ Animation &MotionEffect::animate(EffectWindow *w, Animation::Kind kind, bool bac
         // the blur follows a window that is transformed only when it is told to
         w->setData(WindowForceBlurRole, true);
         w->setData(WindowForceBackgroundContrastRole, true);
-    } else {
-        if (animation.kind != kind) {
-            const double opacity = animation.opacity();
-            animation.shown.jump(kind == Animation::Grow && opacity < 1 ? opacity / 2 : opacity);
-        }
+    } else if (animation.kind != kind) {
+        const double opacity = animation.opacity();
         if (kind == Animation::Fade) {
-            animation.jump(to); // the window may have got another place on its way out
+            animation.jump(to);
         }
+        animation.shown.jump(kind == Animation::Grow && opacity < 1 ? opacity / 2 : opacity);
     }
     if (scaled) {
         redirect(w);
