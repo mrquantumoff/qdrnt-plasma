@@ -701,6 +701,12 @@ void ContentMotion::adopt(QQuickItem *item, Kind kind)
         if (file.contains("/plasma/notifications/"_L1)) {
             return;
         }
+        // the rows of menus, tab bars and the like are not the view's: they can be deleted when they
+        // are taken away, but a view with transitions still looks at them
+        const auto model = item->property("model").value<QObject *>();
+        if (model && model->inherits("QQmlObjectModel")) {
+            return;
+        }
         QStringList stock;
         for (const char *name : {"move", "moveDisplaced"}) {
             if (origin(item->property(name).value<QObject *>()).contains("/plasma/kickoff/"_L1)) {
