@@ -18,7 +18,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 |---|---|
 | `style/` | Application style (`QStyle` plugin, forked from Breeze 6.8.4): pill buttons, fields and tabs, round menus with a ring highlight, see-through cards, sidebars as inset cards, frosted main windows and dialogs with solid fields and editors |
 | `decoration/` | Window decoration (KDecoration3, forked from Breeze): Breeze-style buttons on the right, 22 px corners that the content follows |
-| `kwin/veil/` | KWin effect: blurs and fades what lies around the surface you are using |
+| `kwin/veil/` | KWin effect: softens what lies around the surface you are using |
 | `kwin/motion/` | KWin effect: windows, popups, menus and tooltips grow out of what opened them and return to it |
 | `kwin/gestures/` | KWin effect: desktops and the overview follow the fingers and keep their speed |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
@@ -47,10 +47,10 @@ everything follows. Without a wallpaper image it falls back to Quadrant blue.
 
 Popups, panels, title bars, toolbars and windows are *frost*, after Tokamak's
 material of that name: a 27 px blur, saturation 215 %, contrast 128 %,
-brightness 96 %, and a 90 % tint of the wallpaper's hue on top. KWin does the
-first four. With Better Blur DX, set this in the `[Effect-better-blur-dx]` group
-of `~/.config/kwinrc` (strength 9 is 27 px on a screen at 100 %; use 10 from
-150 %):
+brightness 96 %, and a 90 % tint of the wallpaper's hue on top. The style draws the
+tint, KWin does the rest. For these numbers, use the Better Blur DX effect instead
+of KWin's own Blur, with this in the `[Effect-better-blur-dx]` group of
+`~/.config/kwinrc` (strength 9 is 27 px on a screen at 100 %; use 10 from 150 %):
 
 ```ini
 BlurStrength=9
@@ -94,7 +94,8 @@ is and keeps its speed.
 
 [docs/motion.md](docs/motion.md) has all times and curves. The animation speed in
 System Settings scales all of it, and *Instant* turns it off. The three KWin
-effects are in System Settings → Window Management → Desktop Effects.
+effects, *Quadrant Veil*, *Quadrant Motion* and *qdrnt Gestures*, are in System
+Settings → Window Management → Desktop Effects.
 
 ## Install (Arch / CachyOS)
 
@@ -105,16 +106,12 @@ systemctl --user enable --now qdrnt-adapt.service
 plasma-apply-lookandfeel -a org.qdrnt.glass.desktop
 ```
 
-The second package, `kwin-effects-qdrnt`, has the KWin effects. Turn off KWin's
-own animations of the same windows, then log out and in:
-
-```sh
-for effect in slidingpopups fadingpopups scale squash magiclamp maximize dialogparent; do
-    kwriteconfig6 --file kwinrc --group Plugins --key ${effect}Enabled false
-done
-```
-
-Turn off effects from the store that animate windows or popups too.
+The second package, `kwin-effects-qdrnt`, has the KWin effects, which are on by
+default. Log out and in to load them. While they run, they keep KWin's own
+animations of the same windows and *Dialog Parent* unloaded, so there is nothing to
+turn off. They are back when you turn ours off (*Dialog Parent* after the next
+login). Do turn off effects from the
+store that animate windows or popups.
 
 [qdrnt Linux](https://github.com/mrquantumoff/qdrnt-linux) does all of this, and
 the rebuilds below, on its own.
@@ -134,15 +131,16 @@ done
 ## Updates
 
 - **KWin:** it only loads effects built for exactly its version. After every KWin
-  update, build `kwin/` again and log in again; until then these windows are not
-  animated. The theme package has the source too, in
+  update, build `kwin/` again and log in again; until then you see KWin's own
+  animations. The theme package has the source too, in
   `/usr/share/qdrnt/kwin-effects`: copy it and run `makepkg -si` in the copy. On
   a system with `qdrnt-settings`, `qdrnt-kwin-effects.service` does that in the
   background after updates of KWin or the theme; `journalctl -u
   qdrnt-kwin-effects` shows how it went.
-- **Qt:** the style keeps working after a Qt update, but leaves out part of the
-  motion inside Qt Quick apps until the theme is built again. The `[qdrnt]` repo
-  does that every week.
+- **Qt:** the style keeps working after a Qt update. Until the theme is built again,
+  new pages and lists in Qt Quick apps move Qt's way for up to a second, and text
+  views can leave a hole while a page moves. The `[qdrnt]` repo builds it for a new
+  Qt within a week.
 
 ## Targets
 
