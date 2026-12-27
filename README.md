@@ -156,6 +156,10 @@ cards and menus are matte. An older Quadrant refuses a theme with an opacity, so
 opaque one. After you update Quadrant, the frost comes with the next wallpaper change or login,
 or with `systemctl --user restart qdrnt-adapt`. An AppImage always gets the opaque theme.
 
+The version after that lets a theme colour cards, the rail and each kind of button on its own.
+There, cards rise from their panel, and one bright button to a card stands among soft tints of
+the wallpaper's hue.
+
 ## Konsole
 
 `qdrnt-adapt` keeps `~/.local/share/konsole/QdrntGlass.colorscheme` up to date.

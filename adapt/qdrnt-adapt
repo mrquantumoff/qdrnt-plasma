@@ -347,11 +347,11 @@ def quadrant_apps() -> list[tuple[pathlib.Path, list[pathlib.Path]]]:
     ]
 
 
-def quadrant_has_opacity(program: pathlib.Path) -> bool:
-    """Whether this Quadrant reads the window's opacity from a theme. An older one refuses
-    the whole file for it. Quadrant has no `--version` to ask."""
+def quadrant_knows(program: pathlib.Path, key: str) -> bool:
+    """Whether this Quadrant reads `key` from a theme. An older one refuses the whole file
+    for it. Quadrant has no `--version` to ask."""
     with program.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as binary:
-        return binary.find(qdrnt_quadrant.OPACITY_KEY.encode()) >= 0
+        return binary.find(key.encode()) >= 0
 
 
 def apply_quadrant_theme(t: dict[str, P.Color], hue: float) -> None:
@@ -359,11 +359,12 @@ def apply_quadrant_theme(t: dict[str, P.Color], hue: float) -> None:
     for data, programs in quadrant_apps():
         if not data.is_dir():
             continue
-        frosted = bool(programs) and all(map(quadrant_has_opacity, programs))
+        frosted, looks = (bool(programs) and all(quadrant_knows(p, key) for p in programs)
+                          for key in (qdrnt_quadrant.OPACITY_KEY, qdrnt_quadrant.LOOK_KEY))
         themes = data / "themes"
         themes.mkdir(exist_ok=True)
         partial = themes / "qdrnt-glass.json.partial"
-        partial.write_text(json.dumps(qdrnt_quadrant.theme(t, hue, frosted), indent=2) + "\n")
+        partial.write_text(json.dumps(qdrnt_quadrant.theme(t, hue, frosted, looks), indent=2) + "\n")
         partial.replace(themes / "qdrnt-glass.json")
 
 
