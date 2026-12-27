@@ -29,7 +29,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin-settings/` | *Quadrant Effects*, the page for these effects in System Settings |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
 | `lookandfeel/` | Global theme *qdrnt Glass*, with [Inter](https://rsms.me/inter/) as the font, an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
-| `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Zed theme and a Konsole colour scheme from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
+| `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Zed theme, a Quadrant theme and a Konsole colour scheme from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout; the one for the KWin effects is in `kwin/` |
 | `docs/` | [The rules of motion and veil](docs/motion.md), the design concept and the generator for its mockup |
 | `tools/` | Breeze importer, offscreen style gallery |
@@ -48,7 +48,8 @@ changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
 4. points the `Papirus-qdrnt` icon theme's folders at the nearest Papirus
    colour;
 5. writes a *qdrnt Glass* theme for [Zed](https://zed.dev), if Zed is installed;
-6. writes a *qdrnt Glass* colour scheme for Konsole, if Konsole is installed.
+6. writes a *qdrnt Glass* colour scheme for Konsole, if Konsole is installed;
+7. writes a *qdrnt Glass* theme for [Quadrant](https://usequadrant.dev), if you have started it once.
 
 The style, decoration and Plasma style all draw from the colour scheme, so
 everything follows. Without a wallpaper image, or with one that has almost no
@@ -140,6 +141,14 @@ running Zed follows it. Pick *qdrnt Glass* in Zed's theme selector
 updated this package, run `systemctl --user restart qdrnt-adapt`. The whole
 window is frosted, the editor and terminal included; menus and popups are matte.
 Keywords take the wallpaper's hue.
+
+## Quadrant
+
+`qdrnt-adapt` keeps `qdrnt-glass.json` in Quadrant's `themes` folder up to date. Pick
+*qdrnt Glass* once, under Settings → Color theme. If it isn't listed, run
+`systemctl --user restart qdrnt-adapt` and open the settings again. Quadrant reads its
+themes when it starts and when its settings open, so after a wallpaper change it
+keeps its colours until then.
 
 ## Konsole
 
