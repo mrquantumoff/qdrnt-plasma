@@ -5,7 +5,10 @@
         <file>AppTile.qml</file>
         <file>Frost.qml</file>
         <file>Dash.qml</file>
+        <file>NameTag.qml</file>
+        <file>Pane.qml</file>
         <file>Results.qml</file>
         <file>Spring.qml</file>
+        <file>Switcher.qml</file>
     </qresource>
 </RCC>

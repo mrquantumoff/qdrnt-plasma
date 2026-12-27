@@ -36,7 +36,7 @@ FocusScope {
     property bool animationEnabled: false
     property bool organized: false
 
-    // qdrnt: laid out as GNOME's: the search on top, then the desktops, the dash at the bottom
+    // qdrnt: laid out much as GNOME's: a bar with the search and the desktops on top, the dash at the bottom
     property bool verticalDesktopBar: false
     property QtObject currentDesktop: KWinComponents.SceneView.currentDesktop
     property point targetScreenDesktopOffset: effect.desktopOffsetForScreen(targetScreen);
@@ -226,17 +226,22 @@ FocusScope {
             outputName: targetScreen.name
             visible: false
         }
-        FastBlur {
+        // qdrnt: as the theme's glass shows it
+        Frost {
             anchors.fill: parent
-            source: backgroundItem
-            radius: 64
+            source: container.blurredWallpaper
+            wallpaper: Qt.rect(0, 0, container.width, container.height)
+            screen: Qt.size(container.width, container.height)
+            look: container.look
         }
     }
 
-    // qdrnt: what is behind the windows with glass
+    // qdrnt: what is behind glass
     readonly property var look: qdrntOverview.look()
+    readonly property color rim: Qt.rgba(1, 1, 1, 0.11)
+    readonly property alias blurredWallpaper: wallpaperBlur
     MultiEffect {
-        id: blurredWallpaper
+        id: wallpaperBlur
         // its blur has one good strength, so the picture is made smaller for a wider one
         readonly property real sigma: 16.5
         readonly property real shrinks: Math.max(1, look.sigma / sigma)
@@ -254,7 +259,7 @@ FocusScope {
     Rectangle {
         id: underlay
         anchors.fill: parent
-        opacity: 0.7
+        opacity: 0.35 // qdrnt: the panes are darker
         color: Kirigami.Theme.backgroundColor
 
         TapHandler {
@@ -262,70 +267,33 @@ FocusScope {
         }
     }
 
-    Item {
-        id: desktopBar
-
-        // (overviewVal, gridVal) represents the state of the overview
-        // in a 2D coordinate plane. Math.atan2 returns the angle between
-        // the x axis and that point. By using this to set the opacity,
-        // we can have an opaque desktopBar when the point moves from
-        // the origin to the "overviewVal" direction, which has angle pi/2,
-        // and a transparent desktopBar when the point moves from
-        // the origin to the "gridVal" direction, which has angle 0,
-        // whilst still animating when the point moves from overviewVal to
-        // gridVal too.
-        // qdrnt: comes in over the second half of the way
-        // with one desktop it is only there to take a window to a new one
-        opacity: (2 * overviewVal - 1) * (1 - searchVal) * (container.manyDesktops || (allDesktopHeaps.currentHeap?.dragActive ?? false))
-        visible: opacity > 0
-        z: container.manyDesktops ? 0 : 1
-
-        anchors.top: topBar.bottom
-        anchors.left: parent.left
-        anchors.right: container.verticalDesktopBar ? undefined : parent.right
-        anchors.bottom: container.verticalDesktopBar ? parent.bottom : undefined
-        height: bar.implicitHeight + 2 * Kirigami.Units.smallSpacing
-        width: bar.implicitWidth + 2 * Kirigami.Units.smallSpacing
-
-        DesktopBar {
-            id: bar
-            anchors.fill: parent
-            windowModel: stackModel
-            desktopModel: desktopModel
-            verticalDesktopBar: container.verticalDesktopBar
-            selectedDesktop: currentDesktop
-            heap: allDesktopHeaps.currentHeap
-        }
-
-        // qdrnt: with one desktop the bar is over it, and the button for a new one is see-through
-        Frost {
-            readonly property var row: bar.children[0].contentItem.children[0]
-            parent: Array.from(row.children).find(item => item instanceof PC3.Button) ?? desktopBar
-            anchors.fill: parent
-            z: -1
-            visible: parent !== desktopBar && !container.manyDesktops
-            radius: 14 // the button's
-            source: blurredWallpaper
-            wallpaper: allDesktopHeaps.currentBackgroundItem?.wallpaper ?? Qt.rect(0, 0, container.width, container.height)
-            screen: Qt.size(container.width, container.height)
-            look: container.look
-        }
-    }
-
-    Item {
+    // qdrnt: the search and the desktops, on one pane that grows for the results
+    Pane {
         id: topBar
-        opacity: 2 * overviewVal - 1 // qdrnt
-        z: 2
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.topMargin: container.topPanel + Kirigami.Units.largeSpacing
-        height: searchField.height + 1 * Kirigami.Units.largeSpacing
+        readonly property real margin: 16
+        readonly property real padding: 8
+        readonly property real barHeight: switcher.implicitHeight + 2 * padding
+        readonly property real fieldWidth: Math.min(320, container.width / 4)
+        readonly property real widest: container.width - 2 * Kirigami.Units.gridUnit
+        readonly property Spring natural: Spring { to: topBar.fieldWidth + switcher.implicitWidth + 4 * topBar.padding }
+        readonly property Spring search: Spring { to: container.searching ? 1 : 0 }
+
+        overview: container
+        z: switcher.dragging ? 0 : 2 // under a window on its way here
+        opacity: 2 * overviewVal - 1
+        visible: opacity > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: container.topPanel + margin - (barHeight + margin) / 2 * (1 - overviewVertical)
+        width: natural.value + (Math.min(widest, 40 * Kirigami.Units.gridUnit) - natural.value) * search.value
+        height: barHeight + (searchResults.item?.extent ?? 0)
+
+        MouseArea { anchors.fill: parent }
 
         PlasmaExtras.SearchField {
             id: searchField
-            anchors.centerIn: parent
-            width: Math.min(parent.width, 20 * Kirigami.Units.gridUnit)
+            x: 1.5 * topBar.padding
+            y: (topBar.barHeight - height) / 2
+            width: parent.width - 2 * x - (switcher.width + topBar.padding) * (1 - topBar.search.value)
             focus: enabled
             readOnly: gridVal == 1
             onReadOnlyChanged: {
@@ -342,19 +310,44 @@ FocusScope {
                 searchField.focus = true;
             }
         }
+
+        Switcher {
+            id: switcher
+            readonly property Item current: allDesktopHeaps.currentBackgroundItem
+            overview: container
+            desktops: desktopModel
+            windows: stackModel
+            dragging: allDesktopHeaps.currentHeap?.dragActive ?? false
+            position: current ? current.index + current.deltaX + current.deltaY * container.columns : 0
+            maximumWidth: topBar.widest - topBar.fieldWidth - 4 * topBar.padding
+            anchors.right: parent.right
+            anchors.rightMargin: topBar.padding
+            y: topBar.padding
+            height: implicitHeight
+            width: implicitWidth
+            opacity: 1 - 3 * topBar.search.value
+            visible: opacity > 0
+            onChosen: desktop => {
+                if (desktop === container.currentDesktop) {
+                    effect.deactivate();
+                } else {
+                    KWinComponents.Workspace.currentDesktop = desktop;
+                }
+            }
+        }
     }
 
     property var currentGeometry: targetScreen.geometry
 
     // These are the minimum position of maximum size of the desktop preview in the overview
     // qdrnt: between the search and the dash, with the next desktops at the sides
-    readonly property bool manyDesktops: bar.desktopCount > 1
     // the panel at the top stays
     property real topPanel: 0
-    readonly property real belowSearch: topPanel + topBar.height + 2 * Kirigami.Units.largeSpacing
+    // and the panel at the bottom, whose place the dash takes; null if there is none
+    property var dock: null
     property int minX: Kirigami.Units.gridUnit * 5
-    property int minY: belowSearch + (manyDesktops ? desktopBar.height + Kirigami.Units.largeSpacing : 0)
-    readonly property real belowCard: dash.height + 2 * dash.margin
+    property int minY: topPanel + topBar.barHeight + 2 * topBar.margin
+    readonly property real belowCard: height - dash.place + topBar.margin
     property int maxWidth: currentGeometry.width - 2 * minX
     property int maxHeight: currentGeometry.height - minY - belowCard
     readonly property real cardScale: Math.min(maxWidth / currentGeometry.width, maxHeight / currentGeometry.height)
@@ -363,7 +356,7 @@ FocusScope {
     // from one desktop to the next
     readonly property real pitch: width * (1 - overviewVal) + (width * cardScale + Kirigami.Units.gridUnit * 2) * overviewVal
 
-    property int desktops: Math.max(bar.desktopCount, 2)
+    property int desktops: Math.max(switcher.count, 2)
     property int columns: Math.ceil(desktops / rows)
     property int rows: KWinComponents.Workspace.desktopGridHeight
 
@@ -400,10 +393,11 @@ FocusScope {
         }
 
         // qdrnt: a window taken past the last desktop gets a new one, which would be here
-        Rectangle {
+        Pane {
             id: newDesktop
+            overview: container
             readonly property bool wanted: overviewVal === 1 && (allDesktopHeaps.currentHeap?.dragActive ?? false)
-                && allDesktopHeaps.currentBackgroundItem.index === bar.desktopCount - 1 && bar.desktopCount < desktopModel.maximum
+                && allDesktopHeaps.currentBackgroundItem.index === switcher.count - 1 && switcher.count < desktopModel.maximum
             readonly property Spring way: Spring { to: newDesktop.wanted ? 1 : 0 }
             z: 1
             width: parent.width * container.cardScale
@@ -411,19 +405,29 @@ FocusScope {
             x: (parent.width - width) / 2 + container.pitch + (1 - way.value) * Kirigami.Units.gridUnit * 4
             y: (parent.height - height) / 2 + container.shift
             radius: 22
-            color: Qt.alpha(Kirigami.Theme.textColor, newDrop.containsDrag ? 0.2 : 0.08)
-            Behavior on color { ColorAnimation { duration: 120 * Kirigami.Units.longDuration / 200 } }
-            border.color: Qt.alpha(Kirigami.Theme.textColor, newDrop.containsDrag ? 0.3 : 0.12)
+            wash: newDrop.containsDrag ? Qt.rgba(0.06, 0.725, 0.506, 0.25) : "transparent"
+            Behavior on wash { ColorAnimation { duration: 120 * Kirigami.Units.longDuration / 200 } }
             opacity: wanted ? Math.min(1, 2 * way.value) : 0
             visible: opacity > 0
 
-            Kirigami.Icon {
-                source: "list-add"
-                width: Kirigami.Units.iconSizes.large
-                height: width
+            Rectangle {
+                width: 56
+                height: 56
+                radius: 28
+                color: newDrop.containsDrag ? "#059669" : Qt.alpha(Kirigami.Theme.textColor, 0.13)
+                Behavior on color { ColorAnimation { duration: 120 * Kirigami.Units.longDuration / 200 } }
                 // in the middle of what is on the screen
                 x: (container.width - parent.x - width) / 2
                 anchors.verticalCenter: parent.verticalCenter
+
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    width: 24
+                    height: 24
+                    source: "list-add-symbolic"
+                    isMask: true
+                    color: newDrop.containsDrag ? "white" : Kirigami.Theme.textColor
+                }
             }
 
             DropArea {
@@ -444,7 +448,7 @@ FocusScope {
             x: Math.round(parent.width / 2) + Math.round(parent.width / 8)
             width: Math.round(parent.width / 2) - Math.round(parent.width / 8) * 2
             anchors.verticalCenter: parent.verticalCenter
-            visible: bar.desktopCount === 1
+            visible: switcher.count === 1
             opacity: gridVal
             spacing: Kirigami.Units.largeSpacing
 
@@ -602,7 +606,7 @@ FocusScope {
                         color: "transparent"
                         source: desktopElement
 
-                        radius: 22 * (overviewVal + gridVal) // qdrnt
+                        radius: 22 * (overviewVal + gridVal / gridScale.xScale) // qdrnt
 
                         shadow {
                             size: Kirigami.Units.gridUnit * 2
@@ -610,10 +614,10 @@ FocusScope {
                             yOffset: 3
                         }
 
-                        property var borderWidth: desktopHover.hovered ? Kirigami.Units.largeSpacing : (mainBackground.current ? Kirigami.Units.smallSpacing : 0);
-                        property var borderColor: desktopHover.hovered ? Kirigami.Theme.focusColor : (mainBackground.current ? Kirigami.Theme.highlightColor : "transparent")
-                        border.width: gridVal == 1 ? borderWidth : 0
-                        border.color: gridVal == 1 ? borderColor : "transparent"
+                        // qdrnt: the rim of a pane, and in the grid the ring of the theme
+                        readonly property bool ring: gridVal === 1 && (desktopHover.hovered || mainBackground.current)
+                        border.width: ring ? 3 / gridScale.xScale : overviewVal + gridVal > 0 ? 1 : 0
+                        border.color: ring ? Qt.alpha(Kirigami.Theme.focusColor, desktopHover.hovered ? 1 : 0.6) : container.rim
                     }
 
                     DropArea {
@@ -744,8 +748,20 @@ FocusScope {
                             contentItem.height = cell.height * vertical + naturalHeight * (1 - vertical);
                         }
 
-                        // qdrnt: the title only under the pointer or the keys
-                        windowTitleVisible: titleHover.hovered || selected
+                        // qdrnt: the title only under the pointer or the keys, on glass
+                        windowTitleVisible: false
+                        readonly property NameTag title: NameTag {
+                            parent: contentItem
+                            z: 1
+                            overview: container
+                            wallpaper: mainBackground.wallpaper
+                            shown: (titleHover.hovered || selected) && !heap.dragActive && container.overviewVal + container.gridVal === 1
+                                && heapDelegate.window.caption.length > 0
+                            text: heapDelegate.window.caption
+                            maximumWidth: Math.max(160, contentItem.width)
+                            x: (contentItem.width - width) / 2
+                            y: contentItem.height + Kirigami.Units.iconSizes.large / 4 + 8
+                        }
                         readonly property HoverHandler titleHover: HoverHandler { parent: contentItem }
 
                         readonly property Glass glass: Glass {
@@ -762,7 +778,7 @@ FocusScope {
                         readonly property Binding outlineRadius: Binding {
                             target: heapDelegate.outline
                             property: "radius"
-                            value: heapDelegate.glass.corner + 3
+                            value: heapDelegate.glass.corner + outline.border.width
                         }
 
                         // for the veil
@@ -771,7 +787,8 @@ FocusScope {
                         Component.onCompleted: {
                             qdrntOverview?.draws(window, contentItem, opens);
                             if (outline) {
-                                outline.border.width = 3;
+                                outline.border.width = 2;
+                                outline.border.color = Qt.binding(() => Kirigami.Theme.focusColor);
                             }
                         }
                         Component.onDestruction: qdrntOverview?.draws(window, contentItem, false)
@@ -810,6 +827,13 @@ FocusScope {
                         }
 
                         opacity: 1 - downGestureProgress
+                        // qdrnt: small on its way to the bar, it lets the desktop below show
+                        readonly property Binding seeThrough: Binding {
+                            target: contentItem
+                            property: "opacity"
+                            value: 0.55
+                            when: activeDragHandler.active && targetScale < 0.3
+                        }
                         onDownGestureTriggered: window.closeWindow()
                         TapHandler {
                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -863,11 +887,11 @@ FocusScope {
         active: false
         readonly property bool wanted: container.searching
         onWantedChanged: if (wanted) active = true
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: topBar.bottom
-        anchors.bottom: dash.top
-        anchors.margins: Kirigami.Units.largeSpacing
-        width: Math.min(parent.width - 4 * Kirigami.Units.gridUnit, 40 * Kirigami.Units.gridUnit)
+        z: 2 // on the bar's pane
+        x: topBar.x
+        y: topBar.y + topBar.barHeight
+        width: topBar.width
+        height: dash.place - topBar.margin - y
 
         function unload() {
             if (!wanted) {
@@ -896,11 +920,17 @@ FocusScope {
     // qdrnt
     Dash {
         id: dash
-        readonly property real margin: Kirigami.Units.gridUnit * 0.75
+        overview: container
+        dock: container.dock
+        // on the screen, once it is there
+        readonly property real place: dock ? dock.y : parent.height - height - 12
         maximumWidth: parent.width - 2 * Kirigami.Units.gridUnit
         anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height - (height + margin) * Math.min(1, overviewVertical)
-        opacity: 2 * overviewVal - 1
+        // the panel turns into it, where there is one
+        readonly property bool stays: dock !== null && !dock.hidden
+        y: place + (stays ? 0 : (parent.height - place) * (1 - Math.min(1, overviewVertical)))
+        opacity: stays ? 2 * overviewVal : 2 * overviewVal - 1
+        visible: count > 0 && opacity > 0
         onDone: effect.deactivate()
     }
 
@@ -931,7 +961,17 @@ FocusScope {
                 when: windowThumbnail.stays && !model.window.hidden
             }
 
+            readonly property bool docks: !stays && width > height && height < container.height / 4 && y > container.height / 2
+            Binding {
+                target: container
+                property: "dock"
+                value: Object.assign({}, {x: windowThumbnail.x + panelGlass.x, y: windowThumbnail.y + panelGlass.y,
+                                          height: panelGlass.height, radius: panelGlass.radius, hidden: model.window.hidden})
+                when: windowThumbnail.docks && panelGlass.glass !== null
+            }
+
             Glass { // qdrnt
+                id: panelGlass
                 client: model.window
                 source: blurredWallpaper
                 wallpaper: Qt.rect(0, 0, container.width, container.height)

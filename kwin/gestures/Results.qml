@@ -6,8 +6,7 @@ import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.milou as Milou
 
-// What KRunner finds, on a surface that comes out from under the search field and changes
-// its size with the results.
+// What KRunner finds. The bar with the search field grows by `extent` to hold it.
 Item {
     id: results
 
@@ -15,6 +14,7 @@ Item {
     required property string query
     property bool shown: false
     readonly property bool gone: !shown && surface.opacity === 0
+    readonly property alias extent: extent.value
     signal activated()
 
     // the times of docs/motion.md, for an animation speed factor of 1
@@ -24,6 +24,20 @@ Item {
     readonly property real margin: Kirigami.Units.largeSpacing
 
     Keys.forwardTo: view
+
+    // a pointer that only happens to be there does not choose a row
+    property bool pointed: false
+    HoverHandler {
+        property var from: null
+        onPointChanged: {
+            if (!hovered) {
+                return;
+            }
+            const at = point.scenePosition;
+            from = from ?? at;
+            results.pointed = results.pointed || Math.hypot(at.x - from.x, at.y - from.y) > 2;
+        }
+    }
 
     // The model starts over with every set of results, so the view's own transitions never
     // run. This remembers where each row was, by what it says.
@@ -131,14 +145,11 @@ Item {
         to: results.shown && view.count > 0 ? Math.min(results.height, view.contentHeight + 2 * results.margin) : 0
     }
 
-    Rectangle {
+    Item {
         id: surface
         readonly property bool wanted: results.shown && view.count > 0
         width: parent.width
         height: extent.value
-        radius: Math.min(22, height / 2)
-        color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
-        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
         opacity: wanted ? 1 : 0
         Behavior on opacity {
             NumberAnimation { duration: (surface.wanted ? 120 : 80) * results.unit }
@@ -171,6 +182,7 @@ Item {
                     property real from: 0
                     property real alpha: 1
                     width: view.width
+                    hoverEnabled: results.pointed
                     property bool waiting: false
                     opacity: waiting ? 0 : alpha + (1 - alpha) * results.fade
                     Component.onCompleted: {

@@ -270,11 +270,15 @@ QVariantMap Overview::look() const
     const auto part = [&settings](const char *key, int normal) {
         return settings.readEntry(key, normal) / 100.0;
     };
+    const auto theme = KSharedConfig::openConfig(QStringLiteral("qdrntrc"));
+    theme->reparseConfiguration();
     return {
         {QStringLiteral("sigma"), sigma}, // in logical pixels, as the effect's own
         {QStringLiteral("saturation"), part("Saturation", 150)},
         {QStringLiteral("contrast"), part("Contrast", 100)},
         {QStringLiteral("brightness"), part("Brightness", 100)},
+        {QStringLiteral("tint"), theme->group(QStringLiteral("Adaptive")).readEntry("PlasmaGlass", 0.75)},
+        {QStringLiteral("magnification"), std::clamp(theme->group(QStringLiteral("Style")).readEntry("DockMagnification", 200) / 100.0, 1.0, 3.0)},
     };
 }
 

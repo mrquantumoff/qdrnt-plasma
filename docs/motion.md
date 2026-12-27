@@ -105,6 +105,11 @@ The panel, windows tiled beside
 the active one, and what a menu or tooltip belongs to stay sharp; around a tooltip
 only the item it describes does, not the rest of its panel.
 
+The pane at the top of the overview changes its size on the spring of things inside
+windows (240 ms): wider for the results and as long as they are, and wider for one more
+desktop. The panel at the bottom and the dock of the overview take each other's place
+within half the way, without moving.
+
 In the overview only the active window has its veil. It stays around the window's
 picture and goes with the horizontal progress, `1 - 2x`, as the panels do: gone
 halfway, and on the way back it returns from there. When the desktop slides, the
