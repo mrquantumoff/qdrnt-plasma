@@ -729,6 +729,10 @@ void ContentMotion::adopt(QQuickItem *item, Kind kind)
             replaced << change;
         }
     }
+    // StackMotion looks at which way it goes, and its animations are not there before it runs
+    if (const auto transition = item->property("replaceEnter").value<QObject *>()) {
+        qmlExecuteDeferred(transition);
+    }
     // Kirigami's pages have their header above them, outside of the view
     const bool clips = !origin(item).contains("/kirigami/controls/PageRow.qml"_L1);
     create(u"StackMotion"_s, item, {{u"replaced"_s, replaced}, {u"clips"_s, clips}});

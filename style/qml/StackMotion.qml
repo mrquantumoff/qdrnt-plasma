@@ -42,6 +42,20 @@ QtObject {
         return upright ? Qt.point(0, way) : Qt.point(forward * way, 0);
     }
 
+    // Kickoff makes the current page the content item, and a control hides its old one at once.
+    // Its search has no results any more when it leaves
+    property Item leaving
+    function keepLeaving(): void {
+        if (view.busy && leaving && !leaving.parent && leaving.objectName !== "searchView") {
+            leaving.parent = view;
+            leaving.visible = true;
+        }
+    }
+    readonly property Connections content: Connections {
+        target: root.view
+        function onContentItemChanged(): void { root.keepLeaving() }
+    }
+
     component Enter: Transition {
         id: enter
 
@@ -59,7 +73,13 @@ QtObject {
         required property var to
 
         SequentialAnimation {
-            ScriptAction { script: root.mover.exit(exit.ViewTransition.item, exit.to()) }
+            ScriptAction {
+                script: {
+                    root.leaving = exit.ViewTransition.item;
+                    root.keepLeaving();
+                    root.mover.exit(root.leaving, exit.to());
+                }
+            }
             PauseAnimation { duration: root.mover.moveTime }
             ScriptAction { script: root.mover.finish(exit.ViewTransition.item) }
         }
