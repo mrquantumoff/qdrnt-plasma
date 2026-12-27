@@ -88,4 +88,10 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors DESTINATION ${KDE_IN
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colorscheme DESTINATION ${KDE_INSTALL_DATADIR}/konsole)
 install(DIRECTORY lookandfeel/org.qdrnt.glass.desktop DESTINATION ${KDE_INSTALL_DATADIR}/plasma/look-and-feel)
 
+# The icon theme for users qdrnt-adapt has not run for, such as the login screen's, which would
+# have no icons at all without it. KDE needs a theme to have a folder: this one is empty, and
+# isn't in qdrnt-adapt's copies, so it doesn't affect them.
+install(FILES icons/Papirus-qdrnt/index.theme DESTINATION ${KDE_INSTALL_ICONDIR}/Papirus-qdrnt)
+install(DIRECTORY DESTINATION ${KDE_INSTALL_ICONDIR}/Papirus-qdrnt/fallback)
+
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)

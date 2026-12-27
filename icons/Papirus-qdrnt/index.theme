@@ -1,0 +1,14 @@
+[Icon Theme]
+Name=Papirus qdrnt
+Comment=Papirus-Dark, for users without a copy in the qdrnt accent colour
+Inherits=Papirus-Dark,breeze-dark,hicolor
+Directories=fallback
+FollowsColorScheme=true
+Example=folder
+
+[fallback]
+Context=Places
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
