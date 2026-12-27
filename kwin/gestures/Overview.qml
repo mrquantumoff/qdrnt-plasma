@@ -610,27 +610,29 @@ FocusScope {
                         readonly property real vertical: container.overviewVertical + container.gridVal * effect.organizedGrid
                         onHorizontalChanged: place()
                         onVerticalChanged: place()
+                        onOffsetXChanged: place()
+                        onOffsetYChanged: place()
 
                         function place() {
-                            const cell = mapToItem(contentItem.parent, 0, 0, width, height);
+                            const cell = mapToItem(mainBackground, 0, 0, width, height);
+                            if (contentItem.parent !== mainBackground) {
+                                // where the desktop will be, not where it is on the way
+                                cell.x += container.minX * 0.5 + mainBackground.deltaColumn * container.width;
+                                cell.y += container.minY * 0.5 + mainBackground.deltaRow * container.height;
+                            }
                             contentItem.x = cell.x * horizontal + (naturalX + offsetX) * (1 - horizontal);
                             contentItem.y = cell.y * vertical + (naturalY + offsetY) * (1 - vertical);
                             contentItem.width = cell.width * horizontal + naturalWidth * (1 - horizontal);
                             contentItem.height = cell.height * vertical + naturalHeight * (1 - vertical);
                         }
 
-                        // qdrnt: after the cell has placed it, with its one factor for both axes
+                        // the cell has just placed it, with its one factor for both axes
                         readonly property Connections placed: Connections {
                             target: contentItem
                             function onXChanged() { place(); }
                             function onYChanged() { place(); }
                             function onWidthChanged() { place(); }
                             function onHeightChanged() { place(); }
-                        }
-                        readonly property Connections carried: Connections {
-                            target: desktopTranslation
-                            function onXChanged() { place(); }
-                            function onYChanged() { place(); }
                         }
 
                         // Parent switch needed for the option "organize windows in gridview"  to work correctly

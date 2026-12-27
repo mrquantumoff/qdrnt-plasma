@@ -5,7 +5,6 @@
 #include "overview.h"
 
 #include <effect/effecthandler.h>
-#include <effect/effecttogglablestate.h>
 #include <effect/quickeffect.h>
 
 #include <QCryptographicHash>
@@ -36,16 +35,15 @@ static QString contextName()
 }
 
 Overview::Overview(const Fingers &fingers)
-    : m_fingers(fingers)
-    , m_track(fingers)
+    : m_track(fingers)
 {
     effects->qmlEngine()->rootContext()->setContextProperty(contextName(), this);
 }
 
 Overview::~Overview()
 {
-    effects->qmlEngine()->rootContext()->setContextProperty(contextName(), nullptr);
     if (m_effect) {
+        m_effect->setRunning(false);
         // loaded again it has its own view and its own rule for gestures
         const auto reload = [] {
             effects->unloadEffect(effectName());
@@ -53,6 +51,7 @@ Overview::~Overview()
         };
         QMetaObject::invokeMethod(effects, reload, Qt::QueuedConnection);
     }
+    effects->qmlEngine()->rootContext()->setContextProperty(contextName(), nullptr);
 }
 
 void Overview::attach()
@@ -88,6 +87,7 @@ void Overview::attach()
     }
     // the screen was locked, or another effect took over
     connect(effect, &QuickSceneEffect::deactivated, this, &Overview::reset);
+    connect(effect, &QuickSceneEffect::deactivated, this, &Overview::closed);
     connect(effect, &QObject::destroyed, this, &Overview::reset);
     useOwnView();
     retarget();
@@ -245,11 +245,11 @@ void Overview::retarget()
     if (time <= 0) {
         m_x.target = m_y.target = overview;
         m_grid.target = grid;
-        settle();
+        settle(); // the effect ends by itself, after 0 ms
         return;
     }
     // the vertical axis leads into the overview, the horizontal one out of it; the grid has no arc
-    const bool arc = grid == 0 && m_grid.position == 0;
+    const bool arc = m_ownView && grid == 0 && m_grid.position == 0;
     const bool opening = overview > 0;
     springTo(m_x, overview, arc && !opening ? time * Motion::Lead : time);
     springTo(m_y, overview, arc && opening ? time * Motion::Lead : time);
@@ -272,10 +272,14 @@ void Overview::step(std::chrono::nanoseconds time)
         spring->step(elapsed);
         settled = settled && spring->settled(0.002);
     }
-    if (settled) {
-        settle();
-    } else {
+    if (!settled) {
         show();
+        return;
+    }
+    settle();
+    // not in settle(): the view may be the caller, and this deletes it
+    if (!isOpen()) {
+        m_effect->setRunning(false);
     }
 }
 
@@ -286,9 +290,6 @@ void Overview::settle()
         spring->jump(spring->target);
     }
     show();
-    if (!isOpen() && isRunning()) {
-        m_effect->setRunning(false);
-    }
 }
 
 void Overview::reset()

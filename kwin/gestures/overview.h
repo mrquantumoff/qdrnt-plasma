@@ -63,6 +63,7 @@ public:
 
 Q_SIGNALS:
     void moved();
+    void closed();
 
 private:
     //* the effect's own states, in the order it creates them
@@ -104,7 +105,6 @@ private:
     void reset();
     void show();
 
-    const Fingers &m_fingers;
     Track m_track;
     QPointer<KWin::QuickSceneEffect> m_effect;
     std::array<KWin::EffectTogglableState *, StateCount> m_states{};

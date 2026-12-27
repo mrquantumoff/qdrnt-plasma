@@ -66,6 +66,7 @@ private:
     };
 
     bool drives() const;
+    bool wraps() const;
     void follow(KWin::VirtualDesktop *current, const QPointF &offset, KWin::EffectWindow *with, KWin::LogicalOutput *output);
     void change(KWin::VirtualDesktop *old, KWin::VirtualDesktop *current, KWin::EffectWindow *with, KWin::LogicalOutput *output);
     void cancel();

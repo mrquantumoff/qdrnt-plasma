@@ -43,6 +43,8 @@ Desktops::Desktops(const Fingers &fingers, const Overview &overview)
     connect(effects, &EffectsHandler::desktopGridSizeChanged, this, &Desktops::finish);
     connect(effects, &EffectsHandler::screenAdded, this, &Desktops::finish);
     connect(effects, &EffectsHandler::screenRemoved, this, &Desktops::finish);
+    // or slide would take over for the last pixel
+    connect(&overview, &Overview::closed, this, &Desktops::finish);
 }
 
 Desktops::~Desktops()
@@ -62,6 +64,12 @@ bool Desktops::drives() const
     const KWin::Effect *fullScreen = effects->activeFullScreenEffect();
     KWin::Effect *slide = effects->findEffect(QStringLiteral("slide"));
     return slide && (!fullScreen || fullScreen == slide);
+}
+
+//* whether there is a desktop beyond the edge; the overview draws none
+bool Desktops::wraps() const
+{
+    return effects->optionRollOverDesktops() && !m_overview.isRunning();
 }
 
 void Desktops::follow(VirtualDesktop *current, const QPointF &offset, EffectWindow *with, LogicalOutput *output)
@@ -84,7 +92,7 @@ void Desktops::follow(VirtualDesktop *current, const QPointF &offset, EffectWind
     }
     screen.with = with;
     QPointF position = origin + screen.base + offset;
-    if (!effects->optionRollOverDesktops()) {
+    if (!wraps()) {
         position.setX(std::clamp(position.x(), 0.0, effects->desktopGridWidth() - 1.0));
         position.setY(std::clamp(position.y(), 0.0, effects->desktopGridHeight() - 1.0));
     }
@@ -137,8 +145,8 @@ void Desktops::spring(Screen &screen, VirtualDesktop *to)
         screen.held = false;
     }
     const QPointF target = effects->desktopGridCoords(to);
-    // the shorter way around; the overview has no desktops beyond the edge
-    if (effects->optionRollOverDesktops() && !m_overview.isRunning()) {
+    if (wraps()) {
+        // the shorter way around
         const auto wrap = [](double &position, double target, int size) {
             if (std::abs(target - position) > size / 2.0) {
                 position += position < target ? size : -size;
