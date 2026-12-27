@@ -31,6 +31,7 @@
 
 #include <ranges>
 #include <span>
+#include <vector>
 
 namespace KWin
 {
@@ -743,11 +744,12 @@ void VeilEffect::place(EffectWindow *w, Veil &veil)
     }
     balance(w, veil);
 
-    // Effects that draw the window offscreen keep the picture of all this until its size changes. Where the veil ends
-    // at the edges of the screen or around a dialog's parent, the window moves in it without that.
+    // Effects that draw the window offscreen keep the picture of all this until its size changes, but where the veil
+    // ends at the edges of the screen or around a dialog's parent, the window moves in it without that. Thumbnails
+    // keep the picture at any size, and stretch it to the new one.
     const RectF extent = w->expandedGeometry().translated(-w->pos());
-    if (veil.extent != extent && veil.extent.size() == extent.size()) {
-        Q_EMIT w->windowDamaged(w);
+    if (veil.extent != extent) {
+        Q_EMIT w->window()->damaged(w->window());
     }
     veil.extent = extent;
 }
@@ -849,9 +851,17 @@ void VeilEffect::paintScene(const RenderTarget &renderTarget, const RenderViewpo
 void VeilEffect::postPaintScreen()
 {
     m_view = nullptr;
-    std::erase_if(m_veils, [](const auto &it) {
-        return it.second.state != Veil::Shown && it.second.fade == 0;
+    std::vector<Window *> bare;
+    std::erase_if(m_veils, [&bare](const auto &it) {
+        const bool gone = it.second.state != Veil::Shown && it.second.fade == 0;
+        if (gone) {
+            bare.push_back(it.first->window());
+        }
+        return gone;
     });
+    for (Window *window : bare) {
+        Q_EMIT window->damaged(window); // see place()
+    }
     if (m_fading) {
         for (auto &[w, veil] : m_veils) {
             w->windowItem()->windowContainer()->scheduleFrame();
