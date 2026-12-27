@@ -110,8 +110,7 @@ The second package, `kwin-effects-qdrnt`, has the KWin effects, which are on by
 default. Log out and in to load them. While they run, they keep KWin's own
 animations of the same windows and *Dialog Parent* unloaded, so there is nothing to
 turn off. They are back when you turn ours off (*Dialog Parent* after the next
-login). Do turn off effects from the
-store that animate windows or popups.
+login). Do turn off effects from the store that animate windows or popups.
 
 [qdrnt Linux](https://github.com/mrquantumoff/qdrnt-linux) does all of this, and
 the rebuilds below, on its own.
