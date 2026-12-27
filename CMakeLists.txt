@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(qdrnt-plasma VERSION 0.6.5)
+project(qdrnt-plasma VERSION 0.6.6)
 
 # The style, decoration and common/ start as a renamed fork of Breeze 6.8.4
 # (tools/import-breeze.py). Qt 6 only.
@@ -73,10 +73,17 @@ add_custom_command(
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/adapt/qdrnt-adapt --fallback --scheme-only > ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors
     DEPENDS adapt/qdrnt-adapt adapt/qdrnt_palette.py adapt/qdrnt_zed.py
     COMMENT "Generating the fallback qdrnt Glass colour scheme")
-add_custom_target(qdrnt-data ALL DEPENDS ${QDRNT_DESKTOPTHEME}/metadata.json ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors)
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colorscheme
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/adapt/qdrnt-adapt --fallback --konsole-only > ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colorscheme
+    DEPENDS adapt/qdrnt-adapt adapt/qdrnt_palette.py adapt/qdrnt_zed.py
+    COMMENT "Generating the fallback qdrnt Glass Konsole colour scheme")
+add_custom_target(qdrnt-data ALL DEPENDS ${QDRNT_DESKTOPTHEME}/metadata.json ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors
+    ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colorscheme)
 
 install(DIRECTORY ${QDRNT_DESKTOPTHEME} DESTINATION ${KDE_INSTALL_DATADIR}/plasma/desktoptheme)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors DESTINATION ${KDE_INSTALL_DATADIR}/color-schemes)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colorscheme DESTINATION ${KDE_INSTALL_DATADIR}/konsole)
 install(DIRECTORY kwin/qdrnt-spring DESTINATION ${KDE_INSTALL_DATADIR}/kwin/effects)
 install(DIRECTORY lookandfeel/org.qdrnt.glass.desktop DESTINATION ${KDE_INSTALL_DATADIR}/plasma/look-and-feel)
 

@@ -6,6 +6,7 @@
     qdrnt-adapt --watch         # re-apply whenever the wallpaper changes
     qdrnt-adapt --print         # show the palette, change nothing
     qdrnt-adapt --scheme-only   # write the colour scheme to stdout
+    qdrnt-adapt --konsole-only  # write the Konsole colour scheme to stdout
 
 Applying means:
   1. a colour scheme derived from the wallpaper, applied with
@@ -415,6 +416,9 @@ def run_once(args) -> None:
     if args.scheme_only:
         print(scheme(t, SCHEME_NAMES[0]))
         return
+    if args.konsole_only:
+        print(konsole_scheme(t))
+        return
     print(f"wallpaper: {image or 'none (Quadrant blue fallback)'}")
     print(f"hue {hue * 360:.0f}°, saturation {sat:.0%}, brightness {lum:.0%}, accent {P.css(t['accent'])}, folders {folder}")
     if args.print:
@@ -434,6 +438,7 @@ def main() -> None:
     parser.add_argument("--watch", action="store_true", help="re-apply when the wallpaper changes")
     parser.add_argument("--print", action="store_true", help="show the palette only")
     parser.add_argument("--scheme-only", action="store_true", help="print the colour scheme")
+    parser.add_argument("--konsole-only", action="store_true", help="print the Konsole colour scheme")
     parser.add_argument("--fallback", action="store_true", help="ignore the wallpaper: Quadrant blue")
     args = parser.parse_args()
     if not args.watch:
