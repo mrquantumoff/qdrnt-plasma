@@ -125,14 +125,14 @@ change, windows that are already open keep their colours.
 ## Install (Arch / CachyOS)
 
 ```sh
-(cd packaging/arch && makepkg -si)
 (cd kwin && makepkg -si)
+(cd packaging/arch && makepkg -si)
 systemctl --user enable --now qdrnt-adapt.service
 plasma-apply-lookandfeel -a org.qdrnt.glass.desktop
 ```
 
-The second package, `kwin-effects-qdrnt`, has the KWin effects, which are on by
-default. Log out and in to load them. While they run, they keep KWin's own
+The first package, `kwin-effects-qdrnt`, has the KWin effects, which are on by
+default; the theme depends on it. Log out and in to load them. While they run, they keep KWin's own
 animations of the same windows and *Dialog Parent* unloaded, so there is nothing to
 turn off. They are back when you turn ours off (*Dialog Parent* after the next
 login). Do turn off effects from the store that animate windows or popups.
@@ -154,13 +154,14 @@ done
 
 ## Updates
 
-- **KWin:** it only loads effects built for exactly its version. After every KWin
-  update, build `kwin/` again and log in again; until then you see KWin's own
-  animations. The theme package has the source too, in
-  `/usr/share/qdrnt/kwin-effects`: copy it and run `makepkg -si` in the copy. On
-  a system with `qdrnt-settings`, `qdrnt-kwin-effects.service` does that in the
-  background after updates of KWin or the theme; `journalctl -u
-  qdrnt-kwin-effects` shows how it went.
+- **KWin:** it only loads effects built for exactly its version, so
+  `kwin-effects-qdrnt` has a release for each. The `[qdrnt]` repo builds it within a
+  day of a new KWin. Without the repo, build `kwin/` again after every KWin update.
+  Log in again afterwards; until then you see KWin's own animations. The theme
+  package has the source too, in `/usr/share/qdrnt/kwin-effects`: copy it and run
+  `makepkg -si` in the copy. On a system with `qdrnt-settings`,
+  `qdrnt-kwin-effects.service` does that in the background when the repo is behind;
+  `journalctl -u qdrnt-kwin-effects` shows how it went.
 - **Qt:** the style keeps working after a Qt update. Until the theme is built again,
   new pages and lists in Qt Quick apps move Qt's way for up to a second, and text
   views can leave a hole while a page moves. The `[qdrnt]` repo builds it for a new
