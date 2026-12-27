@@ -375,6 +375,7 @@ Style::Style()
 //______________________________________________________________
 Style::~Style()
 {
+    delete _focusFrame;
 }
 
 //______________________________________________________________
@@ -1859,16 +1860,20 @@ bool Style::event(QEvent *e)
             }
         }
 
-        if (_focusFrame) {
-            // sets to nullptr or a widget
-            _focusFrame->setWidget(target);
-        } else if (target) { // only create if there is a widget
-            _focusFrame = new QFocusFrame(target);
-            _focusFrame->setWidget(target);
+        const int duration = _animations->widgetStateEngine().enabled() ? _animations->widgetStateEngine().duration() : 0;
+        if (_focusFrame && _focusFrame->widget() != target) {
+            _focusFrame->leave(duration);
+            _focusFrame = nullptr;
+        }
+        if (target) {
+            if (!_focusFrame) {
+                _focusFrame = new FocusFrame(target);
+            }
+            _focusFrame->enter(duration);
         }
     } else if (e->type() == QEvent::FocusOut) {
         if (_focusFrame) {
-            _focusFrame->setWidget(nullptr);
+            _focusFrame->leave(_animations->widgetStateEngine().enabled() ? _animations->widgetStateEngine().duration() : 0);
         }
     }
     return ParentStyleClass::event(e);
@@ -7080,12 +7085,12 @@ bool Style::drawFocusFrame(const QStyleOption *option, QPainter *painter, const 
         _helper->initSliderStyleOption(slider, &opt);
         innerRect = subControlRect(CC_Slider, &opt, SC_SliderHandle, slider);
         auto outerRect = _helper->pathForSliderHandleFocusFrame(focusFramePath, innerRect, hmargin, vmargin);
-        if (_focusFrame) {
+        if (auto frame = const_cast<QFocusFrame *>(focusFrame)) {
             // Workaround QFocusFrame not fully repainting outside the bounds of the targetWidget
-            auto previousRect = _focusFrame->property("_lastOuterRect").value<QRectF>();
+            auto previousRect = frame->property("_lastOuterRect").value<QRectF>();
             if (previousRect != outerRect) {
-                _focusFrame->update();
-                _focusFrame->setProperty("_lastOuterRect", outerRect);
+                frame->update();
+                frame->setProperty("_lastOuterRect", outerRect);
             }
         }
     } else if (auto dial = qobject_cast<const QDial *>(targetWidget)) {
@@ -7115,12 +7120,12 @@ bool Style::drawFocusFrame(const QStyleOption *option, QPainter *painter, const 
         outerRect = innerRect.adjusted(-hmargin, -vmargin, hmargin, vmargin);
         outerRadius = outerRect.height() / 2.0;
         focusFramePath.addRoundedRect(outerRect, outerRadius, outerRadius);
-        if (_focusFrame) {
+        if (auto frame = const_cast<QFocusFrame *>(focusFrame)) {
             // Workaround QFocusFrame not fully repainting outside the bounds of the targetWidget
-            auto previousRect = _focusFrame->property("_lastOuterRect").value<QRect>();
+            auto previousRect = frame->property("_lastOuterRect").value<QRect>();
             if (previousRect != outerRect) {
-                _focusFrame->update();
-                _focusFrame->setProperty("_lastOuterRect", outerRect);
+                frame->update();
+                frame->setProperty("_lastOuterRect", outerRect);
             }
         }
     } else if (auto groupBox = qobject_cast<const QGroupBox *>(targetWidget)) {

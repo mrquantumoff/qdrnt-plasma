@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "qdrntfocusframe.h"
 #include "qdrnt.h"
 #include "qdrnthelper.h"
 #include "qdrntmetrics.h"
@@ -21,7 +22,6 @@
 #include <QCommandLinkButton>
 #include <QCommonStyle>
 #include <QDockWidget>
-#include <QFocusFrame>
 #include <QHash>
 #include <QIcon>
 #include <QMdiSubWindow>
@@ -552,7 +552,7 @@ private:
     //@}
 
     //* focus frame
-    QPointer<QFocusFrame> _focusFrame;
+    QPointer<FocusFrame> _focusFrame;
 
     std::shared_ptr<Helper> _helper;
 
