@@ -32,7 +32,7 @@ Item {
 
     signal chosen(var desktop)
 
-    implicitHeight: 44
+    implicitHeight: 56
     implicitWidth: count * (tileWidth + spacing) + (full ? -spacing : add.width)
 
     Repeater {

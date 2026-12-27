@@ -106,7 +106,8 @@ the active one, and what a menu or tooltip belongs to stay sharp; around a toolt
 only the item it describes does, not the rest of its panel.
 
 The pane at the top of the overview changes its size on the spring of things inside
-windows (240 ms): wider for the results and as long as they are, and wider for one more
+windows (240 ms): wider for the results, which take the place of the
+desktops, and as long as they are, and wider for one more
 desktop. The panel at the bottom and the dock of the overview take each other's place
 within half the way, without moving.
 

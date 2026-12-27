@@ -267,15 +267,15 @@ FocusScope {
         }
     }
 
-    // qdrnt: the search and the desktops, on one pane that grows for the results
+    // qdrnt: the search and the desktops below it, on one pane; the results take the place of the desktops
     Pane {
         id: topBar
         readonly property real margin: 16
         readonly property real padding: 8
-        readonly property real barHeight: switcher.implicitHeight + 2 * padding
-        readonly property real fieldWidth: Math.min(320, container.width / 4)
+        readonly property real fieldHeight: searchField.height + 2 * padding
+        readonly property real barHeight: fieldHeight + switcher.implicitHeight + padding
         readonly property real widest: container.width - 2 * Kirigami.Units.gridUnit
-        readonly property Spring natural: Spring { to: topBar.fieldWidth + switcher.implicitWidth + 4 * topBar.padding }
+        readonly property Spring natural: Spring { to: Math.max(360, switcher.implicitWidth + 2 * topBar.padding) }
         readonly property Spring search: Spring { to: container.searching ? 1 : 0 }
 
         overview: container
@@ -285,15 +285,15 @@ FocusScope {
         anchors.horizontalCenter: parent.horizontalCenter
         y: container.topPanel + margin - (barHeight + margin) / 2 * (1 - overviewVertical)
         width: natural.value + (Math.min(widest, 40 * Kirigami.Units.gridUnit) - natural.value) * search.value
-        height: barHeight + (searchResults.item?.extent ?? 0)
+        height: barHeight + (fieldHeight - barHeight) * search.value + (searchResults.item?.extent ?? 0)
 
         MouseArea { anchors.fill: parent }
 
         PlasmaExtras.SearchField {
             id: searchField
-            x: 1.5 * topBar.padding
-            y: (topBar.barHeight - height) / 2
-            width: parent.width - 2 * x - (switcher.width + topBar.padding) * (1 - topBar.search.value)
+            x: topBar.padding
+            y: topBar.padding
+            width: parent.width - 2 * x
             focus: enabled
             readOnly: gridVal == 1
             onReadOnlyChanged: {
@@ -319,10 +319,9 @@ FocusScope {
             windows: stackModel
             dragging: allDesktopHeaps.currentHeap?.dragActive ?? false
             position: current ? current.index + current.deltaX + current.deltaY * container.columns : 0
-            maximumWidth: topBar.widest - topBar.fieldWidth - 4 * topBar.padding
-            anchors.right: parent.right
-            anchors.rightMargin: topBar.padding
-            y: topBar.padding
+            maximumWidth: topBar.widest - 2 * topBar.padding
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: topBar.fieldHeight
             height: implicitHeight
             width: implicitWidth
             opacity: 1 - 3 * topBar.search.value
@@ -581,6 +580,35 @@ FocusScope {
                      gridTranslation.x, gridTranslation.y, desktopTranslation.x, desktopTranslation.y,
                      mainBackground.width, mainBackground.height];
                     return mainBackground.mapToItem(container, backgroundArea.x, backgroundArea.y, backgroundArea.width, backgroundArea.height);
+                }
+
+                // qdrnt: a click on a desktop at the side goes there, over its windows too
+                MouseArea {
+                    id: beside
+                    parent: windowLayer
+                    z: 1000000
+                    x: mainBackground.wallpaper.x
+                    y: mainBackground.wallpaper.y
+                    width: mainBackground.wallpaper.width
+                    height: mainBackground.wallpaper.height
+                    visible: mainBackground.nearCurrent && !mainBackground.current && container.overviewVal === 1 && container.gridVal === 0
+                        && !(allDesktopHeaps.currentHeap?.dragActive ?? false)
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: KWinComponents.Workspace.currentDesktop = mainBackground.desktop
+                    Accessible.role: Accessible.Button
+                    Accessible.name: mainBackground.desktop.name
+                    Accessible.onPressAction: KWinComponents.Workspace.currentDesktop = mainBackground.desktop
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 22
+                        color: Qt.alpha(Kirigami.Theme.focusColor, 0.12)
+                        border.width: 2
+                        border.color: Kirigami.Theme.focusColor
+                        opacity: beside.containsMouse ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: 120 * Kirigami.Units.longDuration / 200 } }
+                    }
                 }
 
                 Item {
@@ -889,7 +917,7 @@ FocusScope {
         onWantedChanged: if (wanted) active = true
         z: 2 // on the bar's pane
         x: topBar.x
-        y: topBar.y + topBar.barHeight
+        y: topBar.y + topBar.fieldHeight
         width: topBar.width
         height: dash.place - topBar.margin - y
 
