@@ -217,10 +217,12 @@ RowData::Picture RowData::picture(const Row &row) const
     pixmap.setDevicePixelRatio(ratio);
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
+    // the cells keep their place, because the style follows where the selected one is
+    painter.translate(0, -row.rect.top());
 
     const auto paintCell = [&](const QModelIndex &index, const QRect &rect) {
         option.index = index;
-        option.rect = rect.translated(0, -row.rect.top());
+        option.rect = rect;
         painter.save();
         view()->itemDelegateForIndex(index)->paint(&painter, option, index);
         painter.restore();
