@@ -3,7 +3,7 @@
 # ships this directory as /usr/share/qdrnt/kwin-effects, and qdrnt-settings
 # rebuilds from there on its own.
 pkgname=kwin-effects-qdrnt
-_release=0.6.0 # qdrnt-plasma's version, written here when it is packaged
+_release=0.7.0 # qdrnt-plasma's version, written here when it is packaged
 _kwin="$(sed -n 's/^#define KWIN_PLUGIN_VERSION_STRING "\(.*\)"/\1/p' /usr/include/kwin/config-kwin.h)"
 pkgver="$_release+kwin$_kwin"
 pkgrel=1
