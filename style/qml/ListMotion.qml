@@ -25,22 +25,17 @@ QtObject {
         }
     }
 
-    // a row that is used again must not come back half faded
-    readonly property var mended: new WeakSet()
-    function leave(row: Item): void {
-        if (view.reuseItems && !mended.has(row)) {
-            mended.add(row);
-            (view instanceof GridView ? row.GridView : row.ListView).reused.connect(() => root.mover.restore(row));
-        }
-        mover.leave(row);
-    }
-
     readonly property Transition remove: Transition {
         id: remove
 
         SequentialAnimation {
             ScriptAction {
-                script: if (remove.ViewTransition.targetIndexes.length <= root.mover.few) root.leave(remove.ViewTransition.item)
+                script: {
+                    const row = remove.ViewTransition;
+                    if (row.targetIndexes.length <= root.mover.few) {
+                        root.mover.leave(row.item, root.view instanceof GridView ? row.item.GridView : row.item.ListView);
+                    }
+                }
             }
             PauseAnimation { duration: remove.ViewTransition.targetIndexes.length <= root.mover.few ? root.mover.leaveTime : 0 }
         }

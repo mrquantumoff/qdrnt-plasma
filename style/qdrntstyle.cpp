@@ -600,7 +600,10 @@ void Style::polish(QApplication *application)
 #if QDRNT_HAVE_QTQUICK
 #if __has_include("qdrntcontentmotion.h")
     if (!_contentMotion) {
-        _contentMotion = new ContentMotion(this);
+        _contentMotion = application->findChild<ContentMotion *>(Qt::FindDirectChildrenOnly);
+        if (!_contentMotion) {
+            _contentMotion = new ContentMotion(application);
+        }
         _contentMotion->setSpeed(StyleConfigData::animationsEnabled() ? StyleConfigData::animationsDuration() / 100.0 : 0);
     }
 #endif

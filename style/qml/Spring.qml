@@ -32,7 +32,11 @@ FrameAnimation {
         // after a stall, go on from where it was instead of skipping ahead
         const passed = Math.min(frameTime, 0.032);
         const decay = Math.exp(-omega * passed);
-        const b = speed + omega * (value - to);
+        let b = speed + omega * (value - to);
+        if (b * (value - to) <= 0) {
+            // sent somewhere nearer than its speed would take it: slow down instead of going past
+            b = 0;
+        }
         const offset = (value - to + b * passed) * decay;
         speed = b * decay - omega * offset;
         value = to + offset;

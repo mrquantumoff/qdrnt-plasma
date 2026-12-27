@@ -190,6 +190,13 @@ void ItemMover::travel(QQuickItem *item, const QPointF &from, const QPointF &to,
     const bool arc = std::abs(way.x.position) > 1 && std::abs(way.y.position) > 1;
     way.x.setTime(MoveTime * _speed);
     way.y.setTime(MoveTime * _speed * (arc ? Motion::Lead : 1));
+    for (Motion::Spring *axis : {&way.x, &way.y}) {
+        // sent somewhere nearer than its speed would take it: slow down instead of going past
+        const double rush = axis->velocity + axis->omega * axis->position;
+        if (rush * axis->position <= 0) {
+            axis->velocity -= rush;
+        }
+    }
 
     if (card && !way.card) {
         const auto object = card->create(card->creationContext());
@@ -206,17 +213,23 @@ void ItemMover::travel(QQuickItem *item, const QPointF &from, const QPointF &to,
     show(way);
 }
 
-void ItemMover::leave(QQuickItem *item)
+void ItemMover::leave(QQuickItem *item, QObject *attached)
 {
     if (!item || _speed <= 0) {
         return;
     }
+    connect(attached, SIGNAL(reused()), this, SLOT(reused()), Qt::UniqueConnection);
     Way &way = this->way(item);
     way.leaving = true;
     way.age = 0;
     way.presence.jump(0);
     way.presence.target = 1;
     way.presence.setTime(LeaveTime * _speed);
+}
+
+void ItemMover::reused()
+{
+    restore(static_cast<QQuickItem *>(sender()->parent()));
 }
 
 void ItemMover::dip(QQuickItem *item)
@@ -693,6 +706,12 @@ void ContentMotion::adopt(QQuickItem *item, Kind kind)
         const QString file = origin(item);
         // moves its rows itself
         if (file.contains("/plasma/notifications/"_L1)) {
+            return;
+        }
+        // the rows of menus, tab bars and the like are not the view's: they can be deleted when they
+        // are taken away, but a view with transitions still looks at them
+        const auto model = item->property("model").value<QObject *>();
+        if (model && model->inherits("QQmlObjectModel")) {
             return;
         }
         QStringList stock;

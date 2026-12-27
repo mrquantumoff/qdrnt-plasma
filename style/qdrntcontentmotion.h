@@ -68,8 +68,8 @@ public:
 
     //* a row whose place changed; it waits for one that leaves first, and lies on the card if it is the one that was moved
     Q_INVOKABLE void travel(QQuickItem *item, const QPointF &from, const QPointF &to, bool waits, QQmlComponent *card);
-    //* a row that was removed
-    Q_INVOKABLE void leave(QQuickItem *item);
+    //* a row that was removed. The view may use it again, which `attached`, its ListView or GridView, tells
+    Q_INVOKABLE void leave(QQuickItem *item, QObject *attached);
     //* rows that change places because a proxy model sorted anew
     Q_INVOKABLE void follow(QQuickItem *view, QQmlComponent *card);
     //* something that rows pass over, a section header
@@ -89,6 +89,10 @@ Q_SIGNALS:
 
 protected:
     void updateCurrentTime(int time) override;
+
+private Q_SLOTS:
+    //* a row that comes back must not be half faded
+    void reused();
 
 private:
     class Shift;
@@ -140,6 +144,8 @@ plain Qt Quick ones that take others at run time. This finds the views as they e
 window's scene and gives them docs/motion.md's: StackView, ListView, GridView and Kirigami's
 page row. Behaviors keep what they animate and get its curves. What an application animates
 itself on purpose is left alone: only transitions that come from a style are replaced.
+A view that was given them needs this until it is gone, also when the application is told to
+change its style. So there is one for the application, and not one for each style.
 */
 class ContentMotion : public QObject
 {
@@ -209,7 +215,7 @@ private:
         QQuickItem *item;
     };
     QQuickItem *_view;
-    ItemMover *_mover;
+    QPointer<ItemMover> _mover;
     QQmlComponent *_card;
     QPointer<QAbstractItemModel> _model;
     QList<Place> _places;

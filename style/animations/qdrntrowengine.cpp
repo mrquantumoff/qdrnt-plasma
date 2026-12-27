@@ -4,10 +4,9 @@
 
 #include "qdrntrowengine.h"
 
+#include "qdrntlastframe.h"
 #include "qdrntstackedwidgetdata.h"
 
-#include <QAbstractItemDelegate>
-#include <QHeaderView>
 #include <QListView>
 #include <QPainter>
 #include <QTreeView>
@@ -82,13 +81,12 @@ void RowData::followModel()
         disconnect(_model, nullptr, this, nullptr);
     }
     _model = model;
-    _rows.clear();
-    cancel();
+    forget();
     if (model) {
         connect(model, &QAbstractItemModel::rowsAboutToBeRemoved, this, &RowData::remove);
         connect(model, &QAbstractItemModel::rowsAboutToBeInserted, this, &RowData::cancel);
-        connect(model, &QAbstractItemModel::layoutAboutToBeChanged, this, &RowData::cancel);
-        connect(model, &QAbstractItemModel::modelAboutToBeReset, this, &RowData::cancel);
+        connect(model, &QAbstractItemModel::layoutAboutToBeChanged, this, &RowData::forget);
+        connect(model, &QAbstractItemModel::modelAboutToBeReset, this, &RowData::forget);
     }
 }
 
@@ -106,11 +104,14 @@ void RowData::remember()
             return tree->indexBelow(index);
         }
         const auto list = static_cast<const QListView *>(view());
-        QModelIndex below = index.siblingAtRow(index.row() + 1);
-        while (below.isValid() && list->isRowHidden(below.row())) {
-            below = below.siblingAtRow(below.row() + 1);
+        const QModelIndex below = index.siblingAtRow(index.row() + 1);
+        if (!below.isValid() || !list->isRowHidden(below.row())) {
+            return below;
         }
-        return below;
+        // any number of rows can be hidden, so this does not go through them
+        const QRect rect = list->visualRect(index);
+        const QModelIndex shown = list->indexAt(QPoint(rect.center().x(), rect.bottom() + 1 + 2 * list->spacing()));
+        return shown.row() > index.row() ? shown : QModelIndex();
     };
 
     QModelIndex index;
@@ -127,7 +128,7 @@ void RowData::remember()
             break;
         }
         if (!rect.isEmpty()) {
-            _rows.push_back({index, rect, view()->selectionModel()->isSelected(index)});
+            _rows.push_back({index, rect});
         }
     }
 
@@ -156,6 +157,7 @@ void RowData::remove(const QModelIndex &parent, int first, int last)
     if (!enabled() || _duration <= 0 || !view()->isVisible()) {
         return;
     }
+    const auto viewport = view()->viewport();
     const auto leaves = [&](QModelIndex index) {
         for (; index.isValid(); index = index.parent()) {
             if (index.parent() == parent) {
@@ -173,7 +175,7 @@ void RowData::remove(const QModelIndex &parent, int first, int last)
 
     // rows taken away one by one before the next paint leave together
     const bool together = !_removals.empty() && !_removals.back().laidOut;
-    if (leaving + (together ? _removals.back().pictures.size() : 0) > MaximumRows || (!_effect && !StackedWidgetData::isDrawable(view()->viewport()))) {
+    if (leaving + (together ? _removals.back().pictures.size() : 0) > MaximumRows || (!_effect && !StackedWidgetData::isDrawable(viewport))) {
         cancel();
         return;
     }
@@ -186,7 +188,8 @@ void RowData::remove(const QModelIndex &parent, int first, int last)
     }
     for (const Row &row : _rows) {
         if (leaves(row.index)) {
-            _removals.back().pictures.push_back(picture(row));
+            const QRect rect = QRect(0, row.rect.top() + qRound(offset(row.index)), viewport->width(), row.rect.height()) & viewport->rect();
+            _removals.back().pictures.push_back({lastFrame(viewport, rect), QRectF(rect).center()});
         }
     }
     std::erase_if(_rows, [&](const Row &row) {
@@ -194,59 +197,10 @@ void RowData::remove(const QModelIndex &parent, int first, int last)
     });
     if (!_effect) {
         _effect = new Effect(this);
-        view()->viewport()->setGraphicsEffect(_effect);
-        _seeThrough.begin(view()->viewport());
+        viewport->setGraphicsEffect(_effect);
+        _seeThrough.begin(viewport);
     }
     _clock.start(view(), _duration / Spring::Move);
-}
-
-RowData::Picture RowData::picture(const Row &row) const
-{
-    // the view paints nothing any more, but its delegate still can
-    struct View : QAbstractItemView {
-        using QAbstractItemView::initViewItemOption;
-    };
-    QStyleOptionViewItem option;
-    (view()->*&View::initViewItemOption)(&option);
-    option.state &= ~(QStyle::State_MouseOver | QStyle::State_HasFocus);
-    option.state.setFlag(QStyle::State_Selected, row.selected);
-
-    const qreal ratio = view()->viewport()->devicePixelRatio();
-    const QSize size(view()->viewport()->width(), row.rect.height());
-    QPixmap pixmap((QSizeF(size) * ratio).toSize());
-    pixmap.setDevicePixelRatio(ratio);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    // the cells keep their place, because the style follows where the selected one is
-    painter.translate(0, -row.rect.top());
-
-    const auto paintCell = [&](const QModelIndex &index, const QRect &rect) {
-        option.index = index;
-        option.rect = rect;
-        painter.save();
-        view()->itemDelegateForIndex(index)->paint(&painter, option, index);
-        painter.restore();
-    };
-    if (const auto tree = qobject_cast<const QTreeView *>(view())) {
-        const auto header = tree->header();
-        const int columns = header->count() - header->hiddenSectionCount();
-        for (int i = 0, shown = 0; i < header->count(); ++i) {
-            const int column = header->logicalIndex(i);
-            if (header->isSectionHidden(column)) {
-                continue;
-            }
-            using Item = QStyleOptionViewItem;
-            option.viewItemPosition = columns == 1 ? Item::OnlyOne : shown == 0 ? Item::Beginning : shown == columns - 1 ? Item::End : Item::Middle;
-            ++shown;
-            const QRect cell(tree->columnViewportPosition(column), row.rect.top(), tree->columnWidth(column), row.rect.height());
-            // the first column's remembered place is right of its branch
-            paintCell(row.index.sibling(row.index.row(), column), column == 0 ? row.rect : cell);
-        }
-    } else {
-        option.viewItemPosition = QStyleOptionViewItem::OnlyOne;
-        paintCell(row.index, row.rect);
-    }
-    return {pixmap, QPointF(size.width() / 2.0, row.rect.top() + size.height() / 2.0 + offset(row.index))};
 }
 
 qreal RowData::offset(const QPersistentModelIndex &index) const
@@ -270,6 +224,8 @@ void RowData::paint(QPainter *painter, const QPixmap &rows, const QPoint &at)
         painter->fillRect(viewport->rect(), viewport->palette().brush(viewport->backgroundRole()));
     }
 
+    // a picture has a background, so it gives way to the one that is there and doesn't lie on it
+    painter->setCompositionMode(QPainter::CompositionMode_Source);
     for (const Removal &removal : _removals) {
         const qreal gone = Spring::progress(removal.age / Spring::Leave);
         const qreal scale = 1 - (1 - Spring::LeaveScale) * gone;
@@ -280,12 +236,23 @@ void RowData::paint(QPainter *painter, const QPixmap &rows, const QPoint &at)
         }
     }
 
+    painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
     painter->setOpacity(1);
-    for (const Row &row : _rows) {
+    // what is between two rows, a heading perhaps, belongs to the lower one
+    const auto strip = [&](qreal top, qreal bottom, qreal away) {
         // whole pixels of the screen, so that the text stays sharp
-        const qreal y = std::round((row.rect.top() + offset(row.index)) * ratio) / ratio;
-        const QRectF strip(0, row.rect.top(), viewport->width(), row.rect.height());
-        painter->drawPixmap(QRectF(QPointF(0, y), strip.size()), rows, QRectF((strip.topLeft() - at) * ratio, strip.size() * ratio));
+        const qreal y = std::round((top + away) * ratio) / ratio;
+        const QSizeF size(viewport->width(), bottom - top);
+        painter->drawPixmap(QRectF(QPointF(0, y), size), rows, QRectF((QPointF(0, top) - at) * ratio, size * ratio));
+    };
+    int top = 0;
+    for (const Row &row : _rows) {
+        const int bottom = row.rect.bottom() + 1;
+        strip(top, bottom, offset(row.index));
+        top = bottom;
+    }
+    if (top < viewport->height()) {
+        strip(top, viewport->height(), 0);
     }
     painter->restore();
 }
@@ -293,6 +260,13 @@ void RowData::paint(QPainter *painter, const QPixmap &rows, const QPoint &at)
 void RowData::cancel()
 {
     _removals.clear();
+}
+
+void RowData::forget()
+{
+    // the model may not keep these up to date
+    _rows.clear();
+    cancel();
 }
 
 void RowData::finish()
