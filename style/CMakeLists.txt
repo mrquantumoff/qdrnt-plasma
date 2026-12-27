@@ -41,6 +41,7 @@ set(qdrnt_PART_SRCS
     debug/qdrntwidgetexplorer.cpp
     qdrntaddeventfilter.cpp
     qdrntblurhelper.cpp
+    qdrntdolphinmotion.cpp
     qdrntframeshadow.cpp
     qdrnthelper.cpp
     qdrntmdiwindowshadow.cpp

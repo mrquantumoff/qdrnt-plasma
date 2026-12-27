@@ -8,6 +8,7 @@
 
 #include "qdrntbusyindicatorengine.h"
 #include "qdrntdialengine.h"
+#include "qdrntdolphinmotion.h"
 #include "qdrntheaderviewengine.h"
 #include "qdrntrowengine.h"
 #include "qdrntscrollbarengine.h"
@@ -172,6 +173,9 @@ private:
 
     //* rows that leave a list
     RowEngine *_rowEngine = nullptr;
+
+    //* Dolphin's folders and files
+    DolphinMotion *_dolphinMotion = nullptr;
 
     //* keep list of existing engines
     QList<BaseEngine::Pointer> _engines;

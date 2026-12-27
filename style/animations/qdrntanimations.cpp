@@ -37,6 +37,7 @@ Animations::Animations()
     _toolBoxEngine = new ToolBoxEngine(this);
     _slideEngine = new SlideEngine(this);
     _rowEngine = new RowEngine(this);
+    _dolphinMotion = new DolphinMotion(this);
 
     registerEngine(_headerViewEngine = new HeaderViewEngine(this));
     registerEngine(_widgetStateEngine = new WidgetStateEngine(this));
@@ -69,7 +70,7 @@ void Animations::setupEngines()
     for (BaseEngine *engine : std::initializer_list<BaseEngine *>{_widgetEnabilityEngine, _comboBoxEngine, _toolButtonEngine, _spinBoxEngine, _toolBoxEngine}) {
         engine->setDuration(fade);
     }
-    for (BaseEngine *engine : std::initializer_list<BaseEngine *>{_slideEngine, _rowEngine}) {
+    for (BaseEngine *engine : std::initializer_list<BaseEngine *>{_slideEngine, _rowEngine, _dolphinMotion}) {
         engine->setEnabled(animationsEnabled);
         engine->setDuration(move);
     }
@@ -204,6 +205,7 @@ void Animations::registerWidget(QObject *widget) const
     }
 
     if (auto scrollArea = qobject_cast<QAbstractScrollArea *>(widget)) {
+        _dolphinMotion->registerWidget(scrollArea);
     }
 
     // stacked widgets
