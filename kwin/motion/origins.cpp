@@ -59,6 +59,13 @@ Origins::~Origins()
 
 void Origins::setOrigin(int pid, double x, double y, double width, double height)
 {
+    // anybody may call this, and a spring that is sent to nan never arrives
+    const auto isPlace = [](double value) {
+        return std::abs(value) < 1e6;
+    };
+    if (!isPlace(x) || !isPlace(y) || !isPlace(width) || !isPlace(height) || width < 0 || height < 0) {
+        return;
+    }
     const auto now = Clock::now();
     m_told.removeIf([now](auto it) {
         return now - it->time > 1s;
