@@ -24,6 +24,7 @@
 #include <QPlatformSurfaceEvent>
 #include <QTextStream>
 #include <QToolBar>
+#include <QtMath>
 
 namespace
 {
@@ -83,7 +84,6 @@ ShadowHelper::~ShadowHelper()
 void ShadowHelper::reset()
 {
     _tiles.clear();
-    _shadowTiles = TileSet();
 }
 
 //_______________________________________________________
@@ -177,18 +177,44 @@ bool ShadowHelper::eventFilter(QObject *object, QEvent *event)
 }
 
 //_______________________________________________________
+int ShadowHelper::cornerRadius(const QWidget *widget) const
+{
+    if (isMenu(widget) || widget->inherits("QComboBoxPrivateContainer")) {
+        return Metrics::Menu_Radius;
+    }
+    if (widget->inherits("QTipLabel")) {
+        return Metrics::ToolTip_Radius;
+    }
+    return qRound(_helper->frameRadius());
+}
+
+//_______________________________________________________
+// the smallest box that has room for the blur of its shadow and for its corners
+static QSize shadowBoxSize(const CompositeShadowParams &params, qreal radius)
+{
+    const int corners = 2 * qCeil(radius) + 1;
+    return BoxShadowRenderer::calculateMinimumBoxSize(params.shadow1.radius)
+        .expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(params.shadow2.radius))
+        .expandedTo(QSize(corners, corners));
+}
+
+//_______________________________________________________
 TileSet ShadowHelper::shadowTiles(QWidget *widget)
 {
     CompositeShadowParams params = lookupShadowParams(StyleConfigData::shadowSize());
 
     if (params.isNone()) {
         return TileSet();
-    } else if (_shadowTiles.isValid()) {
-        return _shadowTiles;
+    }
+
+    TileSet &shadowTiles = _tiles[cornerRadius(widget)].pixmaps;
+    if (shadowTiles.isValid()) {
+        return shadowTiles;
     }
 
     const qreal dpr = devicePixelRatio(widget);
     params *= dpr;
+    const qreal radius = cornerRadius(widget) * dpr;
 
     auto withOpacity = [](const QColor &color, qreal opacity) -> QColor {
         QColor c(color);
@@ -199,13 +225,10 @@ TileSet ShadowHelper::shadowTiles(QWidget *widget)
     const QColor color = StyleConfigData::shadowColor();
     const qreal strength = static_cast<qreal>(StyleConfigData::shadowStrength()) / 255.0;
 
-    const QSize boxSize =
-        BoxShadowRenderer::calculateMinimumBoxSize(params.shadow1.radius).expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(params.shadow2.radius));
-
-    const qreal frameRadius = _helper->frameRadius();
+    const QSize boxSize = shadowBoxSize(params, radius);
 
     BoxShadowRenderer shadowRenderer;
-    shadowRenderer.setBorderRadius(frameRadius);
+    shadowRenderer.setBorderRadius(radius);
     shadowRenderer.setBoxSize(boxSize);
 
     shadowRenderer.addShadow(params.shadow1.offset, params.shadow1.radius, withOpacity(color, params.shadow1.opacity * strength));
@@ -230,15 +253,15 @@ TileSet ShadowHelper::shadowTiles(QWidget *widget)
     painter.setPen(Qt::NoPen);
     painter.setBrush(Qt::black);
     painter.setCompositionMode(QPainter::CompositionMode_DestinationOut);
-    painter.drawRoundedRect(outerRect - margins, frameRadius, frameRadius);
+    painter.drawRoundedRect(outerRect - margins, radius, radius);
 
     // We're done.
     painter.end();
 
     const QPoint innerRectTopLeft = outerRect.center();
-    _shadowTiles = TileSet(QPixmap::fromImage(std::move(shadowTexture)), innerRectTopLeft.x(), innerRectTopLeft.y(), 1, 1);
+    shadowTiles = TileSet(QPixmap::fromImage(std::move(shadowTexture)), innerRectTopLeft.x(), innerRectTopLeft.y(), 1, 1);
 
-    return _shadowTiles;
+    return shadowTiles;
 }
 
 //_______________________________________________________
@@ -256,9 +279,9 @@ void ShadowHelper::windowDeleted(QObject *object)
 }
 
 //_______________________________________________________
-bool ShadowHelper::isMenu(QWidget *widget) const
+bool ShadowHelper::isMenu(const QWidget *widget) const
 {
-    return qobject_cast<QMenu *>(widget);
+    return qobject_cast<const QMenu *>(widget);
 }
 
 //_______________________________________________________
@@ -315,22 +338,24 @@ bool ShadowHelper::acceptWidget(QWidget *widget) const
 }
 
 //______________________________________________
-const QVector<KWindowShadowTile::Ptr> &ShadowHelper::createShadowTiles()
+const QVector<KWindowShadowTile::Ptr> &ShadowHelper::createShadowTiles(QWidget *widget)
 {
     // make sure size is valid
-    if (_tiles.isEmpty()) {
-        _tiles = {createTile(_shadowTiles.pixmap(1)),
-                  createTile(_shadowTiles.pixmap(2)),
-                  createTile(_shadowTiles.pixmap(5)),
-                  createTile(_shadowTiles.pixmap(8)),
-                  createTile(_shadowTiles.pixmap(7)),
-                  createTile(_shadowTiles.pixmap(6)),
-                  createTile(_shadowTiles.pixmap(3)),
-                  createTile(_shadowTiles.pixmap(0))};
+    const TileSet pixmaps = shadowTiles(widget);
+    QVector<KWindowShadowTile::Ptr> &tiles = _tiles[cornerRadius(widget)].native;
+    if (tiles.isEmpty()) {
+        tiles = {createTile(pixmaps.pixmap(1)),
+                 createTile(pixmaps.pixmap(2)),
+                 createTile(pixmaps.pixmap(5)),
+                 createTile(pixmaps.pixmap(8)),
+                 createTile(pixmaps.pixmap(7)),
+                 createTile(pixmaps.pixmap(6)),
+                 createTile(pixmaps.pixmap(3)),
+                 createTile(pixmaps.pixmap(0))};
     }
 
     // return relevant list of shadow tiles
-    return _tiles;
+    return tiles;
 }
 
 //______________________________________________
@@ -359,13 +384,12 @@ void ShadowHelper::installShadows(QWidget *widget)
     }
 
     // create shadow tiles if needed
-    shadowTiles(widget);
-    if (!_shadowTiles.isValid()) {
+    if (!shadowTiles(widget).isValid()) {
         return;
     }
 
     // create platform shadow tiles if needed
-    const QVector<KWindowShadowTile::Ptr> &tiles = createShadowTiles();
+    const QVector<KWindowShadowTile::Ptr> &tiles = createShadowTiles(widget);
     if (tiles.count() != numTiles) {
         return;
     }
@@ -411,8 +435,7 @@ QMargins ShadowHelper::shadowMargins(QWidget *widget) const
     qreal dpr = devicePixelRatio(widget);
     params *= dpr;
 
-    const QSize boxSize =
-        BoxShadowRenderer::calculateMinimumBoxSize(params.shadow1.radius).expandedTo(BoxShadowRenderer::calculateMinimumBoxSize(params.shadow2.radius));
+    const QSize boxSize = shadowBoxSize(params, cornerRadius(widget) * dpr);
 
     const QSizeF shadowSize = BoxShadowRenderer::calculateMinimumShadowTextureSize(boxSize, params.shadow1.radius, params.shadow1.offset)
                                   .expandedTo(BoxShadowRenderer::calculateMinimumShadowTextureSize(boxSize, params.shadow2.radius, params.shadow2.offset));

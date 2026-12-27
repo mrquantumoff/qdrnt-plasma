@@ -18,6 +18,8 @@
 #include <QPointer>
 #include <QSet>
 
+#include <map>
+
 namespace Qdrnt
 {
 
@@ -116,7 +118,10 @@ protected Q_SLOTS:
 
 protected:
     //* true if widget is a menu
-    bool isMenu(QWidget *) const;
+    bool isMenu(const QWidget *) const;
+
+    //* the radius of the widget's corners, which its shadow has to have too
+    int cornerRadius(const QWidget *) const;
 
     //* true if widget is a tooltip
     bool isToolTip(QWidget *) const;
@@ -131,7 +136,7 @@ protected:
     bool acceptWidget(QWidget *) const;
 
     // create shared shadow tiles from tileset
-    const QVector<KWindowShadowTile::Ptr> &createShadowTiles();
+    const QVector<KWindowShadowTile::Ptr> &createShadowTiles(QWidget *);
 
     // create shadow tile from pixmap
     KWindowShadowTile::Ptr createTile(const QPixmap &);
@@ -155,14 +160,17 @@ private:
     //* managed shadows
     QMap<QWindow *, KWindowShadow *> _shadows;
 
-    //* tileset
-    TileSet _shadowTiles;
+    //* the tiles of a shadow, and those passed to the window manager
+    struct Tiles {
+        TileSet pixmaps;
+        QVector<KWindowShadowTile::Ptr> native;
+    };
+
+    //* by the radius of the corners
+    std::map<int, Tiles> _tiles;
 
     //* number of tiles
     enum { numTiles = 8 };
-
-    //* shared shadow tiles
-    QVector<KWindowShadowTile::Ptr> _tiles;
 };
 
 }
