@@ -1371,6 +1371,9 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, 
     case PE_PanelTipLabel:
         fcn = &Style::drawPanelTipLabelPrimitive;
         break;
+    case PE_PanelItemViewRow:
+        fcn = &Style::drawPanelItemViewRowPrimitive;
+        break;
     case PE_PanelItemViewItem:
         fcn = &Style::drawPanelItemViewItemPrimitive;
         break;
@@ -2056,6 +2059,11 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
             break;
         }
 
+        // qdrnt: where the frost shows behind the view, it does behind the scroll bars
+        if (showsFrost(scrollArea)) {
+            break;
+        }
+
         // make sure proper background is rendered behind the containers
         QPainter painter(scrollArea);
         painter.setClipRegion(static_cast<QPaintEvent *>(event)->region());
@@ -2078,6 +2086,11 @@ bool Style::eventFilterScrollArea(QWidget *widget, QEvent *event)
         }
 
     } break;
+
+    case QEvent::Show:
+    case QEvent::PaletteChange:
+        tintFileRows(qobject_cast<QGraphicsView *>(widget));
+        break;
 
     case QEvent::MouseButtonPress:
     case QEvent::MouseButtonRelease:
@@ -4975,6 +4988,9 @@ bool Style::drawPanelScrollAreaCornerPrimitive(const QStyleOption *option, QPain
     // make sure background role matches viewport
     const QAbstractScrollArea *scrollArea;
     if ((scrollArea = qobject_cast<const QAbstractScrollArea *>(widget)) && scrollArea->viewport()) {
+        if (showsFrost(scrollArea)) {
+            return true;
+        }
         // need to adjust clipRect in order not to render outside of frame
         const int frameWidth(pixelMetric(PM_DefaultFrameWidth, nullptr, scrollArea));
         painter->setClipRect(insideMargin(scrollArea->rect(), frameWidth));
@@ -5125,6 +5141,20 @@ void Style::renderPassingSelection(QPainter *painter, const QAbstractItemView *v
 }
 
 //___________________________________________________________________________________
+bool Style::drawPanelItemViewRowPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
+{
+    // qdrnt: alternating rows let the frost through
+    const auto row = qstyleoption_cast<const QStyleOptionViewItem *>(option);
+    if (!row || !(row->features & QStyleOptionViewItem::Alternate) || (row->state & State_Selected && row->showDecorationSelected)
+        || !showsFrost(qobject_cast<const QAbstractScrollArea *>(widget))) {
+        return false;
+    }
+    const auto group = !widget->isEnabled() ? QPalette::Disabled : row->state & State_Active ? QPalette::Active : QPalette::Inactive;
+    painter->fillRect(row->rect, cardColor(row->palette.color(group, QPalette::AlternateBase), widget));
+    return true;
+}
+
+//___________________________________________________________________________________
 bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     // cast option and check
@@ -5210,7 +5240,8 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
 
     const bool hasCustomBackground = viewItemOption->backgroundBrush.style() != Qt::NoBrush && !selected;
     const bool hasSolidBackground = !hasCustomBackground || viewItemOption->backgroundBrush.style() == Qt::SolidPattern;
-    const bool hasAlternateBackground(viewItemOption->features & QStyleOptionViewItem::Alternate);
+    // qdrnt: see-through, it must not be painted on top of the row's again
+    const bool hasAlternateBackground(viewItemOption->features & QStyleOptionViewItem::Alternate && !showsFrost(abstractItemView));
 
     // do nothing if no background is to be rendered
     if (!(mouseOver || selected || hasCustomBackground || hasAlternateBackground)) {
@@ -8700,12 +8731,40 @@ bool Style::isFrostedWindow(const QWidget *widget)
     return widget && widget->isWindow() && widget->property(frostedProperty).toBool();
 }
 
+bool Style::showsFrost(const QAbstractScrollArea *view)
+{
+    return view && view->viewport() && !view->viewport()->autoFillBackground() && isFrostedWindow(view->window());
+}
+
 QColor Style::cardColor(QColor color, const QWidget *widget)
 {
     if (widget && isFrostedWindow(widget->window())) {
         color.setAlphaF(0.45);
     }
     return color;
+}
+
+void Style::tintFileRows(QGraphicsView *view) const
+{
+    // Dolphin paints every other row itself, in a colour of the palette. Its list takes that from
+    // the view at first, and from the scene whenever the colours change.
+    const auto container = view ? view->parentWidget() : nullptr;
+    if (!container || !view->scene() || !container->inherits("KItemListContainer") || !isFrostedWindow(view->window())) {
+        return;
+    }
+    // none in a sidebar: they would stick out of its card's round corners
+    const bool sidebar = hasParent(view, "QDockWidget");
+    auto palette = view->palette();
+    for (const auto group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+        const auto color = cardColor(container->palette().color(group, QPalette::AlternateBase), view);
+        palette.setColor(group, QPalette::AlternateBase, sidebar ? QColor(Qt::transparent) : color);
+    }
+    if (palette != view->palette()) {
+        view->setPalette(palette);
+    }
+    if (palette != view->scene()->palette()) {
+        view->scene()->setPalette(palette);
+    }
 }
 
 void Style::polishFrostedWindow(QWidget *widget)

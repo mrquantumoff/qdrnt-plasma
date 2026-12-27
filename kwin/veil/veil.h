@@ -74,6 +74,8 @@ public:
 
     static bool supported();
 
+    void reconfigure(ReconfigureFlags flags) override;
+
     void prePaintScreen(ScreenPrePaintData &data) override;
     bool paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const Region &deviceRegion, LogicalOutput *screen) override;
     void postPaintScreen() override;
@@ -89,6 +91,8 @@ private:
     void place(EffectWindow *w, Veil &veil);
     void paintVeil(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, const Region &deviceRegion, const WindowPaintData &data, Veil &veil);
     RectF originOf(EffectWindow *w) const;
+    qreal reachOf(const EffectWindow *w) const;
+    qreal kernel() const;
 
     struct {
         std::unique_ptr<GLShader> shader;
@@ -97,6 +101,8 @@ private:
     std::unordered_map<EffectWindow *, Veil> m_veils;
     QHash<SurfaceInterface *, QPointer<XdgPopupInterface>> m_popups;
     Veil::Buffer m_scratch; // the backdrop, blurred along x
+    qreal m_sigma = 0, m_reach = 0; // logical px
+    float m_saturation = 1;
     RenderView *m_view = nullptr;
     GLFramebuffer *m_screen = nullptr;
     std::chrono::nanoseconds m_time{0}; // of the last frame, while something fades

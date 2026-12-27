@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name="kwinrc"/>
+  <group name="Plugins">
+    <entry name="veilEnabled" key="qdrnt_veilEnabled" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="motionEnabled" key="qdrnt_motionEnabled" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="gesturesEnabled" key="qdrnt_gesturesEnabled" type="Bool">
+      <default>true</default>
+    </entry>
+  </group>
+  <!-- the defaults and limits are those of kwin/veil/veil.cpp -->
+  <group name="Effect-qdrnt_veil">
+    <entry name="veilBlur" key="Blur" type="Double">
+      <default>0.7</default>
+      <min>0</min>
+      <max>8</max>
+    </entry>
+    <entry name="veilSaturation" key="Saturation" type="Int">
+      <default>94</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+    <entry name="veilReach" key="Reach" type="Double">
+      <default>120</default>
+      <min>1</min>
+      <max>1000</max>
+    </entry>
+  </group>
+</kcfg>

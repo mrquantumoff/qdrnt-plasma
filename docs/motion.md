@@ -74,10 +74,14 @@ spring.
 
 ## Veil
 
-Around the active window, an open popup or menu, KRunner (200 px) and a tooltip
-(110 px), what lies behind is blurred by 2 px and desaturated to 88 % right next to
+Around the active window, an open popup or menu, KRunner (120 px) and a tooltip
+(66 px), what lies behind is blurred by 0.7 px and desaturated to 94 % right next to
 the surface, falling to nothing at the reach: with `a = (1 - d/R)²`, saturation
-`0.88^a` and `σ(d) = 2·sqrt((a - 0.06)/0.94)` px, so the last quarter of the way is
-not blurred. A dialog veils its whole parent window. The panel, windows tiled beside
+`0.94^a` and `σ(d) = 0.7·sqrt((a - 0.06)/0.94)` px, so the last quarter of the way is
+not blurred. Tokamak's own veil is 2 px, 88 % and 200 px, which is distracting in
+daily use. A dialog veils its whole parent window. The panel, windows tiled beside
 the active one, and what a menu or tooltip belongs to stay sharp; around a tooltip
 only the item it describes does, not the rest of its panel.
+
+The three numbers are `Blur`, `Saturation` and `Reach` in the `[Effect-qdrnt_veil]`
+group of `~/.config/kwinrc`.

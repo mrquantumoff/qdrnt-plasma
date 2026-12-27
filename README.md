@@ -21,6 +21,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin/veil/` | KWin effect: softens what lies around the surface you are using |
 | `kwin/motion/` | KWin effect: windows, popups, menus and tooltips grow out of what opened them and return to it |
 | `kwin/gestures/` | KWin effect: desktops and the overview follow the fingers and keep their speed |
+| `kwin-settings/` | *Quadrant Effects*, the page for these effects in System Settings |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
 | `lookandfeel/` | Global theme *qdrnt Glass*, with an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
 | `adapt/` | `qdrnt-adapt`: derives a colour scheme, frost opacity, Papirus folder colour, a Zed theme and a Konsole colour scheme from the current wallpaper, and re-applies them when it changes |
@@ -70,9 +71,13 @@ Apps that render video, games or GL are excluded (`FrostedWindowsExclude` in
 ## Veil
 
 What lies right around the active window, an open popup or menu, KRunner or a
-tooltip is slightly blurred and loses some colour, and gets clear again further
+tooltip is very slightly blurred and loses some colour, and gets clear again further
 away. A dialog veils its whole parent window. Panels, windows tiled next to the
 active one, and the button a menu came from stay sharp.
+
+It is subtle on purpose. System Settings → Window Management → *Quadrant Effects*
+has sliders for the blur, the colour that is left and how far it reaches. Without
+blur it only takes colour away. Tokamak's own values are 2 px, 88 % and 200 px.
 
 ## Motion
 
@@ -95,9 +100,9 @@ is and keeps its speed.
   focus.
 
 [docs/motion.md](docs/motion.md) has all times and curves. The animation speed in
-System Settings scales all of it, and *Instant* turns it off. The three KWin
-effects, *Quadrant Veil*, *Quadrant Motion* and *qdrnt Gestures*, are in System
-Settings → Window Management → Desktop Effects.
+System Settings scales all of it, and *Instant* turns it off. Veil, motion and
+gestures can be switched off one by one in System Settings → Window Management →
+*Quadrant Effects*.
 
 ## Zed
 

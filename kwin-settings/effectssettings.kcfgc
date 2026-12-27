@@ -1,0 +1,7 @@
+File=effectssettings.kcfg
+ClassName=EffectsSettings
+Mutators=true
+DefaultValueGetters=true
+GenerateProperties=true
+ParentInConstructor=true
+Notifiers=true
