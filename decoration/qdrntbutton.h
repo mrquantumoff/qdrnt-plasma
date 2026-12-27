@@ -12,8 +12,7 @@
 
 #include <QHash>
 #include <QImage>
-
-class QVariantAnimation;
+#include <QVariantAnimation>
 
 namespace Qdrnt
 {
@@ -52,24 +51,6 @@ public:
         m_padding.setRight(value);
     }
 
-    //*@name active state change animation
-    //@{
-    void setOpacity(qreal value)
-    {
-        if (m_opacity == value) {
-            return;
-        }
-        m_opacity = value;
-        update();
-    }
-
-    qreal opacity() const
-    {
-        return m_opacity;
-    }
-
-    //@}
-
     void setPreferredSize(const QSizeF &size)
     {
         m_preferredSize = size;
@@ -85,10 +66,15 @@ private Q_SLOTS:
     //* apply configuration changes
     void reconfigure();
 
-    //* animation state
-    void updateAnimationState(bool);
-
 private:
+    //* qdrnt: how far the button is into a state, from 0 to 1
+    struct Fade {
+        QVariantAnimation animation;
+        qreal value = 0;
+    };
+
+    void fade(Fade &fade, bool on, qreal time);
+
     //* private constructor
     explicit Button(KDecoration3::DecorationButtonType type, Decoration *decoration, QObject *parent = nullptr);
 
@@ -99,23 +85,19 @@ private:
     //@{
     //* qdrnt: a toggle that is on keeps its circle
     bool isLatched() const;
-    bool showsAtRest() const;
 
     QColor foregroundColor() const;
     QColor backgroundColor() const;
     //@}
 
-    //* active state change animation
-    QVariantAnimation *m_animation;
+    Fade m_hover;
+    Fade m_press;
 
     //* padding (for rendering)
     QMargins m_padding;
 
     //* implicit size
     QSizeF m_preferredSize;
-
-    //* active state change opacity
-    qreal m_opacity = 0;
 };
 
 } // namespace

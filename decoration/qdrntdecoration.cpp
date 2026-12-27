@@ -14,6 +14,7 @@
 #include "qdrntbutton.h"
 
 #include "qdrntboxshadowrenderer.h"
+#include "qdrntspring.h"
 
 #include <KDecoration3/DecorationButtonGroup>
 #include <KDecoration3/DecorationShadow>
@@ -223,7 +224,7 @@ bool Decoration::init()
 
     m_shadowAnimation->setStartValue(0.0);
     m_shadowAnimation->setEndValue(1.0);
-    m_shadowAnimation->setEasingCurve(QEasingCurve::OutCubic);
+    m_shadowAnimation->setEasingCurve(QEasingCurve::Linear);
     connect(m_shadowAnimation, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
         m_shadowOpacity = value.toReal();
         updateShadow();
@@ -309,7 +310,6 @@ void Decoration::updateAnimationState()
 {
     if (m_shadowAnimation->duration() > 0) {
         m_shadowAnimation->setDirection(window()->isActive() ? QAbstractAnimation::Forward : QAbstractAnimation::Backward);
-        m_shadowAnimation->setEasingCurve(window()->isActive() ? QEasingCurve::OutCubic : QEasingCurve::InCubic);
         if (m_shadowAnimation->state() != QAbstractAnimation::Running) {
             m_shadowAnimation->start();
         }
@@ -421,7 +421,7 @@ void Decoration::reconfigure()
     // m_animation->setDuration( cg.readEntry("AnimationDurationFactor", 1.0f) * 100.0f );
 
     // But the shadow is fine to animate like this!
-    m_shadowAnimation->setDuration(cg.readEntry("AnimationDurationFactor", 1.0f) * 100.0f);
+    m_shadowAnimation->setDuration(cg.readEntry("AnimationDurationFactor", 1.0f) * Spring::Fade);
 
     // borders
     recalculateBorders();

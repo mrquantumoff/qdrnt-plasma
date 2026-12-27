@@ -42,9 +42,10 @@ public:
         return m_internalSettings;
     }
 
-    qreal animationsDuration() const
+    //* qdrnt: of a fade at Plasma's animation speed, 0 when it is off
+    int fadeDuration() const
     {
-        return m_animation->duration();
+        return m_shadowAnimation->duration();
     }
 
     //* caption height

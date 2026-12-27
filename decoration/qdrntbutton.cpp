@@ -16,7 +16,6 @@
 
 #include <QPainter>
 #include <QPainterPath>
-#include <QVariantAnimation>
 
 namespace Qdrnt
 {
@@ -27,24 +26,26 @@ using KDecoration3::DecorationButtonType;
 //__________________________________________________________________
 Button::Button(DecorationButtonType type, Decoration *decoration, QObject *parent)
     : DecorationButton(type, decoration, parent)
-    , m_animation(new QVariantAnimation(this))
 {
-    // setup animation
-    // It is important start and end value are of the same type, hence 0.0 and not just 0
-    m_animation->setStartValue(0.0);
-    m_animation->setEndValue(1.0);
-    m_animation->setEasingCurve(Spring::snappy());
-    connect(m_animation, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
-        // changing the duration or the end value also emits, with nothing hovered
-        if (m_animation->state() == QAbstractAnimation::Running) {
-            setOpacity(value.toReal());
-        }
-    });
+    for (Fade *fade : {&m_hover, &m_press}) {
+        connect(&fade->animation, &QVariantAnimation::valueChanged, this, [this, fade](const QVariant &value) {
+            // changing the duration or the end value also emits, with nothing hovered
+            if (fade->animation.state() == QAbstractAnimation::Running) {
+                fade->value = value.toReal();
+                update();
+            }
+        });
+    }
 
     // connections
     connect(decoration->window(), SIGNAL(iconChanged(QIcon)), this, SLOT(update()));
     connect(decoration->settings().get(), &KDecoration3::DecorationSettings::reconfigured, this, &Button::reconfigure);
-    connect(this, &KDecoration3::DecorationButton::hoveredChanged, this, &Button::updateAnimationState);
+    connect(this, &KDecoration3::DecorationButton::hoveredChanged, this, [this](bool hovered) {
+        fade(m_hover, hovered, Spring::Fade);
+    });
+    connect(this, &KDecoration3::DecorationButton::pressedChanged, this, [this](bool pressed) {
+        fade(m_press, pressed, pressed ? Spring::Press : Spring::Fade);
+    });
 
     reconfigure();
 }
@@ -165,9 +166,7 @@ void Button::drawIcon(QPainter *painter) const
     if (backgroundColor.isValid()) {
         painter->setPen(Qt::NoPen);
         painter->setBrush(backgroundColor);
-        // qdrnt: the circle grows out of the glyph on hover, and gives a little when pressed
-        const qreal radius = 9 * (showsAtRest() ? 1.0 : std::max(m_opacity, 0.0)) * (isPressed() ? 0.92 : 1.0);
-        painter->drawEllipse(QPointF(9, 9), radius, radius);
+        painter->drawEllipse(QRectF(0, 0, 18, 18));
     }
 
     // render mark
@@ -322,17 +321,10 @@ QColor Button::foregroundColor() const
     // on the close button's red, the glyph is white whatever the title bar's colour
     const bool close = type() == DecorationButtonType::Close;
     const QColor onCircle = close ? QColor(Qt::white) : d->titleBarColor();
-    if (isPressed() || isLatched() || (close && d->internalSettings()->outlineCloseButton())) {
+    if (isLatched() || (close && d->internalSettings()->outlineCloseButton())) {
         return onCircle;
     }
-    return KColorUtils::mix(d->fontColor(), onCircle, std::clamp(m_opacity, 0.0, 1.0));
-}
-
-//__________________________________________________________________
-bool Button::showsAtRest() const
-{
-    auto d = qobject_cast<Decoration *>(decoration());
-    return isLatched() || (d && type() == DecorationButtonType::Close && d->internalSettings()->outlineCloseButton());
+    return KColorUtils::mix(d->fontColor(), onCircle, std::max(m_hover.value, m_press.value));
 }
 
 //__________________________________________________________________
@@ -362,21 +354,19 @@ QColor Button::backgroundColor() const
 
     const bool close = type() == DecorationButtonType::Close;
     const QColor red(0xda, 0x44, 0x53);
-    if (isPressed()) {
-        return close ? red.darker(125) : KColorUtils::mix(d->titleBarColor(), d->fontColor(), 0.3);
-    }
-    if (isLatched()) {
-        return type() == DecorationButtonType::ExcludeFromCapture ? red : d->fontColor();
-    }
-    if (close && d->internalSettings()->outlineCloseButton()) {
-        return d->window()->isActive() ? red : d->fontColor();
-    }
-    if (m_opacity <= 0) {
-        return QColor();
-    }
     QColor color = close ? red : d->fontColor();
-    color.setAlphaF(color.alphaF() * std::min(m_opacity, 1.0));
-    return color;
+    if (isLatched()) {
+        color = type() == DecorationButtonType::ExcludeFromCapture ? red : d->fontColor();
+    } else if (close && d->internalSettings()->outlineCloseButton()) {
+        color = d->window()->isActive() ? red : d->fontColor();
+    } else {
+        color.setAlphaF(color.alphaF() * m_hover.value);
+    }
+    if (m_press.value > 0) {
+        const QColor pressed = close ? red.darker(125) : KColorUtils::mix(d->titleBarColor(), d->fontColor(), 0.3);
+        color = KColorUtils::mix(color, pressed, m_press.value);
+    }
+    return color.alpha() > 0 ? color : QColor();
 }
 
 //________________________________________________________________
@@ -396,28 +386,28 @@ void Button::reconfigure()
         setPreferredSize(QSizeF(d->buttonSize(), d->buttonSize()));
         break;
     }
-
-    m_animation->setDuration(d->animationsDuration() * Spring::Duration / 100);
 }
 
 //__________________________________________________________________
-void Button::updateAnimationState(bool hovered)
+void Button::fade(Fade &fade, bool on, qreal time)
 {
     auto d = qobject_cast<Decoration *>(decoration());
     if (!d) {
         return;
     }
-    const qreal target = hovered ? 1.0 : 0.0;
-    m_animation->stop();
-    if (d->animationsDuration() <= 0) {
-        setOpacity(target);
+    const qreal target = on ? 1.0 : 0.0;
+    fade.animation.stop();
+    if (d->fadeDuration() <= 0) {
+        fade.value = target;
+        update();
         return;
     }
 
-    // from wherever the circle is now, so a quick in and out doesn't jump
-    m_animation->setStartValue(m_opacity);
-    m_animation->setEndValue(target);
-    m_animation->start();
+    // from wherever the colour is now, so a quick in and out doesn't jump
+    fade.animation.setDuration(time / Spring::Fade * d->fadeDuration());
+    fade.animation.setStartValue(fade.value);
+    fade.animation.setEndValue(target);
+    fade.animation.start();
 }
 
 } // namespace
