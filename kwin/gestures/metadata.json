@@ -1,0 +1,15 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Quadrant"
+            }
+        ],
+        "Category": "Window Management",
+        "Description": "Virtual desktops and the overview follow the fingers and spring on at their speed",
+        "EnabledByDefault": true,
+        "Icon": "preferences-desktop-gestures",
+        "License": "GPL",
+        "Name": "qdrnt Gestures"
+    }
+}
