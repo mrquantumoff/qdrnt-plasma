@@ -532,8 +532,11 @@ RectF VeilEffect::originOf(EffectWindow *w) const
         return {};
     }
     const XdgPositioner positioner = popup->positioner();
-    const PositionerData *data; // the first member
+    const PositionerData *data = nullptr; // the first member
     memcpy(&data, &positioner, sizeof data);
+    if (!data || QSizeF(data->size) != positioner.size()) {
+        return {};
+    }
     return RectF(data->anchorRect).translated(parent->window()->nextFramePosToClientPos(parent->pos()));
 }
 
