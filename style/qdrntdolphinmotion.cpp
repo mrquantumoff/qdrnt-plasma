@@ -365,6 +365,9 @@ public:
                 QMetaObject::connect(model, from, this, metaObject()->indexOfSlot(slot), Qt::DirectConnection);
             }
         };
+        _isFilling = isEmpty();
+        listen("directoryLoadingCompleted()", "filled()");
+        listen("directoryLoadingCanceled()", "filled()");
         listen("itemsChanged(KItemRangeList,QSet<QByteArray>)", "changed(QList<ItemRange>,QSet<QByteArray>)");
         listen("itemsInserted(KItemRangeList)", "inserted(QList<ItemRange>)");
         listen("itemsRemoved(KItemRangeList)", "removed(QList<ItemRange>)");
@@ -378,16 +381,34 @@ public:
     }
 
 private Q_SLOTS:
+    void filled()
+    {
+        _isFilling = false;
+    }
+
     //* A folder says that it is open before its files are there, and that it is closed before they are gone.
     void changed(const QList<ItemRange> &ranges, const QSet<QByteArray> &roles)
     {
         if (ranges.size() != 1 || !roles.contains("isExpanded")) {
             return;
         }
+        if (_isFilling || _content->opacity() < 1) {
+            finish();
+            return;
+        }
         const int folder = ranges.first().index;
         if (_isMoving && _isOpen && folder > _folder && folder <= _folder + _count) {
             return; // it unfolds with the one it is in
         }
+        if (_hasChanged) { // there is a picture for each, and only one could move
+            finish();
+            return;
+        }
+        _hasChanged = true;
+        QMetaObject::invokeMethod(this, [this] {
+            _hasChanged = false;
+        }, Qt::QueuedConnection);
+
         const bool again = folder == _folder && _clock.isActive();
         if (!again) {
             finish();
@@ -432,6 +453,7 @@ private Q_SLOTS:
             resize(_count - count);
         } else {
             finish();
+            _isFilling = _isFilling || isEmpty();
         }
     }
 
@@ -453,6 +475,11 @@ private:
     QRectF rectOf(int index) const
     {
         return _itemRect(static_cast<const QGraphicsObject *>(_content.data()), index);
+    }
+
+    bool isEmpty() const
+    {
+        return rectOf(0).isEmpty();
     }
 
     qreal viewHeight() const
@@ -485,6 +512,18 @@ private:
         return !_before.picture.isNull() && _before.age.elapsed() < MaximumWait && ranges.size() == 1 && ranges.first().index == _folder + 1;
     }
 
+    //* where the folder's row ends now
+    qreal bottom() const
+    {
+        return _bottom + _scroll - scroll();
+    }
+
+    //* the height that its files are to take up in the view; more of them fit once it is scrolled
+    qreal goal() const
+    {
+        return std::min(_full, std::max(0.0, viewHeight() - bottom()));
+    }
+
     //* of the folder's files, as far as they are in the view
     qreal height() const
     {
@@ -501,7 +540,7 @@ private:
         _isOpen = open;
         _count = open ? count : 0;
         _full = open ? rectOf(_folder + count).bottom() - row.bottom() : 0;
-        _goal = std::min(_full, std::max(0.0, viewHeight() - _bottom));
+        _goal = goal();
         _rows.offset = shown - _goal;
         if (!_isMoving) {
             _rows.speed = 0;
@@ -520,7 +559,7 @@ private:
         const qreal shown = height();
         _count = count;
         _full = rectOf(_folder + count).bottom() - rectOf(_folder).bottom();
-        _goal = std::min(_full, std::max(0.0, viewHeight() - _bottom));
+        _goal = goal();
         _rows.offset = shown - _goal;
         place();
     }
@@ -567,7 +606,8 @@ private:
         const auto snapped = [ratio](qreal y) {
             return std::round(y * ratio) / ratio;
         };
-        const qreal bottom = _bottom + _scroll - scroll();
+        const qreal bottom = this->bottom();
+        _goal = goal();
         const qreal shift = _isMoving ? snapped(_shift.offset) : 0;
         const qreal height = _isMoving ? snapped(std::max(0.0, this->height())) : 0;
         _opacity = std::max(_opacity, _goal > 0 ? std::clamp(height / _goal, 0.0, 1.0) : 1.0);
@@ -665,6 +705,10 @@ private:
     int _count = 0;
     bool _isOpen = false;
     bool _isMoving = false;
+    //* The folder's list is being read. The model then opens again what was open before.
+    bool _isFilling = false;
+    //* since control last went back to the event loop
+    bool _hasChanged = false;
     //* where its row ends, when the view was scrolled to there
     qreal _bottom = 0;
     qreal _scroll = 0;

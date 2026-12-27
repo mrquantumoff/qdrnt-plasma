@@ -455,10 +455,9 @@ void VeilEffect::watch(EffectWindow *w)
     connect(w, &EffectWindow::windowMaximizedStateChanged, this, &VeilEffect::update);
 }
 
-//* the window in use; what it has opened belongs to it
-EffectWindow *VeilEffect::active() const
+//* what a window has opened belongs to it
+EffectWindow *VeilEffect::carrierOf(EffectWindow *w) const
 {
-    EffectWindow *w = effects->activeWindow();
     while (w && (w->isPopupWindow() || (!m_dialogs && w->transientFor() && canCarry(w->transientFor())))) {
         w = w->transientFor();
     }
@@ -468,6 +467,9 @@ EffectWindow *VeilEffect::active() const
 //* which windows carry a veil: where it is, place() finds out in every frame
 void VeilEffect::update()
 {
+    if (!m_pass.shader) {
+        return;
+    }
     const bool slides = mode() == Slide && m_mode != Slide;
     m_mode = mode();
     if (m_mode != Scene) {
@@ -481,7 +483,7 @@ void VeilEffect::update()
 
     QSet<EffectWindow *> shown;
     if (m_mode != Other) {
-        if (EffectWindow *w = active(); w && isShown(w) && canCarry(w) && !coversScreen(w)) {
+        if (EffectWindow *w = carrierOf(effects->activeWindow()); w && isShown(w) && canCarry(w) && !coversScreen(w)) {
             shown.insert(w);
         }
         const auto windows = effects->stackingOrder();
@@ -555,8 +557,12 @@ void VeilEffect::addOtherDesktops(QSet<EffectWindow *> &shown) const
     for (VirtualDesktop *desktop : desktops) {
         EffectWindow *carrier = nullptr;
         double most = 0;
-        for (EffectWindow *w : windows | std::views::reverse) {
-            if (desktop == effects->currentDesktop(w->screen()) || !isShownOn(w, desktop) || !canCarry(w)) {
+        for (EffectWindow *window : windows | std::views::reverse) {
+            if (!isShownOn(window, desktop) || !canCarry(window)) {
+                continue;
+            }
+            EffectWindow *w = carrierOf(window);
+            if (!w || desktop == effects->currentDesktop(w->screen()) || !isShownOn(w, desktop) || !canCarry(w)) {
                 continue;
             }
             const auto it = m_veils.find(w);
@@ -788,7 +794,7 @@ void VeilEffect::paintScene(const RenderTarget &renderTarget, const RenderViewpo
     const auto windows = effects->stackingOrder();
     for (EffectWindow *w : windows) {
         const auto it = m_veils.find(w);
-        if (it == m_veils.end() || it->second.strength <= 0 || !isInScene(w)) {
+        if (it == m_veils.end() || it->second.strength <= 0 || !isInScene(w) || w->screen() != screen) {
             continue;
         }
         Veil::Layout layout;

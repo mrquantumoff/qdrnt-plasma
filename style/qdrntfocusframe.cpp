@@ -56,7 +56,11 @@ void FocusFrame::fade(qreal to, int duration)
     if (duration <= 0) {
         _opacity = to;
     }
-    _waits = duration > 0;
+    // a frame that is hidden by now is not painted, and has to go nonetheless
+    _waits = duration > 0 && to > 0;
+    if (duration > 0 && !_waits) {
+        _fade.start();
+    }
     update();
 }
 

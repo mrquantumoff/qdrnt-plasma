@@ -102,7 +102,7 @@ private:
     };
 
     void watch(EffectWindow *w);
-    EffectWindow *active() const;
+    EffectWindow *carrierOf(EffectWindow *w) const;
     Mode mode() const;
     double sceneVeil() const;
     bool isScene(LogicalOutput *screen) const;

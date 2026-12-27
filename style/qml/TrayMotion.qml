@@ -35,6 +35,9 @@ Item {
     property var buttons: []
     property var selection: null
     property bool backHovered: false
+    // whether the popup was open when its buttons were last looked at
+    property bool compared: false
+    onShownChanged: Qt.callLater(compareButtons)
 
     // the buttons at the end of the heading, by their place from that end
     function look(): var {
@@ -65,7 +68,7 @@ Item {
         // they have their places only after this
         heading.ensurePolished();
         const now = look();
-        if (shown) {
+        if (shown && compared) {
             for (const old of buttons) {
                 if (!now.some(it => it.key === old.key)) {
                     const place = heading.mapToItem(root, old.x + (mirrored ? 0 : heading.width), old.y);
@@ -82,6 +85,7 @@ Item {
             }
         }
         buttons = now.map(it => ({key: it.key, icon: it.icon, x: it.x, y: it.y}));
+        compared = shown;
     }
     Component {
         id: oldIcon
@@ -253,6 +257,11 @@ Item {
         y: oldBackButton.y
         width: oldBackButton.width
         height: oldBackButton.height
+
+        readonly property Timer gone: Timer {
+            interval: root.mover.leaveTime
+            onTriggered: oldBackHover.visible = false
+        }
     }
     Ghost {
         id: oldBackButton
@@ -300,6 +309,7 @@ Item {
                 oldBackHover.visible = root.backHovered;
                 if (oldBackHover.visible) {
                     root.mover.exit(oldBackHover, Qt.point(0, 0));
+                    oldBackHover.gone.restart();
                 }
             }
         }
