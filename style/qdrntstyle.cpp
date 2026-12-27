@@ -8635,9 +8635,16 @@ void Style::polishFrostedWindow(QWidget *widget)
         return;
     }
 
-    // the alpha channel has to be there when the native window is created
+    // The alpha channel has to be there when the native window is created. Qt
+    // often creates it before it polishes the widget (show() does, and so does
+    // KMainWindow when it restores its size), so make it again, but only while
+    // nobody has seen it. On X11 that would change the widget's window ID.
+    QWindow *created = nullptr;
     if (widget->testAttribute(Qt::WA_WState_Created) || widget->internalWinId()) {
-        return;
+        created = widget->windowHandle();
+        if (!created || _helper->isX11() || widget->isVisible() || created->isVisible()) {
+            return;
+        }
     }
 
     // apps that paint their own window background, or render video and GL
@@ -8654,6 +8661,13 @@ void Style::polishFrostedWindow(QWidget *widget)
 
     widget->setAttribute(Qt::WA_TranslucentBackground);
     widget->setProperty(frostedProperty, true);
+    if (created && !created->requestedFormat().hasAlpha()) {
+        auto format = created->requestedFormat();
+        format.setAlphaBufferSize(8);
+        created->destroy();
+        created->setFormat(format);
+        created->create();
+    }
     _blurHelper->registerWidget(widget);
     // translucency also sets WA_NoSystemBackground, so Qt no longer asks the
     // style for PE_Widget: the event filter paints the frosted background
