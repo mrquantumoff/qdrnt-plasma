@@ -21,6 +21,7 @@
 #include "wayland/xdgshell.h"
 #include "wayland_server.h"
 #include "window.h"
+#include "workspace.h"
 
 #include <KConfigGroup>
 #include <KSharedConfig>
@@ -740,6 +741,7 @@ void VeilEffect::place(EffectWindow *w, Veil &veil)
         item->setPixelsToExpandRepaintsBelowOpaqueRegions(std::ceil(kernel() * w->screen()->scale()) + 1); // device px
         item->setGeometry(sides[i].isValid() ? sides[i].translated(-w->pos()) : RectF());
     }
+    balance(w, veil);
 
     // Effects that draw the window offscreen keep the picture of all this until its size changes. Where the veil ends
     // at the edges of the screen or around a dialog's parent, the window moves in it without that.
@@ -748,6 +750,42 @@ void VeilEffect::place(EffectWindow *w, Veil &veil)
         Q_EMIT w->windowDamaged(w);
     }
     veil.extent = extent;
+}
+
+/**
+ * KWin tells a window that a frame was shown only on the output where the middle of all its items is. A veil around a
+ * parent on another output can move that there, and the window would wait forever. An item that is not shown, on the
+ * other side, keeps the middle on the window's own output. It is as small as it can be: effects that draw the window
+ * offscreen need a texture for all of it.
+ */
+void VeilEffect::balance(EffectWindow *w, Veil &veil) const
+{
+    const Item *window = w->windowItem()->windowContainer();
+    const RectF alone = window->boundingRect().translated(window->position());
+    RectF all = alone;
+    for (const auto &item : veil.items) {
+        all |= item->rect().translated(item->position());
+    }
+    const auto outputOf = [w](const RectF &rect) {
+        return workspace()->outputAt(w->windowItem()->mapToScene(rect).center());
+    };
+    const LogicalOutput *home = outputOf(alone);
+    const QPointF way = alone.center() - all.center();
+
+    static constexpr int Steps = 8;
+    int step = 0;
+    while (step < Steps && outputOf(all.translated(way * step / Steps)) != home) {
+        ++step;
+    }
+    if (!veil.balance) {
+        if (step == 0) {
+            return;
+        }
+        veil.balance = std::make_unique<Item>(w->windowItem());
+        veil.balance->setVisible(false);
+    }
+    // together with this one the middle is that far on the way
+    veil.balance->setGeometry(step == 0 ? RectF() : all.translated(way * 2 * step / Steps));
 }
 
 //* what it was opened from, in global logical px

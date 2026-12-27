@@ -69,6 +69,7 @@ struct Veil {
 
     //* above the surface, below it, left and right: they tell the scene what to repaint
     std::array<std::unique_ptr<BackgroundEffectItem>, 4> items;
+    std::unique_ptr<Item> balance; // not shown: see VeilEffect::balance()
     std::unordered_map<RenderView *, Backdrop> backdrops;
 };
 
@@ -111,6 +112,7 @@ private:
     void step(EffectWindow *w, Veil &veil, double ms);
     void arrange(EffectWindow *w, Veil::Layout &layout, qreal reach, bool scene) const;
     void place(EffectWindow *w, Veil &veil);
+    void balance(EffectWindow *w, Veil &veil) const;
     void paintVeil(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, const Region &deviceRegion, const WindowPaintData &data, Veil &veil);
     void paintScene(const RenderTarget &renderTarget, const RenderViewport &viewport, LogicalOutput *screen);
     void draw(const RenderTarget &renderTarget, const RenderViewport &viewport, const Region &deviceRegion, const Veil::Layout &layout, double strength, Veil &veil);
