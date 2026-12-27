@@ -11,6 +11,8 @@ Things that move or change size are critically damped springs: they never pass
 their target. `s(t) = 1 - (1 + ωt)·e^(-ωt)`, and a time below is the time to
 99 % of the way, so `ω = 6.638 / T`. A new target keeps the position and the
 speed. The time belongs to the transition, not to what is left of the way.
+Inside apps, a target that is suddenly nearer slows the spring down instead, so it
+does not go past it.
 
 | Transition | Out | Back |
 |---|---|---|

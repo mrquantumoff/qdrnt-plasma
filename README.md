@@ -23,7 +23,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin/gestures/` | KWin effect: desktops and the overview follow the fingers and keep their speed |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
 | `lookandfeel/` | Global theme *qdrnt Glass*, with an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
-| `adapt/` | `qdrnt-adapt`: derives a colour scheme, frost opacity and Papirus folder colour from the current wallpaper, and re-applies them when it changes |
+| `adapt/` | `qdrnt-adapt`: derives a colour scheme, frost opacity, Papirus folder colour and a Zed theme from the current wallpaper, and re-applies them when it changes |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout; the one for the KWin effects is in `kwin/` |
 | `docs/` | [The rules of motion and veil](docs/motion.md), the design concept and the generator for its mockup |
 | `tools/` | Breeze importer, offscreen style gallery |
@@ -38,7 +38,8 @@ changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
    `hsl(h, 60–85 %, 48 %)`, fixed emerald/red semantic colours;
 3. writes the frost opacity for menus, popups, title bars and windows;
 4. points the `Papirus-qdrnt` icon theme's folders at the nearest Papirus
-   colour.
+   colour;
+5. writes a *qdrnt Glass* theme for [Zed](https://zed.dev), if Zed is installed.
 
 The style, decoration and Plasma style all draw from the colour scheme, so
 everything follows. Without a wallpaper image it falls back to Quadrant blue.
@@ -47,7 +48,7 @@ everything follows. Without a wallpaper image it falls back to Quadrant blue.
 
 Popups, panels, title bars, toolbars and windows are *frost*, after Tokamak's
 material of that name: a 27 px blur, saturation 215 %, contrast 128 %,
-brightness 96 %, and a 90 % tint of the wallpaper's hue on top. The style draws the
+brightness 96 %, and a 75 % tint of the wallpaper's hue on top. The style draws the
 tint, KWin does the rest. For these numbers, use the Better Blur DX effect instead
 of KWin's own Blur, with this in the `[Effect-better-blur-dx]` group of
 `~/.config/kwinrc` (strength 9 is 27 px on a screen at 100 %; use 10 from 150 %):
@@ -96,6 +97,15 @@ is and keeps its speed.
 System Settings scales all of it, and *Instant* turns it off. The three KWin
 effects, *Quadrant Veil*, *Quadrant Motion* and *qdrnt Gestures*, are in System
 Settings → Window Management → Desktop Effects.
+
+## Zed
+
+`qdrnt-adapt` keeps `~/.config/zed/themes/qdrnt-glass.json` up to date, and a
+running Zed follows it. Pick *qdrnt Glass* in Zed's theme selector
+(`Ctrl+K Ctrl+T`) once. If it isn't listed because you just installed Zed or
+updated this package, run `systemctl --user restart qdrnt-adapt`. The whole
+window is frosted, the editor and terminal included; menus and popups are matte.
+Keywords take the wallpaper's hue.
 
 ## Install (Arch / CachyOS)
 

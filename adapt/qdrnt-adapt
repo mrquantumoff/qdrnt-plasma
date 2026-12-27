@@ -13,7 +13,8 @@ Applying means:
   2. the glass/frosted opacities in ~/.config/qdrntrc, which the style and
      the window decoration read;
   3. a small icon theme, "Papirus qdrnt", that inherits Papirus-Dark and
-     points the folder icons at the Papirus colour nearest the accent.
+     points the folder icons at the Papirus colour nearest the accent;
+  4. if Zed is installed, a "qdrnt Glass" theme for it, in ~/.config/zed/themes.
 """
 import argparse
 import configparser
@@ -34,6 +35,7 @@ for candidate in (HERE, HERE.parent / "lib" / "qdrnt-plasma", pathlib.Path("/usr
         sys.path.insert(0, str(candidate))
         break
 import qdrnt_palette as P  # noqa: E402
+import qdrnt_zed  # noqa: E402
 
 HOME = pathlib.Path.home()
 CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
@@ -42,11 +44,6 @@ APPLETSRC = CONFIG / "plasma-org.kde.plasma.desktop-appletsrc"
 WAYWALLEN_LOGS = HOME / ".var/app/org.waywallen.waywallen/.local/state/waywallen/logs/daemon"
 SCHEME_NAMES = ("QdrntGlass", "QdrntGlassAlt")  # alternated: Plasma won't re-apply the current name
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".jxl", ".bmp"}
-
-# Fixed semantic colours (see docs/concept.md).
-NEGATIVE = (0xf8 / 255, 0x71 / 255, 0x71 / 255, 1.0)
-NEUTRAL = (0xfb / 255, 0xbf / 255, 0x24 / 255, 1.0)
-POSITIVE = (0x34 / 255, 0xd3 / 255, 0x99 / 255, 1.0)
 
 
 # ---------------------------------------------------------------- wallpaper
@@ -156,10 +153,10 @@ def scheme(t: dict[str, P.Color], name: str) -> str:
             "ForegroundActive": rgb(t["focus"]),
             "ForegroundInactive": rgb(inactive),
             "ForegroundLink": rgb(t["focus"]),
-            "ForegroundNegative": rgb(NEGATIVE),
-            "ForegroundNeutral": rgb(NEUTRAL),
+            "ForegroundNegative": rgb(P.NEGATIVE),
+            "ForegroundNeutral": rgb(P.NEUTRAL),
             "ForegroundNormal": rgb(fg),
-            "ForegroundPositive": rgb(POSITIVE),
+            "ForegroundPositive": rgb(P.POSITIVE),
             "ForegroundVisited": rgb(P.over((1, 1, 1, 0.25), t["accent"])),
         }
 
@@ -311,6 +308,21 @@ def apply_icons(folder: str) -> None:
                    check=False, capture_output=True)
 
 
+# ---------------------------------------------------------------- Zed
+
+def apply_zed_theme(t: dict[str, P.Color], hue: float) -> None:
+    """Zed reloads a theme file when it changes, so a running Zed follows."""
+    config = CONFIG / "zed"
+    if not config.is_dir() and not shutil.which("zeditor"):
+        return
+    themes = config / "themes"
+    themes.mkdir(parents=True, exist_ok=True)
+    # Zed loads any file that appears in themes/: write it next door, then move it in whole
+    partial = config / "qdrnt-glass.json.partial"
+    partial.write_text(json.dumps(qdrnt_zed.theme(t, hue), indent=2) + "\n")
+    partial.replace(themes / "qdrnt-glass.json")
+
+
 # ---------------------------------------------------------------- main
 
 PLASMA_THEME = "qdrnt-glass"
@@ -383,6 +395,7 @@ def run_once(args) -> None:
     name = apply_scheme(t)
     apply_icons(folder)
     apply_plasma_theme(t["glass"][3])
+    apply_zed_theme(t, hue)
     print(f"applied colour scheme {name}")
 
 

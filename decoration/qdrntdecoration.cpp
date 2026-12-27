@@ -191,7 +191,10 @@ void Decoration::updateBlur()
     if (isMaximized() || isTiled) {
         path.addRect(bar);
     } else {
-        path.addRoundedRect(bar.adjusted(0, 0, 0, m_scaledCornerRadius), m_scaledCornerRadius, m_scaledCornerRadius);
+        // The region has whole pixels, the painted corner is smooth: a wider curve keeps
+        // blurred pixels from showing outside it.
+        const qreal radius = m_scaledCornerRadius + 2;
+        path.addRoundedRect(bar.adjusted(0, 0, 0, radius), radius, radius);
         path = path.intersected([&] { QPainterPath p; p.addRect(bar); return p; }());
     }
     setBlurRegion(QRegion(path.toFillPolygon().toPolygon()));
@@ -893,7 +896,9 @@ std::shared_ptr<KDecoration3::DecorationShadow> Decoration::createShadowObject(c
     QRectF innerRect = outerRect - padding;
     // Push the shadow slightly under the window, which helps avoiding glitches with fractional scaling
     // TODO fix this more properly
-    innerRect.adjust(2, 2, -2, -2);
+    // qdrnt: under a translucent window it shows as a dark edge, so only as far as the 1 px rim covers
+    const qreal overlap = m_titleAlpha < 1.0 ? 1 : 2;
+    innerRect.adjust(overlap, overlap, -overlap, -overlap);
 
     painter.setPen(Qt::NoPen);
     painter.setBrush(Qt::black);

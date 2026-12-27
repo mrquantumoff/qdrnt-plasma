@@ -17,7 +17,7 @@ FALLBACK_SAT = 0.83
 ACCENT_L = 0.48
 # Frost: the tint over the blurred backdrop. The rest of the recipe (blur,
 # saturation, contrast, brightness) is KWin's, see README.
-FROST_A = 0.90
+FROST_A = 0.75
 
 
 def sample(path: pathlib.Path, size: int = 64) -> list[tuple[float, float, float]]:
@@ -82,6 +82,11 @@ def dominant(pixels) -> tuple[float, float, float]:
 
 
 Color = tuple[float, float, float, float]  # r, g, b, alpha, each 0..1
+
+# Fixed semantic colours (see docs/concept.md).
+NEGATIVE: Color = (0xf8 / 255, 0x71 / 255, 0x71 / 255, 1.0)
+NEUTRAL: Color = (0xfb / 255, 0xbf / 255, 0x24 / 255, 1.0)
+POSITIVE: Color = (0x34 / 255, 0xd3 / 255, 0x99 / 255, 1.0)
 
 
 def hsla(h, s, l, a=1.0) -> Color:
