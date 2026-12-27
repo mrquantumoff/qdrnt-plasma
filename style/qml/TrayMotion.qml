@@ -198,24 +198,37 @@ Item {
     // going back to the grid empties the StackView at once, so the applet leaves from here
     property Item applet
     function leaveApplet(): void {
-        if (applet.parent !== view) {
+        // it may have been opened again since, or another one
+        if (applet && !view.currentItem && applet.parent !== view && applet.parent !== stage) {
             const home = applet.parent;
             applet.parent = stage;
             applet.visible = true;
             mover.exit(applet, Qt.point(travel, 0));
-            away.home = home;
-            away.restart();
+            away.createObject(root, {applet: applet, home: home});
         }
     }
-    readonly property Timer away: Timer {
-        property Item home
+    // One for each that leaves: the next may be opened and closed before this one is gone.
+    Component {
+        id: away
 
-        interval: root.mover.leaveTime
-        onTriggered: {
-            // unless it was opened again
-            if (root.applet?.parent === stage) {
-                root.applet.visible = false;
-                root.applet.parent = home;
+        Timer {
+            id: timer
+
+            property Item applet
+            property Item home
+            // no more once it was opened again, or deleted
+            readonly property bool here: applet?.parent === stage
+
+            interval: root.mover.leaveTime
+            running: true
+            onHereChanged: {
+                if (!here) {
+                    timer.destroy();
+                }
+            }
+            onTriggered: {
+                applet.visible = false;
+                applet.parent = home;
             }
         }
     }
