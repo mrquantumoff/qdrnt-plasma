@@ -8133,9 +8133,8 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
             }
         } else if (empty || !enabled) {
             arrowColor = _helper->arrowColor(option->palette, QPalette::Disabled, QPalette::ButtonText);
-        } else if (activeFocus && !hovered) {
-            arrowColor = option->palette.color(QPalette::WindowText);
         } else {
+            // qdrnt: the fill stays as it is on focus, so the arrow does too
             arrowColor = _helper->arrowColor(option->palette, QPalette::ButtonText);
         }
 
