@@ -87,6 +87,9 @@ Color = tuple[float, float, float, float]  # r, g, b, alpha, each 0..1
 NEGATIVE: Color = (0xf8 / 255, 0x71 / 255, 0x71 / 255, 1.0)
 NEUTRAL: Color = (0xfb / 255, 0xbf / 255, 0x24 / 255, 1.0)
 POSITIVE: Color = (0x34 / 255, 0xd3 / 255, 0x99 / 255, 1.0)
+BLUE: Color = (0x60 / 255, 0xa5 / 255, 0xfa / 255, 1.0)
+VIOLET: Color = (0xa7 / 255, 0x8b / 255, 0xfa / 255, 1.0)
+CYAN: Color = (0x22 / 255, 0xd3 / 255, 0xee / 255, 1.0)
 
 
 def hsla(h, s, l, a=1.0) -> Color:
@@ -132,6 +135,16 @@ def tokens(hue: float, sat: float, mean_lum: float) -> dict[str, Color]:
         "focus": hsla(hue, accent_sat, 0.72),
         "on-accent": on_accent,
     }
+
+
+def ansi(t: dict[str, Color]) -> dict[str, tuple[Color, Color, Color]]:
+    """The eight terminal colours in ANSI order, each as (normal, bright, dim)."""
+    surface = t["surface"]
+    normal = {
+        "black": t["matte-control"], "red": NEGATIVE, "green": POSITIVE, "yellow": NEUTRAL,
+        "blue": BLUE, "magenta": VIOLET, "cyan": CYAN, "white": over((*t["text"][:3], 0.85), surface),
+    }
+    return {name: (c, over((1.0, 1.0, 1.0, 0.3), c), over((*c[:3], 0.65), surface)) for name, c in normal.items()}
 
 
 def derive(hue: float, sat: float, mean_lum: float) -> dict[str, str]:

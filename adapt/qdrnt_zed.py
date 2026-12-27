@@ -17,9 +17,7 @@ def _rgb(value: int) -> P.Color:
     return (value >> 16) / 255, (value >> 8 & 0xff) / 255, (value & 0xff) / 255, 1.0
 
 
-SKY, VIOLET, PINK = _rgb(0x38bdf8), _rgb(0xa78bfa), _rgb(0xf472b6)
-BLUE, CYAN = _rgb(0x60a5fa), _rgb(0x22d3ee)
-ORANGE = _rgb(0xfb923c)
+SKY, PINK, ORANGE = _rgb(0x38bdf8), _rgb(0xf472b6), _rgb(0xfb923c)
 
 
 def _hex(c: P.Color) -> str:
@@ -44,8 +42,8 @@ def syntax_roles(hue: float) -> dict[str, P.Color]:
         return min(d, 1 - d)
 
     nearest = min(roles, key=lambda role: distance(roles[role]))
-    if distance(roles[nearest]) < distance(VIOLET):
-        roles[nearest] = VIOLET
+    if distance(roles[nearest]) < distance(P.VIOLET):
+        roles[nearest] = P.VIOLET
     return roles
 
 
@@ -76,11 +74,6 @@ def _syntax(t: dict[str, P.Color], roles: dict[str, P.Color]) -> dict[str, dict]
 
 
 def _terminal(t: dict[str, P.Color]) -> dict[str, P.Color]:
-    surface = t["surface"]
-    ansi = {
-        "black": t["matte-control"], "red": P.NEGATIVE, "green": P.POSITIVE, "yellow": P.NEUTRAL,
-        "blue": BLUE, "magenta": VIOLET, "cyan": CYAN, "white": P.over(_alpha(t["text"], 0.85), surface),
-    }
     out = {
         "terminal.background": CLEAR,
         "terminal.ansi.background": CLEAR,
@@ -88,10 +81,10 @@ def _terminal(t: dict[str, P.Color]) -> dict[str, P.Color]:
         "terminal.bright_foreground": t["text"],
         "terminal.dim_foreground": t["muted"],
     }
-    for name, color in ansi.items():
-        out[f"terminal.ansi.{name}"] = color
-        out[f"terminal.ansi.bright_{name}"] = P.over(_white(0.3), color)
-        out[f"terminal.ansi.dim_{name}"] = P.over(_alpha(color, 0.65), surface)
+    for name, (normal, bright, dim) in P.ansi(t).items():
+        out[f"terminal.ansi.{name}"] = normal
+        out[f"terminal.ansi.bright_{name}"] = bright
+        out[f"terminal.ansi.dim_{name}"] = dim
     return out
 
 
@@ -173,7 +166,7 @@ def _chrome(t: dict[str, P.Color]) -> dict[str, P.Color]:
         "version_control.word_added": _alpha(P.POSITIVE, 0.3),
         "version_control.word_deleted": _alpha(P.NEGATIVE, 0.3),
         "version_control.conflict_marker.ours": _alpha(P.POSITIVE, 0.12),
-        "version_control.conflict_marker.theirs": _alpha(BLUE, 0.12),
+        "version_control.conflict_marker.theirs": _alpha(P.BLUE, 0.12),
 
         "panel.indent_guide": _white(0.07),
         "panel.indent_guide_hover": _white(0.18),

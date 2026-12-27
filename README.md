@@ -23,7 +23,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin/gestures/` | KWin effect: desktops and the overview follow the fingers and keep their speed |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
 | `lookandfeel/` | Global theme *qdrnt Glass*, with an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
-| `adapt/` | `qdrnt-adapt`: derives a colour scheme, frost opacity, Papirus folder colour and a Zed theme from the current wallpaper, and re-applies them when it changes |
+| `adapt/` | `qdrnt-adapt`: derives a colour scheme, frost opacity, Papirus folder colour, a Zed theme and a Konsole colour scheme from the current wallpaper, and re-applies them when it changes |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout; the one for the KWin effects is in `kwin/` |
 | `docs/` | [The rules of motion and veil](docs/motion.md), the design concept and the generator for its mockup |
 | `tools/` | Breeze importer, offscreen style gallery |
@@ -39,7 +39,8 @@ changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
 3. writes the frost opacity for menus, popups, title bars and windows;
 4. points the `Papirus-qdrnt` icon theme's folders at the nearest Papirus
    colour;
-5. writes a *qdrnt Glass* theme for [Zed](https://zed.dev), if Zed is installed.
+5. writes a *qdrnt Glass* theme for [Zed](https://zed.dev), if Zed is installed;
+6. writes a *qdrnt Glass* colour scheme for Konsole, if Konsole is installed.
 
 The style, decoration and Plasma style all draw from the colour scheme, so
 everything follows. Without a wallpaper image it falls back to Quadrant blue.
@@ -106,6 +107,14 @@ running Zed follows it. Pick *qdrnt Glass* in Zed's theme selector
 updated this package, run `systemctl --user restart qdrnt-adapt`. The whole
 window is frosted, the editor and terminal included; menus and popups are matte.
 Keywords take the wallpaper's hue.
+
+## Konsole
+
+`qdrnt-adapt` keeps `~/.local/share/konsole/QdrntGlass.colorscheme` up to date.
+Pick *qdrnt Glass* once, under Settings → Edit Current Profile → Appearance.
+The terminal is frosted like the title bar, and has the same 16
+colours as Zed's. Konsole reads the file when it starts, so after a wallpaper
+change, windows that are already open keep their colours.
 
 ## Install (Arch / CachyOS)
 

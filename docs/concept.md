@@ -122,6 +122,7 @@ palette changed.
 | **Global theme** (`look-and-feel/`) | Ties the parts together and sets Papirus-Dark icons, Inter, accent-from-wallpaper, and the fallback wallpaper | Look-and-feel package |
 | **Fallback wallpaper** | Dark base with the website's green and orange haze, dither noise, and the faint block grid | Generated SVG/PNG at standard sizes |
 | **Zed theme** (`adapt/qdrnt_zed.py`) | The whole window frosted, the editor and terminal too, unlike editors elsewhere in the theme. Matte menus and popups. Keywords in the wallpaper's hue; functions sky, strings emerald, types amber and constants pink, with violet replacing whichever is nearest to that hue, unless violet is nearer still | Theme file written by `qdrnt-adapt`; Zed asks KWin for the blur |
+| **Konsole colour scheme** (`adapt/qdrnt-adapt`) | The terminal frosted like the title bar, with the same 16 colours as Zed's terminal | Colour scheme file written by `qdrnt-adapt`; Konsole asks KWin for the blur |
 | **Helper** (`accent/`) | Nothing visible: keeps the accent and folder colour in step with live wallpapers | Small daemon, only if the wallpaper plugin doesn't report a colour |
 
 ## The liquid glass effect on KDE
