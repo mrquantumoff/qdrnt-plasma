@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(qdrnt-plasma VERSION 0.6.0)
+project(qdrnt-plasma VERSION 0.6.1)
 
 # The style, decoration and common/ start as a renamed fork of Breeze 6.8.4
 # (tools/import-breeze.py). Qt 6 only.
@@ -56,7 +56,7 @@ set(QDRNT_LIBDIR ${KDE_INSTALL_LIBDIR}/qdrnt-plasma)
 
 # the adapter and the modules it loads
 install(PROGRAMS adapt/qdrnt-adapt DESTINATION ${KDE_INSTALL_BINDIR})
-install(FILES adapt/qdrnt_palette.py desktoptheme/build-desktoptheme.py DESTINATION ${QDRNT_LIBDIR})
+install(FILES adapt/qdrnt_palette.py adapt/qdrnt_zed.py desktoptheme/build-desktoptheme.py DESTINATION ${QDRNT_LIBDIR})
 configure_file(adapt/systemd/qdrnt-adapt.service.in ${CMAKE_CURRENT_BINARY_DIR}/qdrnt-adapt.service @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/qdrnt-adapt.service DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
 
@@ -71,7 +71,7 @@ add_custom_command(
 add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors
     COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/adapt/qdrnt-adapt --fallback --scheme-only > ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors
-    DEPENDS adapt/qdrnt-adapt adapt/qdrnt_palette.py
+    DEPENDS adapt/qdrnt-adapt adapt/qdrnt_palette.py adapt/qdrnt_zed.py
     COMMENT "Generating the fallback qdrnt Glass colour scheme")
 add_custom_target(qdrnt-data ALL DEPENDS ${QDRNT_DESKTOPTHEME}/metadata.json ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors)
 

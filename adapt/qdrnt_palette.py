@@ -83,6 +83,11 @@ def dominant(pixels) -> tuple[float, float, float]:
 
 Color = tuple[float, float, float, float]  # r, g, b, alpha, each 0..1
 
+# Fixed semantic colours (see docs/concept.md).
+NEGATIVE: Color = (0xf8 / 255, 0x71 / 255, 0x71 / 255, 1.0)
+NEUTRAL: Color = (0xfb / 255, 0xbf / 255, 0x24 / 255, 1.0)
+POSITIVE: Color = (0x34 / 255, 0xd3 / 255, 0x99 / 255, 1.0)
+
 
 def hsla(h, s, l, a=1.0) -> Color:
     return (*colorsys.hls_to_rgb(h, l, s), a)

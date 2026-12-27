@@ -19,7 +19,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin/qdrnt-spring/` | KWin effect: windows and popups spring open, windows shrink away when closed |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
 | `lookandfeel/` | Global theme *qdrnt Glass*, with an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
-| `adapt/` | `qdrnt-adapt`: derives a colour scheme, frost opacity and Papirus folder colour from the current wallpaper, and re-applies them when it changes |
+| `adapt/` | `qdrnt-adapt`: derives a colour scheme, frost opacity, Papirus folder colour and a Zed theme from the current wallpaper, and re-applies them when it changes |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout |
 | `docs/` | Design concept and the generator for its mockup |
 | `tools/` | Breeze importer, offscreen style gallery |
@@ -34,7 +34,8 @@ changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
    `hsl(h, 60–85 %, 48 %)`, fixed emerald/red semantic colours;
 3. writes the frost opacity for menus, popups, title bars and windows;
 4. points the `Papirus-qdrnt` icon theme's folders at the nearest Papirus
-   colour.
+   colour;
+5. writes a *qdrnt Glass* theme for [Zed](https://zed.dev), if Zed is installed.
 
 The style, decoration and Plasma style all draw from the colour scheme, so
 everything follows. Without a wallpaper image it falls back to Quadrant blue.
@@ -54,6 +55,14 @@ The global animation speed in System Settings scales all of it, and *Instant*
 turns it off. *qdrnt Spring* is on by default. Change it under
 System Settings → Window Management → Desktop Effects → Window Open/Close
 Animation.
+
+## Zed
+
+`qdrnt-adapt` keeps `~/.config/zed/themes/qdrnt-glass.json` up to date, and a
+running Zed follows it. Pick *qdrnt Glass* in Zed's theme selector
+(`Ctrl+K Ctrl+T`) once. If it isn't listed because you just installed Zed or
+updated this package, run `systemctl --user restart qdrnt-adapt`. The title bar, tabs, panels and status bar are frosted;
+the editor, terminal and menus are matte. Keywords take the wallpaper's hue.
 
 ## Install (Arch / CachyOS)
 

@@ -121,6 +121,7 @@ palette changed.
 | **Plasma style** (`desktoptheme/`) | Floating panel and a separate dock, both glass with a rim. Pill-shaped task indicators. Applets in glass cards | SVGs + `metadata.json`, blur on via `contrast`/`blur` hints. Colours come from the scheme, so it follows the accent |
 | **Global theme** (`look-and-feel/`) | Ties the parts together and sets Papirus-Dark icons, Inter, accent-from-wallpaper, and the fallback wallpaper | Look-and-feel package |
 | **Fallback wallpaper** | Dark base with the website's green and orange haze, dither noise, and the faint block grid | Generated SVG/PNG at standard sizes |
+| **Zed theme** (`adapt/qdrnt_zed.py`) | Frosted title bar, tabs, panels and status bar around a matte editor, terminal and menus. Keywords in the wallpaper's hue; functions sky, strings emerald, types amber and constants pink, with violet replacing whichever is nearest to that hue, unless violet is nearer still | Theme file written by `qdrnt-adapt`; Zed asks KWin for the blur |
 | **Helper** (`accent/`) | Nothing visible: keeps the accent and folder colour in step with live wallpapers | Small daemon, only if the wallpaper plugin doesn't report a colour |
 
 ## The liquid glass effect on KDE
