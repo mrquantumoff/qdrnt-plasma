@@ -21,11 +21,13 @@ using InternalSettingsListIterator = QListIterator<InternalSettingsPtr>;
 //* metrics
 namespace Metrics
 {
+// qdrnt: not settings()->smallSpacing(), which grows with the title's font: the corners
+// have to stay those of the KWin effects that blur and outline the window (22 px)
+static constexpr int SmallSpacing = 2;
+
 //* corner radius, in units of small spacing
 // Keep this value in sync with Bias_Default in
 // kstyle/qdrntmetrics.h
-// NOTE: this value is multiplied by settings()->smallSpacing()
-// which is always 2 on wayland, but can be something else on X11
 static constexpr qreal Frame_FrameRadius = 2.5;
 // qdrnt: rounder window corners (x smallSpacing), without widening the borders
 static constexpr qreal Frame_CornerRadius = 11;

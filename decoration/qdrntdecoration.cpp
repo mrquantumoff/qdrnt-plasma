@@ -35,6 +35,8 @@
 #include <QTextStream>
 #include <QTimer>
 
+#include <cmath>
+
 K_PLUGIN_FACTORY_WITH_JSON(QdrntDecoFactory, "qdrnt.json", registerPlugin<Qdrnt::Decoration>(); registerPlugin<Qdrnt::Button>();)
 
 namespace
@@ -299,12 +301,11 @@ bool Decoration::init()
 void Decoration::updateTitleBar()
 {
     // The titlebar rect has margins around it so the window can be resized by dragging a decoration edge.
-    auto s = settings();
     const bool maximized = isMaximized();
-    const qreal width = maximized ? window()->width() : window()->width() - 2 * s->smallSpacing() * Metrics::TitleBar_SideMargin;
-    const qreal height = (maximized || isTopEdge()) ? borderTop() : borderTop() - s->smallSpacing() * Metrics::TitleBar_TopMargin;
-    const qreal x = maximized ? 0 : s->smallSpacing() * Metrics::TitleBar_SideMargin;
-    const qreal y = (maximized || isTopEdge()) ? 0 : s->smallSpacing() * Metrics::TitleBar_TopMargin;
+    const qreal width = maximized ? window()->width() : window()->width() - 2 * Metrics::SmallSpacing * Metrics::TitleBar_SideMargin;
+    const qreal height = (maximized || isTopEdge()) ? borderTop() : borderTop() - Metrics::SmallSpacing * Metrics::TitleBar_TopMargin;
+    const qreal x = maximized ? 0 : Metrics::SmallSpacing * Metrics::TitleBar_SideMargin;
+    const qreal y = (maximized || isTopEdge()) ? 0 : Metrics::SmallSpacing * Metrics::TitleBar_TopMargin;
     setTitleBar(QRectF(x, y, width, height));
 }
 
@@ -340,7 +341,7 @@ qreal Decoration::borderSize(bool bottom, qreal scale) const
     }
 
     const qreal pixelSize = KDecoration3::pixelSize(scale);
-    const qreal baseSize = std::max<qreal>(pixelSize, KDecoration3::snapToPixelGrid(settings()->smallSpacing(), scale));
+    const qreal baseSize = std::max<qreal>(pixelSize, KDecoration3::snapToPixelGrid(Metrics::SmallSpacing, scale));
     if (m_internalSettings && (m_internalSettings->mask() & BorderSize)) {
         switch (m_internalSettings->borderSize()) {
         case InternalSettings::BorderNone:
@@ -448,7 +449,7 @@ QMarginsF Decoration::bordersFor(qreal scale) const
         top += KDecoration3::snapToPixelGrid(std::max(fm.height(), buttonSize()), scale);
 
         // padding below
-        const int baseSize = settings()->smallSpacing();
+        const int baseSize = Metrics::SmallSpacing;
         top += KDecoration3::snapToPixelGrid(baseSize * Metrics::TitleBar_BottomMargin, scale);
 
         // padding above
@@ -549,14 +550,12 @@ void Decoration::updateButtonsGeometryDelayed()
 //________________________________________________________________
 void Decoration::updateButtonsGeometry()
 {
-    const auto s = settings();
-
     // adjust button position
     const auto buttonList = m_leftButtons->buttons() + m_rightButtons->buttons();
     for (KDecoration3::DecorationButton *button : buttonList) {
         auto btn = static_cast<Button *>(button);
 
-        const int verticalOffset = (isTopEdge() ? s->smallSpacing() * outerMargin() : 0);
+        const int verticalOffset = (isTopEdge() ? Metrics::SmallSpacing * outerMargin() : 0);
 
         const QSizeF preferredSize = btn->preferredSize();
         const int bHeight = preferredSize.height() + verticalOffset;
@@ -569,11 +568,11 @@ void Decoration::updateButtonsGeometry()
     // left buttons
     if (!m_leftButtons->buttons().isEmpty()) {
         // spacing
-        m_leftButtons->setSpacing(s->smallSpacing() * Metrics::TitleBar_ButtonSpacing);
+        m_leftButtons->setSpacing(Metrics::SmallSpacing * Metrics::TitleBar_ButtonSpacing);
 
         // padding
-        const int vPadding = isTopEdge() ? 0 : s->smallSpacing() * outerMargin();
-        const int hPadding = s->smallSpacing() * outerMargin();
+        const int vPadding = isTopEdge() ? 0 : Metrics::SmallSpacing * outerMargin();
+        const int hPadding = Metrics::SmallSpacing * outerMargin();
         if (isLeftEdge()) {
             // add offsets on the side buttons, to preserve padding, but satisfy Fitts law
             auto button = static_cast<Button *>(m_leftButtons->buttons().front());
@@ -593,11 +592,11 @@ void Decoration::updateButtonsGeometry()
     // right buttons
     if (!m_rightButtons->buttons().isEmpty()) {
         // spacing
-        m_rightButtons->setSpacing(s->smallSpacing() * Metrics::TitleBar_ButtonSpacing);
+        m_rightButtons->setSpacing(Metrics::SmallSpacing * Metrics::TitleBar_ButtonSpacing);
 
         // padding
-        const int vPadding = isTopEdge() ? 0 : s->smallSpacing() * outerMargin();
-        const int hPadding = s->smallSpacing() * outerMargin();
+        const int vPadding = isTopEdge() ? 0 : Metrics::SmallSpacing * outerMargin();
+        const int hPadding = Metrics::SmallSpacing * outerMargin();
         if (isRightEdge()) {
             auto button = static_cast<Button *>(m_rightButtons->buttons().back());
 
@@ -749,7 +748,9 @@ int Decoration::outerMargin() const
 //________________________________________________________________
 int Decoration::buttonSize() const
 {
-    const int baseSize = settings()->gridUnit();
+    // qdrnt: settings()->gridUnit() measures a rendered M, which FreeType's stem darkening makes taller
+    const int capHeight = std::ceil(QFontMetricsF(settings()->font()).capHeight());
+    const int baseSize = capHeight + capHeight % 2;
     switch (m_internalSettings->buttonSize()) {
     case InternalSettings::ButtonTiny:
         return baseSize;
@@ -768,7 +769,7 @@ int Decoration::buttonSize() const
 //________________________________________________________________
 qreal Decoration::captionHeight() const
 {
-    return hideTitleBar() ? borderTop() : borderTop() - settings()->smallSpacing() * (Metrics::TitleBar_BottomMargin + outerMargin());
+    return hideTitleBar() ? borderTop() : borderTop() - Metrics::SmallSpacing * (Metrics::TitleBar_BottomMargin + outerMargin());
 }
 
 //________________________________________________________________
@@ -778,17 +779,17 @@ QPair<QRectF, Qt::Alignment> Decoration::captionRect() const
         return qMakePair(QRectF(), Qt::AlignCenter);
     } else {
         const qreal leftOffset =
-            KDecoration3::snapToPixelGrid(m_leftButtons->buttons().isEmpty() ? outerMargin() * settings()->smallSpacing()
+            KDecoration3::snapToPixelGrid(m_leftButtons->buttons().isEmpty() ? outerMargin() * Metrics::SmallSpacing
                                                                              : m_leftButtons->geometry().x() + m_leftButtons->geometry().width()
-                                                  + Metrics::TitleBar_SideMargin * settings()->smallSpacing(),
+                                                  + Metrics::TitleBar_SideMargin * Metrics::SmallSpacing,
                                           window()->scale());
 
-        const qreal rightOffset = KDecoration3::snapToPixelGrid(m_rightButtons->buttons().isEmpty() ? outerMargin() * settings()->smallSpacing()
+        const qreal rightOffset = KDecoration3::snapToPixelGrid(m_rightButtons->buttons().isEmpty() ? outerMargin() * Metrics::SmallSpacing
                                                                                                     : size().width() - m_rightButtons->geometry().x()
-                                                                        + Metrics::TitleBar_SideMargin * settings()->smallSpacing(),
+                                                                        + Metrics::TitleBar_SideMargin * Metrics::SmallSpacing,
                                                                 window()->scale());
 
-        const qreal yOffset = KDecoration3::snapToPixelGrid(settings()->smallSpacing() * outerMargin(), window()->scale());
+        const qreal yOffset = KDecoration3::snapToPixelGrid(Metrics::SmallSpacing * outerMargin(), window()->scale());
         const QRectF maxRect(leftOffset, yOffset, size().width() - leftOffset - rightOffset, captionHeight());
 
         switch (m_internalSettings->titleAlignment()) {
@@ -916,10 +917,7 @@ std::shared_ptr<KDecoration3::DecorationShadow> Decoration::createShadowObject(c
 
 void Decoration::setScaledCornerRadius()
 {
-    // On X11, the smallSpacing value is used for scaling.
-    // On Wayland, this value has constant factor of 2.
-    // Removing it will break radius scaling on X11.
-    m_scaledCornerRadius = KDecoration3::snapToPixelGrid(Metrics::Frame_CornerRadius * settings()->smallSpacing(), window()->nextScale());
+    m_scaledCornerRadius = KDecoration3::snapToPixelGrid(Metrics::Frame_CornerRadius * Metrics::SmallSpacing, window()->nextScale());
 }
 
 void Decoration::updateScale()
