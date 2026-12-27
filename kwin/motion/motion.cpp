@@ -14,7 +14,6 @@
 #include "opengl/gltexture.h"
 #include "scene/scene.h"
 #include "scene/windowitem.h"
-#include "wayland/surface.h"
 #include "window.h"
 
 #include <QVarLengthArray>
