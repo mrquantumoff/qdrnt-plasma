@@ -19,6 +19,7 @@
 #include <QVarLengthArray>
 
 #include <algorithm>
+#include <utility>
 
 #include <epoxy/gl.h>
 
@@ -503,12 +504,14 @@ Animation &MotionEffect::animate(EffectWindow *w, Animation::Kind kind, bool bac
         // the blur follows a window that is transformed only when it is told to
         w->setData(WindowForceBlurRole, true);
         w->setData(WindowForceBackgroundContrastRole, true);
-    } else if (animation.kind != kind) {
-        const double opacity = animation.opacity();
-        if (kind == Animation::Fade) {
-            animation.jump(to);
+    } else {
+        if (animation.kind != kind) {
+            const double opacity = animation.opacity();
+            animation.shown.jump(kind == Animation::Grow && opacity < 1 ? opacity / 2 : opacity);
         }
-        animation.shown.jump(kind == Animation::Grow && opacity < 1 ? opacity / 2 : opacity);
+        if (kind == Animation::Fade) {
+            animation.jump(to); // the window may have got another place on its way out
+        }
     }
     if (scaled) {
         redirect(w);
@@ -633,7 +636,9 @@ void MotionEffect::prePaintScreen(ScreenPrePaintData &data)
         for (auto &[w, animation] : m_animations) {
             animation.step(ms);
             const RectF rect = animation.rect();
-            effects->addRepaint(withShadow(w, rect).united(withShadow(w, animation.drawn)));
+            if (!animation.gone) {
+                effects->addRepaint(withShadow(w, rect).united(withShadow(w, animation.drawn)));
+            }
             animation.drawn = rect;
             w->setData(VisibleRectRole, QVariant::fromValue(QRectF(rect)));
             w->setData(VisibleOpacityRole, animation.opacity());
@@ -795,13 +800,25 @@ void MotionEffect::postPaintScreen()
 {
     QList<EffectWindow *> done;
     for (const auto &[w, animation] : m_animations) {
+        if (animation.gone) {
+            continue;
+        }
         effects->addRepaint(withShadow(w, animation.drawn));
         if (animation.done()) {
             done << w;
         }
     }
     for (EffectWindow *w : std::as_const(done)) {
-        finish(w);
+        if (!w->isDeleted()) {
+            finish(w);
+            continue;
+        }
+        // KWin's full screen effect may still hold the window, which must not come back until then
+        Animation &animation = m_animations.at(w);
+        animation.gone = true;
+        animation.shown.jump(0);
+        // letting go of the last reference comes back here through windowDeleted
+        const auto last = std::exchange(animation.deleted, EffectWindowDeletedRef());
     }
     effects->postPaintScreen();
 }

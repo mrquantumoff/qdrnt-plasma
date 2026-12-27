@@ -38,6 +38,8 @@ struct Animation {
 
     Kind kind = Fade;
     bool back = false;
+    //* closed and out of sight, until the window is deleted
+    bool gone = false;
     //* belongs to a panel at the left or right edge
     bool sideways = false;
 
