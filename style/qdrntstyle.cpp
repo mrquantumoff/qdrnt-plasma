@@ -503,8 +503,10 @@ void Style::polish(QWidget *widget)
     } else if (qobject_cast<QMenu *>(widget)) {
         setTranslucentBackground(widget);
 
-        if (_helper->hasAlphaChannel(widget) && StyleConfigData::menuOpacity() < 100) {
-            _blurHelper->registerWidget(widget->window());
+        // qdrnt: not the window that a menu is in. Telegram keeps one inside a popup that it
+        // paints itself, with corners of its own, and the blur would fill those.
+        if (widget->isWindow() && _helper->hasAlphaChannel(widget) && StyleConfigData::menuOpacity() < 100) {
+            _blurHelper->registerWidget(widget);
         }
 
     } else if (qobject_cast<QCommandLinkButton *>(widget)) {
