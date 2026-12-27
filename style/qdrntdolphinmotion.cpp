@@ -384,8 +384,8 @@ private:
 
 //* the files of one view
 /**
-Dolphin moves and fades them itself, along curves of its own. What is left to a
-style is a transform on top, which makes up the difference to the spring.
+Dolphin moves and fades them itself, along curves of its own. A transform on top makes
+up the difference to the spring, and the opacity is set again each time Dolphin does.
 */
 class FileMotion : public QObject
 {
@@ -431,6 +431,7 @@ private Q_SLOTS:
             // Dolphin's animation ticks on its own, also after ours
             connect(widget, &QGraphicsWidget::xChanged, this, &FileMotion::moved, Qt::UniqueConnection);
             connect(widget, &QGraphicsWidget::yChanged, this, &FileMotion::moved, Qt::UniqueConnection);
+            connect(widget, &QGraphicsWidget::opacityChanged, this, &FileMotion::moved, Qt::UniqueConnection);
         }
         move.isOver = false;
         if (type == Deleting) {
@@ -455,9 +456,10 @@ private Q_SLOTS:
         }
         it->isOver = true;
         if (type == Deleting) {
-            // Dolphin uses it again for another file
-            reset(*it);
+            // Dolphin uses it again for another file, and may have made it ready for that already
+            const Move move = *it;
             _moves.erase(it);
+            reset(move);
         }
     }
 
@@ -509,6 +511,9 @@ private:
     static void reset(const Move &move)
     {
         if (move.widget) {
+            if (move.gone >= 0) {
+                move.widget->setOpacity(1);
+            }
             move.widget->setTransform({});
         }
     }
@@ -519,8 +524,10 @@ private:
         QTransform transform = QTransform::fromTranslate(off.x(), off.y());
         if (move.gone >= 0) {
             const QPointF centre = move.widget->boundingRect().center();
-            const qreal scale = 1 - (1 - Spring::LeaveScale) * Spring::progress(move.gone / Spring::Leave);
+            const qreal progress = Spring::progress(move.gone / Spring::Leave);
+            const qreal scale = 1 - (1 - Spring::LeaveScale) * progress;
             transform.translate(centre.x(), centre.y()).scale(scale, scale).translate(-centre.x(), -centre.y());
+            move.widget->setOpacity(1 - progress);
         }
         move.widget->setTransform(transform);
     }
@@ -531,11 +538,23 @@ private:
             Move &move = *it;
             if (move.gone >= 0) {
                 move.gone += ms;
-            } else if (move.wait > 0 && (move.wait -= ms) <= 0) {
-                move.turn();
             }
-            move.x.advance(ms, Spring::Move);
-            move.y.advance(ms, Spring::Move);
+            const auto go = [&move](qreal ms) {
+                move.x.advance(ms, Spring::Move);
+                move.y.advance(ms, Spring::Move);
+            };
+            if (move.wait > ms) {
+                move.wait -= ms;
+                go(ms);
+            } else {
+                const qreal before = std::max(0.0, move.wait);
+                go(before);
+                if (move.wait > 0) {
+                    move.wait = 0;
+                    move.turn();
+                }
+                go(ms - before);
+            }
 
             const bool rests = move.gone < 0 && move.wait <= 0 && move.isOver && move.x.resting(0.1) && move.y.resting(0.1);
             if (!move.widget || move.isLost() || rests) {
