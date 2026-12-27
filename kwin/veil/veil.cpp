@@ -42,7 +42,8 @@ static constexpr qreal SmallestOrigin = 8;
 static constexpr int MaxShapes = 24;
 
 // Tokamak stacks veils of the same small blur, less and less of them away from the surface. Variances add up, so
-// what is left is one blur whose variance (and power of the saturation) goes with `amount`.
+// what is left is one blur whose variance (and power of the saturation) goes with `amount`. In its clips the last
+// ones, far away, only desaturate: text three quarters of the reach away is as sharp as without a veil.
 static const QByteArray s_vertex = QByteArrayLiteral(R"(
 uniform mat4 mvp;
 in vec2 position;
@@ -87,14 +88,20 @@ float falloff(float d, float reach)
     return t * t;
 }
 
-float amount()
+float blurred(float a)
+{
+    return max(a - 0.06, 0.0) / 0.94;
+}
+
+// of the blur and of the saturation
+vec2 amount()
 {
     int i = 0;
     float here = 0.0, already = 0.0, mask = 1.0;
     for (; i < around; ++i) here = max(here, falloff(distanceTo(i, at), reach));
     for (; i < beneath; ++i) already = max(already, falloff(distanceTo(i, at), menuReach));
     for (; i < count; ++i) mask *= smoothstep(edge.x, edge.y, distanceTo(i, at));
-    return strength * mask * max(here - already, 0.0);
+    return strength * mask * max(vec2(blurred(here) - blurred(already), here - already), 0.0);
 }
 
 vec4 texel(ivec2 p)
@@ -108,8 +115,8 @@ void main()
     if (inside < -1.0) {
         discard;
     }
-    float a = amount();
-    float s = sigma * sqrt(a);
+    vec2 a = amount();
+    float s = sigma * sqrt(a.x);
     ivec2 centre = ivec2(at - origin);
     vec4 sum = texel(centre);
     if (s > 0.1) {
@@ -129,7 +136,7 @@ void main()
         sum /= total;
     }
     if (vertical) {
-        sum.rgb = mix(vec3(dot(sum.rgb, luma)), sum.rgb, pow(saturation, a));
+        sum.rgb = mix(vec3(dot(sum.rgb, luma)), sum.rgb, pow(saturation, a.y));
     }
     fragColor = sum;
 }
@@ -227,6 +234,15 @@ static RectF panelRect(const EffectWindow *panel, const RectF &popup)
         return frame;
     }
     return all;
+}
+
+//* what a tooltip leaves sharp of the panel it belongs to: the item it is about, from edge to edge
+static RectF itemOf(const RectF &panel, const RectF &origin)
+{
+    if (panel.width() > panel.height()) {
+        return RectF(QPointF(origin.left(), panel.top()), QPointF(origin.right(), panel.bottom()));
+    }
+    return RectF(QPointF(panel.left(), origin.top()), QPointF(panel.right(), origin.bottom()));
 }
 
 //* a new one is a bit larger, so that a surface that grows doesn't need one per frame
@@ -458,6 +474,11 @@ void VeilEffect::place(EffectWindow *w, Veil &veil)
             }
         }
 
+        RectF origin = popup ? originOf(w) : RectF();
+        if (origin.width() < SmallestOrigin || origin.height() < SmallestOrigin) {
+            origin = RectF();
+        }
+
         const auto windows = effects->stackingOrder();
         const auto below = std::span(windows).first(std::max<qsizetype>(0, windows.indexOf(w)));
         for (auto it = below.begin(); it != below.end(); ++it) {
@@ -471,12 +492,13 @@ void VeilEffect::place(EffectWindow *w, Veil &veil)
                        return canCarry(other) && !other->window()->tile() && other->frameGeometry().intersects(rect);
                    });
             if ((*it)->isDock()) {
-                veil.sharp.append(panelRect(*it, veil.surface.rect));
+                const RectF panel = panelRect(*it, veil.surface.rect);
+                veil.sharp.append(isTooltip(w) && !origin.isEmpty() && rect.contains(origin.center()) ? itemOf(panel, origin) : panel);
             } else if (beside) {
                 veil.sharp.append(rect);
             }
         }
-        if (const RectF origin = popup ? originOf(w) : RectF(); origin.width() >= SmallestOrigin && origin.height() >= SmallestOrigin) {
+        if (!origin.isEmpty()) {
             veil.sharp.append(origin);
         }
     }
