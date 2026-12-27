@@ -15,6 +15,13 @@ Rectangle {
     readonly property int readyStage: 5
     readonly property bool animated: Kirigami.Units.longDuration > 1
 
+    // a critically damped spring to 99.9 % of its way, and how much longer that takes than the
+    // 99 % its time is given for
+    readonly property var spring: [0.0549, 0, 0.1214, 0.3763, 0.2333, 0.6347, 0.3864, 0.9884, 0.5587, 0.9963, 1, 1]
+    readonly property real span: 1.39
+    // one ms at an animation speed factor of 1
+    readonly property real ms: Kirigami.Units.longDuration / 200
+
     // qdrnt-adapt's colour scheme, so the splash has the wallpaper's hue.
     color: Kirigami.Theme.backgroundColor
 
@@ -76,8 +83,9 @@ Rectangle {
                 Behavior on width {
                     enabled: root.animated
                     NumberAnimation {
-                        duration: Kirigami.Units.veryLongDuration * 2
-                        easing.type: Easing.OutCubic
+                        duration: 240 * root.span * root.ms
+                        easing.type: Easing.Bezier
+                        easing.bezierCurve: root.spring
                     }
                 }
 
@@ -122,24 +130,24 @@ Rectangle {
             target: content
             from: 0
             to: 1
-            duration: Kirigami.Units.veryLongDuration
-            easing.type: Easing.OutCubic
+            duration: 120 * root.ms
         }
         ScaleAnimator {
             target: logo
             from: 0.8
             to: 1
-            duration: Kirigami.Units.veryLongDuration * 2
-            easing.type: Easing.OutBack
+            duration: 350 * root.span * root.ms
+            easing.type: Easing.Bezier
+            easing.bezierCurve: root.spring
         }
         RotationAnimator {
             target: swoosh
             from: -150
             to: 0
             direction: RotationAnimator.Numerical
-            duration: Kirigami.Units.veryLongDuration * 3
-            easing.type: Easing.OutBack
-            easing.overshoot: 0.9
+            duration: 350 * root.span * root.ms
+            easing.type: Easing.Bezier
+            easing.bezierCurve: root.spring
         }
     }
 
@@ -148,7 +156,6 @@ Rectangle {
         target: content
         from: 1
         to: 0
-        duration: Kirigami.Units.veryLongDuration * 2
-        easing.type: Easing.InOutQuad
+        duration: 80 * root.ms
     }
 }
