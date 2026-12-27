@@ -4,6 +4,8 @@
 
 #include "qdrntstackedwidgetdata.h"
 
+#include "qdrntlastframe.h"
+
 #include <QPainter>
 #include <QStackedLayout>
 
@@ -62,16 +64,6 @@ bool StackedWidgetData::isDrawable(const QWidget *widget)
     });
 }
 
-QPixmap StackedWidgetData::picture(QWidget *widget)
-{
-    const qreal ratio = widget->devicePixelRatio();
-    QPixmap out((QSizeF(widget->size()) * ratio).toSize());
-    out.setDevicePixelRatio(ratio);
-    out.fill(Qt::transparent);
-    widget->render(&out, QPoint(), QRegion(), QWidget::DrawChildren);
-    return out;
-}
-
 void StackedWidgetData::changePage()
 {
     const auto stack = static_cast<QStackedWidget *>(target().data());
@@ -92,33 +84,36 @@ void StackedWidgetData::changePage()
         return;
     }
 
+    // while a change is not over, both of its pages go on together
+    const QPixmap leaving = back ? _shown : lastFrame(stack, old->geometry());
+    if (leaving.isNull()) {
+        finish();
+        _page = page;
+        return;
+    }
     setEffect(false);
-    QPixmap leaving = picture(old);
     if (back) {
         _change.turnBack();
     } else {
-        if (running) {
-            // both pages of the change that is not over go on together
-            QPixmap both(leaving.size());
-            both.setDevicePixelRatio(leaving.devicePixelRatio());
-            both.fill(Qt::transparent);
-            QPainter painter(&both);
-            paint(&painter, leaving);
-            leaving = both;
-        }
         _change.begin((stack->currentIndex() > from) == (stack->layoutDirection() == Qt::LeftToRight) ? 1 : -1);
     }
     _old = leaving;
+    _oldHasBackground = !back;
     _oldPage = back || !running ? old : nullptr;
+    _shown = QPixmap();
     _page = page;
     setEffect(true);
     _clock.start(stack, _duration / Spring::Move);
 }
 
-void StackedWidgetData::paint(QPainter *painter, const QPixmap &page) const
+void StackedWidgetData::paint(QPainter *painter, const QPixmap &page)
 {
+    _shown = page;
     painter->setOpacity(_change.oldOpacity());
+    // with a background it gives way to the one that is there, and doesn't lie on it
+    painter->setCompositionMode(_oldHasBackground ? QPainter::CompositionMode_Source : QPainter::CompositionMode_SourceOver);
     painter->drawPixmap(QPointF(_change.oldPosition(), 0), _old);
+    painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
     painter->setOpacity(_change.newOpacity());
     painter->drawPixmap(QPointF(_change.newPosition(), 0), page);
 }
@@ -143,6 +138,7 @@ void StackedWidgetData::finish()
     _change.end();
     setEffect(false);
     _old = QPixmap();
+    _shown = QPixmap();
     _oldPage = nullptr;
 }
 }

@@ -45,7 +45,6 @@ private:
     struct Row {
         QPersistentModelIndex index;
         QRect rect;
-        bool selected;
     };
     struct Picture {
         QPixmap pixmap;
@@ -68,12 +67,13 @@ private:
     void followModel();
     void remember();
     void remove(const QModelIndex &parent, int first, int last);
-    Picture picture(const Row &row) const;
     //* how far a row is from its place
     qreal offset(const QPersistentModelIndex &index) const;
     void paint(QPainter *painter, const QPixmap &rows, const QPoint &at);
     //* everything to its place, safe while painting; the next tick finishes
     void cancel();
+    //* the same, and where the rows are
+    void forget();
     void finish();
 
     FrameClock _clock;

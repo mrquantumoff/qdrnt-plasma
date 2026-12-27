@@ -36,15 +36,12 @@ public:
     //* false for what an effect can't draw: GPU views, native windows, widgets with an effect of their own
     static bool isDrawable(const QWidget *widget);
 
-    //* the widget as it is now, without the background it is on
-    static QPixmap picture(QWidget *widget);
-
 private:
     class Effect;
 
     void changePage();
     //* the change as it is now
-    void paint(QPainter *painter, const QPixmap &page) const;
+    void paint(QPainter *painter, const QPixmap &page);
     void setEffect(bool on);
     void finish();
 
@@ -58,6 +55,9 @@ private:
 
     //* what the page takes the place of, and the page that shows, if it is all of one
     QPixmap _old;
+    bool _oldHasBackground = false;
+    //* the page as it was painted last
+    QPixmap _shown;
     QPointer<QWidget> _oldPage;
 };
 }
