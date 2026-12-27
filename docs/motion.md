@@ -31,16 +31,22 @@ edge. On the way back the other axis leads.
 
 ## Origin
 
-- The start is a small copy of the surface, as wide as its origin, with the
-  surface's proportions. A popup or tooltip starts with the edge that faces its
-  origin already in place, centred on the origin. A window starts touching the
-  panel, centred on its task, 28 px wide. A menu starts with its corner at the
-  pointer, 24 px wide.
-- Opacity is `min(1, 2p)`, p being the vertical spring's progress, both ways.
+- The start is a small copy of the surface, as wide as its origin, but at most half
+  as wide as the surface, with the surface's proportions. A popup or tooltip starts
+  with the edge that faces its origin already in place, centred on the origin. A
+  window starts touching the visible panel, centred on its task, 28 px wide. Menus
+  and submenus start at the corner next to the pointer or their item, 24 px wide.
+- Opacity is `min(1, 2p)`, p being the vertical spring's progress, both ways, at
+  side panels too.
 - With `rx`, `ry` the current size over the final one, the content is squeezed to
   `sqrt(rx·ry)` on the narrower axis and the rest is cropped, pinned at the
-  origin's centre. The other axis is only scaled.
+  origin's centre. The other axis is only scaled. The cropped part is taken out
+  20 px from the edges (12 px in a tooltip), so the corners and the hairline stay
+  whole.
+- A window that opens within 5 s of a press on a panel comes from there. When it
+  closes, it goes back only if it came from a panel.
 - A surface without an origin fades in place.
+- A popup that is opened again while it closes goes on from where it is.
 
 ## Views and lists
 
@@ -58,8 +64,11 @@ edge. On the way back the other axis leads.
 
 The content follows the fingers. In the overview the vertical progress is
 `1 - (1 - x)^(5/3)`, x being the horizontal one: the arc again. When the fingers
-lift, the springs go on at their speed. The transition completes past 25 %, or
-at any distance if the fingers would have covered the whole way in one second.
+lift, the springs go on at their speed; a flick too fast for the spring gets a
+stiffer one, so it does not pass the target. The transition completes past 25 %,
+whichever way the fingers move at the end, or at any distance if they would have
+covered the whole way in one second. The grid of all desktops has no arc, only one
+spring.
 
 ## Veil
 

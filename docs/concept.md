@@ -46,8 +46,8 @@ Window buttons stay KDE: Breeze's layout and glyphs, on the right.
 5. **Readability wins over prettiness.** The frost tint is dense on every wallpaper.
    Text on the accent is white unless it would fall under 4.5:1 contrast.
 6. **Things move like objects.** A highlight, knob or pill travels to its new
-   place on a damped spring and overshoots slightly. It never fades out here
-   and in there. 320 ms for most things, 450 ms for small marks that pop in.
+   place on a spring that never passes it, and does not fade out here and in
+   there. [motion.md](motion.md) has the rules.
 
 ## The palette algorithm
 
