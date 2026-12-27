@@ -323,7 +323,6 @@ FocusScope {
             anchors.horizontalCenter: parent.horizontalCenter
             y: topBar.fieldHeight
             height: implicitHeight
-            width: implicitWidth
             opacity: 1 - 3 * topBar.search.value
             visible: opacity > 0
             onChosen: desktop => {
@@ -409,6 +408,9 @@ FocusScope {
             opacity: wanted ? Math.min(1, 2 * way.value) : 0
             visible: opacity > 0
 
+            // the new desktop is where this was, and needs no way
+            property bool filling: false
+
             Rectangle {
                 width: 56
                 height: 56
@@ -438,7 +440,9 @@ FocusScope {
                 }
                 onDropped: drop => {
                     drop.accepted = true;
+                    newDesktop.filling = true;
                     drop.source.desktops = [desktopModel.create(desktopModel.rowCount())];
+                    newDesktop.filling = false;
                 }
             }
         }
@@ -618,6 +622,35 @@ FocusScope {
                     height: parent.height * (1 + (sizeAdjust - 1) * overviewVertical)
                     x: parent.width / 2 - width / 2
                     y: parent.height / 2 - height / 2
+
+                    // qdrnt: a new desktop comes in from the side, green like the plus at first
+                    readonly property Spring arrival: Spring {
+                        from: switcher.ready && !newDesktop.filling ? 0 : 1
+                        to: 1
+                        time: Kirigami.Units.longDuration * 1.75 / 1000
+                    }
+                    scale: 0.8 + 0.2 * arrival.value
+                    opacity: Math.min(1, 2 * arrival.value)
+                    transform: Translate { x: (1 - backgroundArea.arrival.value) * Kirigami.Units.gridUnit * 6 * (1 - gridVal) }
+                    Rectangle {
+                        id: green
+                        z: 1
+                        anchors.fill: parent
+                        radius: 22 * (overviewVal + gridVal / gridScale.xScale)
+                        color: "#059669"
+                        opacity: 0
+                        visible: opacity > 0
+                        Component.onCompleted: if (switcher.ready) greenGoes.start()
+                        NumberAnimation on opacity {
+                            id: greenGoes
+                            running: false
+                            from: 0.6
+                            to: 0
+                            duration: 500 * Kirigami.Units.longDuration / 200
+                            easing.type: Easing.OutQuad
+                        }
+                    }
+
                     KWinComponents.DesktopBackground {
                         id: desktopElement
                         anchors.fill: parent

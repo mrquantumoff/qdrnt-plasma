@@ -5,7 +5,7 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 
-// A value that follows `to` on a critically damped spring, as in common/qdrntspring.h; the same as style/qml/Spring.qml. Sent
+// A value that follows `to` on a critically damped spring, as in common/qdrntspring.h; as style/qml/Spring.qml, with a `from`. Sent
 // elsewhere on its way it keeps its speed, which a Behavior doesn't.
 FrameAnimation {
     id: root
@@ -13,11 +13,20 @@ FrameAnimation {
     property real to: 0
     property real value: to
     property real speed: 0
+    // where it begins, if not at its target
+    property real from: NaN
 
     // to 99 % of the way, 240 ms at an animation speed factor of 1
-    readonly property real time: Kirigami.Units.longDuration * 1.2 / 1000
+    property real time: Kirigami.Units.longDuration * 1.2 / 1000
 
-    Component.onCompleted: value = to
+    Component.onCompleted: {
+        if (isNaN(from) || from === to || time < 0.01) {
+            value = to;
+        } else {
+            value = from;
+            start();
+        }
+    }
     onToChanged: {
         if (time < 0.01) {
             stop();

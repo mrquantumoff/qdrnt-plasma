@@ -30,7 +30,20 @@ Item {
     readonly property real tileWidth: Math.round(tileHeight * aspect)
     readonly property real unit: Kirigami.Units.longDuration / 200
 
+    // desktops from now on are new ones, which grow out of the plus
+    property bool ready: false
+    Component.onCompleted: ready = true
+
+    // the row makes room, and closes the gap of a desktop that is gone
+    readonly property Spring extent: Spring { to: switcher.implicitWidth }
+    width: extent.value
+
     signal chosen(var desktop)
+
+    function create(): var {
+        add.turns++;
+        return desktops.create(count);
+    }
 
     implicitHeight: 56
     implicitWidth: count * (tileWidth + spacing) + (full ? -spacing : add.width)
@@ -45,8 +58,19 @@ Item {
             required property int index
             readonly property bool under: hover.hovered || drop.containsDrag
 
-            x: index * (switcher.tileWidth + switcher.spacing)
+            property bool isNew: false
+            Component.onCompleted: isNew = switcher.ready
+            readonly property Spring slot: Spring { to: tile.index }
+            readonly property Spring growth: Spring {
+                from: switcher.ready ? 0 : 1
+                to: 1
+            }
+
+            x: slot.value * (switcher.tileWidth + switcher.spacing)
             y: (switcher.height - height) / 2
+            scale: 0.4 + 0.6 * growth.value
+            opacity: Math.min(1, 2 * growth.value)
+            transformOrigin: Item.Left
             z: hover.hovered ? 1 : 0
             width: switcher.tileWidth
             height: switcher.tileHeight
@@ -105,6 +129,39 @@ Item {
                 border.width: 1
                 border.color: switcher.overview.rim
                 Behavior on color { ColorAnimation { duration: 120 * switcher.unit } }
+            }
+
+            // a new one is as green as the plus at first, and a ring goes out from it
+            Rectangle {
+                id: fresh
+                anchors.fill: parent
+                radius: switcher.radius
+                color: "#059669"
+                opacity: 0
+                visible: opacity > 0
+            }
+            Rectangle {
+                id: ripple
+                property real reach: 0
+                anchors.fill: parent
+                anchors.margins: -reach
+                radius: switcher.radius + reach
+                color: "transparent"
+                border.width: 2
+                border.color: "#10b981"
+                opacity: 0
+                visible: opacity > 0
+            }
+            ParallelAnimation {
+                running: tile.isNew
+                NumberAnimation { target: fresh; property: "opacity"; from: 1; to: 0; duration: 320 * switcher.unit; easing.type: Easing.InOutQuad }
+                SequentialAnimation {
+                    PauseAnimation { duration: 90 * switcher.unit }
+                    ParallelAnimation {
+                        NumberAnimation { target: ripple; property: "reach"; from: 0; to: 12; duration: 420 * switcher.unit; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: ripple; property: "opacity"; from: 0.9; to: 0; duration: 420 * switcher.unit }
+                    }
+                }
             }
 
             HoverHandler { id: hover }
@@ -193,6 +250,11 @@ Item {
     Rectangle {
         id: add
         readonly property bool under: addArea.containsMouse || addDrop.containsDrag
+        property int turns: 0
+        readonly property Spring turn: Spring { to: 90 * add.turns }
+        readonly property Spring press: Spring { to: addArea.pressed ? 0.86 : 1 }
+        z: 2 // new desktops come out from under it
+        scale: press.value
         visible: !switcher.full
         anchors.right: parent.right
         width: 44
@@ -208,6 +270,7 @@ Item {
             width: 16
             height: 16
             source: "list-add-symbolic"
+            rotation: add.turn.value
             isMask: true
             color: add.under ? "white" : Kirigami.Theme.textColor
         }
@@ -215,7 +278,7 @@ Item {
             id: addArea
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: switcher.desktops.create(switcher.count)
+            onClicked: switcher.create()
         }
         DropArea {
             id: addDrop
@@ -223,11 +286,11 @@ Item {
             keys: ["kwin-window"]
             onDropped: drop => {
                 drop.accepted = true;
-                drop.source.desktops = [switcher.desktops.create(switcher.count)];
+                drop.source.desktops = [switcher.create()];
             }
         }
         Accessible.role: Accessible.Button
         Accessible.name: i18ndc("kwin", "@action:button", "Add Virtual Desktop")
-        Accessible.onPressAction: switcher.desktops.create(switcher.count)
+        Accessible.onPressAction: switcher.create()
     }
 }
