@@ -1,0 +1,16 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = qdrnt-plasma
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = etc/paru.conf
+
+[Action]
+Description = Telling paru about kwin-effects-qdrnt...
+When = PostTransaction
+Exec = /usr/lib/qdrnt/paru-nowarn

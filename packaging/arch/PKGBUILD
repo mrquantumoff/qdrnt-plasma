@@ -1,6 +1,6 @@
 # Builds the working tree this PKGBUILD sits in: makepkg -si in packaging/arch
 pkgname=qdrnt-plasma
-pkgver=0.8.4
+pkgver=0.9.0
 # The style is built with Qt's private headers and is slower to notice new views on
 # any other Qt, so each Qt version is a release of its own: 1.61201 is for Qt 6.12.1.
 _qt="$(pacman -Q qt6-base 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
@@ -43,4 +43,7 @@ package() {
   install -Dm644 -t "$effects" "$kwin/CMakeLists.txt" "$kwin/PKGBUILD"
   cp -r "$kwin"/{common,veil,motion,gestures} "$effects"
   sed -i "s/^_release=[^ ]*/_release=$pkgver/" "$effects/PKGBUILD"
+
+  install -Dm755 -t "$pkgdir/usr/lib/qdrnt" "$(_src)/packaging/paru-nowarn"
+  install -Dm644 -t "$pkgdir/usr/share/libalpm/hooks" "$(_src)/packaging/qdrnt-plasma-paru.hook"
 }
