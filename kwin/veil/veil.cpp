@@ -198,6 +198,9 @@ static Veil::Shape shapeOf(const EffectWindow *w)
         const SurfaceItem *surface = w->windowItem()->surfaceItem();
         const bool square = surface && surface->opaque().contains(RectF(surface->rect().topLeft(), QSizeF(1, 1)));
         radius = BorderRadius(square ? 0 : isTooltip(w) ? 12 : 20);
+    } else {
+        // KWin only knows the lower corners, the decoration draws the upper ones itself
+        radius = BorderRadius(std::max(radius.topLeft(), radius.bottomLeft()), std::max(radius.topRight(), radius.bottomRight()), radius.bottomRight(), radius.bottomLeft());
     }
     return {rect, radius.toVector()};
 }
