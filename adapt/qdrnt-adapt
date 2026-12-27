@@ -51,19 +51,6 @@ IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".jxl", ".bmp"}
 
 # ---------------------------------------------------------------- wallpaper
 
-def _ini_sections(path: pathlib.Path) -> dict[str, dict[str, str]]:
-    """KDE config files: [A][B] headers and key=value lines. configparser chokes on them."""
-    sections: dict[str, dict[str, str]] = {}
-    current = None
-    for line in path.read_text(errors="replace").splitlines():
-        if line.startswith("["):
-            current = sections.setdefault(line.strip(), {})
-        elif current is not None and "=" in line:
-            k, v = line.split("=", 1)
-            current[k] = v
-    return sections
-
-
 def _image_from_package(path: pathlib.Path) -> pathlib.Path | None:
     """A Plasma wallpaper package: the largest image in contents/images."""
     images = [f for f in (path / "contents" / "images").glob("*") if f.suffix.lower() in IMAGE_EXT]
@@ -98,28 +85,29 @@ def _waywallen_wallpaper() -> pathlib.Path | None:
     return None
 
 
-def current_wallpaper() -> pathlib.Path | None:
-    if not APPLETSRC.exists():
+def plasma_wallpaper() -> dict[str, str] | None:
+    """The wallpaper settings of the primary screen, `wallpaperPlugin` included. Asked
+    from Plasma, because its config file does not have the current slide of a slideshow.
+    None while Plasma does not answer."""
+    reply = subprocess.run(["busctl", "--user", "--json=short", "--timeout=5", "call", "org.kde.plasmashell",
+                            "/PlasmaShell", "org.kde.PlasmaShell", "wallpaper", "u", "0"],
+                           capture_output=True, text=True, check=False)
+    if reply.returncode:
         return None
-    sections = _ini_sections(APPLETSRC)
-    for header, keys in sections.items():
-        if keys.get("plugin") != "org.kde.desktopcontainment":
-            continue
-        plugin = keys.get("wallpaperplugin", "org.kde.image")
-        if plugin == "org.waywallen.kde":
-            found = _waywallen_wallpaper()
-            if found:
-                return found
-            continue
-        image = sections.get(f"{header}[Wallpaper][{plugin}][General]", {}).get("Image")
-        if not image:
-            continue
-        path = pathlib.Path(urllib.parse.unquote(urllib.parse.urlparse(image).path) if image.startswith("file:") else image)
-        if path.is_dir():
-            path = _image_from_package(path)
-        if path and path.exists():
-            return path
-    return None
+    # empty until the desktop is loaded
+    return {k: v["data"] for k, v in json.loads(reply.stdout)["data"][0].items() if v["type"] == "s"} or None
+
+
+def wallpaper_image(settings: dict[str, str]) -> pathlib.Path | None:
+    if settings.get("wallpaperPlugin") == "org.waywallen.kde":
+        return _waywallen_wallpaper()
+    image = settings.get("Image")
+    if not image:
+        return None
+    path = pathlib.Path(urllib.parse.unquote(urllib.parse.urlparse(image).path) if image.startswith("file:") else image)
+    if path.is_dir():
+        path = _image_from_package(path)
+    return path if path and path.exists() else None
 
 
 def watched_files() -> list[pathlib.Path]:
@@ -272,19 +260,32 @@ def apply_icons(folder: str) -> None:
     dirs = []
     for size_dir in sorted(base.iterdir()):
         places = size_dir / "places"
-        if not places.is_dir() or size_dir.is_symlink():
+        if not places.is_dir():
+            continue
+        dirs.append(f"{size_dir.name}/places")
+        size, _, scale = size_dir.name.partition("@")
+        if scale:  # 16x16@2x is 16x16, which comes before it
+            (theme / size_dir.name).symlink_to(size)
             continue
         out = theme / size_dir.name / "places"
         out.mkdir(parents=True)
-        dirs.append(f"{size_dir.name}/places")
         for icon in places.glob(f"folder-{folder}*.svg"):
             plain = icon.name.replace(f"folder-{folder}", "folder", 1)
             (out / plain).symlink_to(icon.resolve())
-            # user-home, user-desktop and the like use their own names in Papirus
+        # user-home, user-desktop and the like use their own names in Papirus
         for alias, target in (("user-home", f"user-{folder}-home"), ("user-desktop", f"user-{folder}-desktop")):
             src = places / f"{target}.svg"
             if src.exists():
                 (out / f"{alias}.svg").symlink_to(src.resolve())
+        # Papirus' other names for folders: Dolphin's are inode-directory. Nothing else: a
+        # "network" in here would win over the parent theme's network-wired
+        ours = {icon.name for icon in out.iterdir()}
+        for icon in (*places.glob("folder*.svg"), places / "inode-directory.svg", places / "gtk-directory.svg"):
+            target = icon.name
+            while target not in ours and (places / target).is_symlink():
+                target = os.readlink(places / target)
+            if target in ours and icon.name not in ours:
+                (out / icon.name).symlink_to(target)
     index = configparser.ConfigParser(interpolation=None)
     index.optionxform = str
     index.read(base / "index.theme")
@@ -409,8 +410,7 @@ def palette_for(image: pathlib.Path | None):
     return P.tokens(*found), found
 
 
-def run_once(args) -> None:
-    image = None if args.fallback else pathlib.Path(args.image) if args.image else current_wallpaper()
+def run_once(args, image: pathlib.Path | None) -> None:
     t, (hue, sat, lum) = palette_for(image)
     folder = P.folder_color(hue, sat)
     if args.scheme_only:
@@ -442,20 +442,28 @@ def main() -> None:
     parser.add_argument("--fallback", action="store_true", help="ignore the wallpaper: Quadrant blue")
     args = parser.parse_args()
     if not args.watch:
-        run_once(args)
+        image = pathlib.Path(args.image) if args.image else None
+        if not image and not args.fallback:
+            settings = plasma_wallpaper()
+            if settings is None:
+                sys.exit("qdrnt-adapt: Plasma does not answer; name an image, or use --fallback")
+            image = wallpaper_image(settings)
+        run_once(args, image)
         return
-    last_wallpaper, last_mtimes = None, None
+    settings, applied, last_mtimes = None, None, None
     while True:
+        # Only ask Plasma when its config or waywallen's log changed, and for the next slide
         mtimes = tuple((str(f), f.stat().st_mtime_ns) for f in watched_files() if f.exists())
-        if mtimes != last_mtimes:  # only look for the wallpaper when its config or log changed
+        if settings is None or mtimes != last_mtimes or settings.get("wallpaperPlugin") == "org.kde.slideshow":
             last_mtimes = mtimes
-            wallpaper = str(current_wallpaper())
-            if wallpaper != last_wallpaper:
+            settings = plasma_wallpaper()
+            image = settings and wallpaper_image(settings)
+            if settings is not None and applied != (image,):
                 try:
-                    run_once(args)
+                    run_once(args, image)
                 except Exception as e:  # keep watching; one bad image shouldn't stop the service
                     print(f"qdrnt-adapt: {e}", file=sys.stderr, flush=True)
-                last_wallpaper = wallpaper
+                applied = (image,)
         time.sleep(3)
 
 

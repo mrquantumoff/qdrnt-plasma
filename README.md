@@ -9,7 +9,7 @@ and Plasma.
 
 ![Dolphin with an open context menu, over the Quadrant Effects page of System Settings, with the top bar and the dock](docs/screenshot.png)
 
-*Version 0.9.2 with its own top bar and dock, and qdrnt Linux's settings: Better Blur DX
+*Version 0.9.3 with its own top bar and dock, and qdrnt Linux's settings: Better Blur DX
 as [below](#frost), and a thin outline from KDE Rounded Corners. The wallpaper is Plasma's
 Elarun, by Nuno Pinheiro (LGPLv3).*
 
@@ -37,7 +37,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 ## How the colours adapt
 
 `qdrnt-adapt --watch` runs as a systemd user service. When the wallpaper
-changes (an image, or a waywallen / Wallpaper Engine scene), it:
+changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
 
 1. picks the wallpaper's dominant hue from a chroma-weighted hue histogram;
 2. writes a full KDE colour scheme: dark neutrals of that hue, an accent at
@@ -53,14 +53,6 @@ changes (an image, or a waywallen / Wallpaper Engine scene), it:
 The style, decoration and Plasma style all draw from the colour scheme, so
 everything follows. Without a wallpaper image, or with one that has almost no
 colour, it falls back to Quadrant blue.
-
-Three limits for now:
-
-- The desktop's layout has to be *Desktop* (right-click the desktop → Configure Desktop
-  and Wallpaper). With *Folder View*, Plasma's default, the theme stays Quadrant blue.
-- The colours do not change with each slide of a slideshow.
-- In Dolphin, only Home, Documents and the other special folders take the folder colour.
-  Plain folders keep Papirus' blue.
 
 ## Frost
 
