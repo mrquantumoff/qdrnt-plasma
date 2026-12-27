@@ -115,6 +115,10 @@ is and keeps its speed.
   quarter of the way, or after a flick, they finish at the speed of the fingers.
   The windows in the overview keep their glass, with the settings of the blur effect
   (it shows the wallpaper, not the windows behind).
+- **The overview** (Meta+W, or four fingers up) is laid out as in GNOME: a search field
+  under the panel, the desktop as a card, and a dash with the dock's apps. Up again,
+  Meta+G or the button in the dash shows all apps, in place of KWin's grid of desktops.
+  Typing searches with KRunner.
 - **In the dock**, icons grow towards the pointer (to twice their size, and only in a
   panel at the bottom of the screen; System Settings → Application Style → configure
   *Qdrnt* → *Dock* has a slider for it), and the dot under a running app stretches into

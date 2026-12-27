@@ -89,7 +89,7 @@ The content follows the fingers. In the overview the vertical progress is
 lift, the springs go on at their speed; a flick too fast for the spring gets a
 stiffer one, so it does not pass the target. The transition completes past 25 %,
 whichever way the fingers move at the end, or at any distance if they would have
-covered the whole way in one second. The grid of all desktops has no arc, only one
+covered the whole way in one second. The way to the apps has no arc, only one
 spring.
 
 ## Veil

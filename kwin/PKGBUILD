@@ -4,7 +4,7 @@
 # qdrnt-plasma ships this directory as /usr/share/qdrnt/kwin-effects, and
 # qdrnt-settings builds from there while the repo is behind KWin.
 pkgname=kwin-effects-qdrnt
-pkgver=0.9.6 # always qdrnt-plasma's
+pkgver=0.9.7 # always qdrnt-plasma's
 _kwin="$(sed -n 's/^#define KWIN_PLUGIN_VERSION_STRING "\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' /usr/include/kwin/config-kwin.h 2>/dev/null)"
 _kwin="${_kwin:-0.0.0}"
 pkgrel=1.$(printf '%d%02d%02d' ${_kwin//./ })
