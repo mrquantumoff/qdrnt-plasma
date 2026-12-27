@@ -155,6 +155,7 @@ Item {
                 visible: opacity > 0
             }
             ParallelAnimation {
+                id: arriving
                 running: tile.isNew
                 NumberAnimation { target: fresh; property: "opacity"; from: 1; to: 0; duration: 320 * switcher.unit; easing.type: Easing.InOutQuad }
                 SequentialAnimation {
@@ -171,6 +172,10 @@ Item {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                 onClicked: mouse => {
+                    // the second click of a double one on the plus, which was here
+                    if (arriving.running) {
+                        return;
+                    }
                     if (mouse.button === Qt.LeftButton) {
                         switcher.chosen(tile.desktop);
                     } else if (switcher.count > 1) {
