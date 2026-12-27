@@ -144,7 +144,6 @@ theme will need it on, or Better Blur DX.
 
 ## To install
 
-- Inter (`inter-font`) isn't installed. Papirus already is.
 - `papirus-folders` (AUR), for folder colours that follow the wallpaper.
 
 ## Open questions

@@ -3,6 +3,13 @@ widgetStyle=qdrnt
 
 [kdeglobals][General]
 ColorScheme=QdrntGlass
+font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0
+menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0
+toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0
+smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0
+
+[kdeglobals][WM]
+activeFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0
 
 [kdeglobals][Icons]
 Theme=Papirus-qdrnt

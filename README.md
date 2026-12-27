@@ -9,7 +9,7 @@ and Plasma.
 
 ![Dolphin with an open context menu, over the Quadrant Effects page of System Settings, with the top bar and the dock](docs/screenshot.png)
 
-*Version 0.9.1 with its own top bar and dock, and qdrnt Linux's settings: Better Blur DX
+*Version 0.9.2 with its own top bar and dock, and qdrnt Linux's settings: Better Blur DX
 as [below](#frost), and a thin outline from KDE Rounded Corners. The wallpaper is Plasma's
 Elarun, by Nuno Pinheiro (LGPLv3).*
 
@@ -28,7 +28,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin/gestures/` | KWin effect: desktops and the overview follow the fingers and keep their speed |
 | `kwin-settings/` | *Quadrant Effects*, the page for these effects in System Settings |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
-| `lookandfeel/` | Global theme *qdrnt Glass*, with an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
+| `lookandfeel/` | Global theme *qdrnt Glass*, with [Inter](https://rsms.me/inter/) as the font, an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
 | `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Zed theme and a Konsole colour scheme from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout; the one for the KWin effects is in `kwin/` |
 | `docs/` | [The rules of motion and veil](docs/motion.md), the design concept and the generator for its mockup |
@@ -171,7 +171,8 @@ the rebuilds below, on its own.
 
 Other distributions: build with CMake (Qt 6.11 or newer with its private headers,
 KF6 6.30 or newer, KDecoration3, extra-cmake-modules and Python 3; for the effects also
-KWin's and Vulkan's headers; at runtime Python 3, `vips` and the Papirus icon theme).
+KWin's and Vulkan's headers; at runtime Python 3, `vips`,
+the Papirus icon theme and the Inter font).
 
 ```sh
 for dir in . kwin; do
