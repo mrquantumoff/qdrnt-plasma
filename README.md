@@ -2,7 +2,9 @@
 
 **qdrnt Glass**: a KDE Plasma 6 theme that takes its colours from your
 wallpaper. Quadrant's pill shapes and emerald/orange accents, on subtle
-frosted glass.
+frosted glass, with the materials and the motion of
+[Tokamak](https://nicco.love/tokamak/design/). It runs on an unmodified KWin
+and Plasma.
 
 ![Concept mockup](docs/concept.png)
 
@@ -16,12 +18,14 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 |---|---|
 | `style/` | Application style (`QStyle` plugin, forked from Breeze 6.8.4): pill buttons, fields and tabs, round menus with a ring highlight, see-through cards, sidebars as inset cards, frosted main windows and dialogs with solid fields and editors |
 | `decoration/` | Window decoration (KDecoration3, forked from Breeze): Breeze-style buttons on the right, 22 px corners that the content follows |
-| `kwin/qdrnt-spring/` | KWin effect: windows and popups spring open, windows shrink away when closed |
+| `kwin/veil/` | KWin effect: blurs and fades what lies around the surface you are using |
+| `kwin/motion/` | KWin effect: windows, popups, menus and tooltips grow out of what opened them and return to it |
+| `kwin/gestures/` | KWin effect: desktops and the overview follow the fingers and keep their speed |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
 | `lookandfeel/` | Global theme *qdrnt Glass*, with an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
 | `adapt/` | `qdrnt-adapt`: derives a colour scheme, frost opacity and Papirus folder colour from the current wallpaper, and re-applies them when it changes |
-| `packaging/arch/` | `PKGBUILD` that builds this checkout |
-| `docs/` | Design concept and the generator for its mockup |
+| `packaging/arch/` | `PKGBUILD` that builds this checkout; the one for the KWin effects is in `kwin/` |
+| `docs/` | [The rules of motion and veil](docs/motion.md), the design concept and the generator for its mockup |
 | `tools/` | Breeze importer, offscreen style gallery |
 
 ## How the colours adapt
@@ -39,46 +43,14 @@ changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
 The style, decoration and Plasma style all draw from the colour scheme, so
 everything follows. Without a wallpaper image it falls back to Quadrant blue.
 
-## Motion
+## Frost
 
-Things that move are damped springs, not fades: they pass their target by a
-few percent and settle in 320 to 450 ms. Selections, tab pills, menu
-highlights, slider knobs and progress bars travel from where they are to where
-they are going. An animation that is interrupted turns round from its current
-position and keeps its speed. Dock icons grow towards
-the pointer (to twice their size; System Settings → Application Style → configure
-*Qdrnt* → *Dock* has a slider for it), and the dot under a running app stretches into a pill when the app
-gets focus. Colours follow the same springs without the overshoot.
-
-The global animation speed in System Settings scales all of it, and *Instant*
-turns it off. *qdrnt Spring* is on by default. Change it under
-System Settings → Window Management → Desktop Effects → Window Open/Close
-Animation.
-
-## Install (Arch / CachyOS)
-
-```sh
-cd packaging/arch
-makepkg -si
-systemctl --user enable --now qdrnt-adapt.service
-plasma-apply-lookandfeel -a org.qdrnt.glass.desktop
-```
-
-Other distributions: build with CMake (Qt 6, KF6, KDecoration3,
-extra-cmake-modules; at runtime Python 3, `vips` and the Papirus icon theme).
-
-```sh
-cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-sudo cmake --install build
-```
-
-Popups, panels, title bars, toolbars and windows are *frost*, after
-[Tokamak](https://nicco.love/tokamak/design/)'s material of that name: a 27 px
-blur, saturation 215 %, contrast 128 %, brightness 96 %, and a 90 % tint of the
-wallpaper's hue on top. KWin does the first four. With Better Blur DX, set this
-in the `[Effect-better-blur-dx]` group of `~/.config/kwinrc` (strength 9 is
-27 px on a screen at 100 %; use 10 from 150 %):
+Popups, panels, title bars, toolbars and windows are *frost*, after Tokamak's
+material of that name: a 27 px blur, saturation 215 %, contrast 128 %,
+brightness 96 %, and a 90 % tint of the wallpaper's hue on top. KWin does the
+first four. With Better Blur DX, set this in the `[Effect-better-blur-dx]` group
+of `~/.config/kwinrc` (strength 9 is 27 px on a screen at 100 %; use 10 from
+150 %):
 
 ```ini
 BlurStrength=9
@@ -90,8 +62,87 @@ NoiseStrength=0
 RefractionStrength=0
 ```
 
-Apps that render video, games
-or GL are excluded (`FrostedWindowsExclude` in `~/.config/qdrntrc`).
+Apps that render video, games or GL are excluded (`FrostedWindowsExclude` in
+`~/.config/qdrntrc`).
+
+## Veil
+
+What lies right around the active window, an open popup or menu, KRunner or a
+tooltip is slightly blurred and loses some colour, and gets clear again further
+away. A dialog veils its whole parent window. Panels, windows tiled next to the
+active one, and the button a menu came from stay sharp.
+
+## Motion
+
+Things that move or change size are springs without overshoot, colours and
+opacity are short fades. An animation that is interrupted turns round where it
+is and keeps its speed.
+
+- **Windows and popups** grow out of the task, button or pointer they come from,
+  and go back there. When both directions change, the vertical one leads, so they
+  move in an arc.
+- **Inside apps and popups**, a new page comes from the right and going back
+  brings it from the left. Lists close the gap when an item leaves, and
+  highlights, tab pills, slider knobs and progress bars travel to where they are
+  going.
+- **On the touchpad**, desktops and the overview stay under the fingers. Past a
+  quarter of the way, or after a flick, they finish at the speed of the fingers.
+- **In the dock**, icons grow towards the pointer (to twice their size; System
+  Settings → Application Style → configure *Qdrnt* → *Dock* has a slider for
+  it), and the dot under a running app stretches into a pill when the app gets
+  focus.
+
+[docs/motion.md](docs/motion.md) has all times and curves. The animation speed in
+System Settings scales all of it, and *Instant* turns it off. The three KWin
+effects are in System Settings → Window Management → Desktop Effects.
+
+## Install (Arch / CachyOS)
+
+```sh
+(cd packaging/arch && makepkg -si)
+(cd kwin && makepkg -si)
+systemctl --user enable --now qdrnt-adapt.service
+plasma-apply-lookandfeel -a org.qdrnt.glass.desktop
+```
+
+The second package, `kwin-effects-qdrnt`, has the KWin effects. Turn off KWin's
+own animations of the same windows, then log out and in:
+
+```sh
+for effect in slidingpopups fadingpopups scale squash magiclamp maximize dialogparent; do
+    kwriteconfig6 --file kwinrc --group Plugins --key ${effect}Enabled false
+done
+```
+
+Turn off effects from the store that animate windows or popups too.
+
+[qdrnt Linux](https://github.com/mrquantumoff/qdrnt-linux) does all of this, and
+the rebuilds below, on its own.
+
+Other distributions: build with CMake (Qt 6, KF6, KDecoration3,
+extra-cmake-modules, KWin's headers for the effects; at runtime Python 3, `vips`
+and the Papirus icon theme).
+
+```sh
+for dir in . kwin; do
+    cmake -S $dir -B $dir/build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
+    cmake --build $dir/build
+    sudo cmake --install $dir/build
+done
+```
+
+## Updates
+
+- **KWin:** it only loads effects built for exactly its version. After every KWin
+  update, build `kwin/` again and log in again; until then these windows are not
+  animated. The theme package has the source too, in
+  `/usr/share/qdrnt/kwin-effects`: copy it and run `makepkg -si` in the copy. On
+  a system with `qdrnt-settings`, `qdrnt-kwin-effects.service` does that in the
+  background after updates of KWin or the theme; `journalctl -u
+  qdrnt-kwin-effects` shows how it went.
+- **Qt:** the style keeps working after a Qt update, but leaves out part of the
+  motion inside Qt Quick apps until the theme is built again. The `[qdrnt]` repo
+  does that every week.
 
 ## Targets
 
