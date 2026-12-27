@@ -5294,7 +5294,10 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
         } else if (selected) {
             if (selectionSlides(abstractItemView)) {
                 auto &slide = _animations->slideEngine();
-                slide.moveTo(abstractItemView->viewport(), QPersistentModelIndex(viewItemOption->index), itemRect);
+                // the places of the file dialogs and of Dolphin leave the index out
+                const auto model = abstractItemView->selectionModel();
+                const QModelIndex index = viewItemOption->index.isValid() || !model ? viewItemOption->index : model->selectedIndexes().value(0);
+                slide.moveTo(abstractItemView->viewport(), QPersistentModelIndex(index), itemRect);
                 if (!slide.position(abstractItemView->viewport()).isNull()) {
                     return true; // renderPassingSelection() has it
                 }

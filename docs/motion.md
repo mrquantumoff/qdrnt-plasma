@@ -65,7 +65,8 @@ at any distance if the fingers would have covered the whole way in one second.
 
 Around the active window, an open popup or menu, KRunner (200 px) and a tooltip
 (110 px), what lies behind is blurred by 2 px and desaturated to 88 % right next to
-the surface, falling to nothing at the reach: `σ(d) = 2·(1 - d/R)` px and
-saturation `0.88^((1 - d/R)²)`. A dialog veils its whole parent window. The panel,
-windows tiled beside the active one, and what a menu or tooltip belongs to stay
-sharp.
+the surface, falling to nothing at the reach: with `a = (1 - d/R)²`, saturation
+`0.88^a` and `σ(d) = 2·sqrt((a - 0.06)/0.94)` px, so the last quarter of the way is
+not blurred. A dialog veils its whole parent window. The panel, windows tiled beside
+the active one, and what a menu or tooltip belongs to stay sharp; around a tooltip
+only the item it describes does, not the rest of its panel.

@@ -37,6 +37,8 @@ static constexpr double LargestStart = 0.5;
 //* logical px at the edges that stay whole while a surface is cropped: the corners of the style
 static constexpr double Corner = 20;
 static constexpr double ToolTipCorner = 12;
+//* and between the corners: the hairline
+static constexpr double Hairline = 2;
 
 //* clear of the units a window's own planes are bound to
 static constexpr int SnapshotUnit = 7;
@@ -761,11 +763,22 @@ void MotionEffect::apply(EffectWindow *w, int, WindowPaintData &data, WindowQuad
     }
     const double shadow = std::min(1.0, std::sqrt(sx * sy));
     const double corner = w->isTooltip() || (w->isPopupWindow() && !hasGrab(w)) ? ToolTipCorner : Corner;
-    const Cuts x = cut(frame.left() - all.left(), frame.width(), all.right() - frame.right(), sx, shadow, visibleX, pinX, corner);
-    const Cuts y = cut(frame.top() - all.top(), frame.height(), all.bottom() - frame.bottom(), sy, shadow, visibleY, pinY, corner);
+    const auto cutX = [&](double edge) {
+        return cut(frame.left() - all.left(), frame.width(), all.right() - frame.right(), sx, shadow, visibleX, pinX, edge);
+    };
+    const auto cutY = [&](double edge) {
+        return cut(frame.top() - all.top(), frame.height(), all.bottom() - frame.bottom(), sy, shadow, visibleY, pinY, edge);
+    };
+    // Between the corners the crop is right at the edge. Only one axis is cropped, so
+    // only the cuts along that one differ.
+    const Cuts cornersX = cutX(corner), cornersY = cutY(corner);
+    const Cuts betweenX = visibleX < frame.width() ? cutX(Hairline) : cornersX;
+    const Cuts betweenY = visibleY < frame.height() ? cutY(Hairline) : cornersY;
     quads.clear();
-    for (int row = 0; row < y.from.size(); row++) {
-        for (int column = 0; column < x.from.size(); column++) {
+    for (int row = 0; row < 5; row++) {
+        for (int column = 0; column < 5; column++) {
+            const Cuts &x = row == 2 ? betweenX : cornersX;
+            const Cuts &y = column == 2 ? betweenY : cornersY;
             const double left = x.at[column], right = x.at[column + 1], top = y.at[row], bottom = y.at[row + 1];
             if (left == right || top == bottom) {
                 continue;
