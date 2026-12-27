@@ -113,6 +113,8 @@ is and keeps its speed.
   going.
 - **On the touchpad**, desktops and the overview stay under the fingers. Past a
   quarter of the way, or after a flick, they finish at the speed of the fingers.
+  The windows in the overview keep their glass, with the settings of the blur effect
+  (it shows the wallpaper, not the windows behind).
 - **In the dock**, icons grow towards the pointer (to twice their size, and only in a
   panel at the bottom of the screen; System Settings → Application Style → configure
   *Qdrnt* → *Dock* has a slider for it), and the dot under a running app stretches into

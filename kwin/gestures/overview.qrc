@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/qdrnt/gestures">
         <file>Overview.qml</file>
+        <file>Glass.qml</file>
     </qresource>
 </RCC>

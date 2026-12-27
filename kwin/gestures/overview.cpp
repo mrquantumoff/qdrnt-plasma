@@ -8,7 +8,14 @@
 #include <effect/effecthandler.h>
 #include <effect/effectwindow.h>
 #include <effect/quickeffect.h>
+#include <scene/backgroundeffectitem.h>
+#include <scene/borderradius.h>
+#include <scene/windowitem.h>
+#include <wayland/surface.h>
 #include <window.h>
+
+#include <KConfigGroup>
+#include <KSharedConfig>
 
 #include <QCryptographicHash>
 #include <QFile>
@@ -17,6 +24,10 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QScopedValueRollback>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
 
 using KWin::effects;
 using KWin::EffectTogglableState;
@@ -174,6 +185,85 @@ void Overview::publish()
             w->setData(Motion::SceneRectRole, rect);
         }
     }
+}
+
+// Better Blur DX is KWin's blur effect with more settings, and takes its place
+static KConfigGroup blurSettings()
+{
+    const bool better = effects->isEffectLoaded(QStringLiteral("better_blur_dx"));
+    return KConfigGroup(effects->config(), better ? QStringLiteral("Effect-better-blur-dx") : QStringLiteral("Effect-blur"));
+}
+
+//* the radius of the corners of a region that has them all alike
+static double cornerRadius(const KWin::RegionF &region)
+{
+    const KWin::RectF bounds = region.boundingRect();
+    double top = bounds.height();
+    for (const KWin::RectF &rect : region.rects()) {
+        if (rect.left() <= bounds.left()) {
+            top = std::min(top, rect.top() - bounds.top());
+        }
+    }
+    return top;
+}
+
+QVariant Overview::glass(KWin::Window *window) const
+{
+    if (!window || !window->windowItem()) {
+        return {};
+    }
+    const auto items = window->windowItem()->childItems();
+    if (std::ranges::none_of(items, [](KWin::Item *item) {
+            return qobject_cast<KWin::BackgroundEffectItem *>(item);
+        })) {
+        return {};
+    }
+    QRectF rect(QPointF(), window->frameGeometry().size());
+    double radius = 0;
+    if (window->isDock()) {
+        // it says itself where its glass is
+        const KWin::RegionF region = window->surface() ? window->surface()->blurRegion() : KWin::RegionF();
+        if (region.isEmpty()) {
+            return {};
+        }
+        rect = region.boundingRect();
+        radius = cornerRadius(region);
+    } else if (const KWin::BorderRadius corners = window->borderRadius(); !corners.isNull()) {
+        radius = corners.bottomLeft();
+    } else if (!window->isFullScreen() && window->maximizeMode() != KWin::MaximizeFull) {
+        radius = blurSettings().readEntry("CornerRadius", 0.0);
+    }
+    return QVariantMap{{QStringLiteral("rect"), rect}, {QStringLiteral("radius"), radius}};
+}
+
+QVariantMap Overview::look() const
+{
+    // the effect's steps: how often it halves the picture, and how far it then looks
+    struct Step {
+        int halvings;
+        double offset;
+    };
+    static constexpr auto steps = std::to_array<Step>({
+        {1, 1.5}, {1, 2.0},
+        {2, 2.5}, {2, 3.0},
+        {3, 2.6}, {3, 3.2}, {3, 3.8}, {3, 4.4}, {3, 5.0},
+        {4, 3 + 5 / 6.0}, {4, 3 + 10 / 6.0}, {4, 5.5}, {4, 3 + 20 / 6.0}, {4, 3 + 25 / 6.0}, {4, 8.0},
+    });
+    const KConfigGroup settings = blurSettings();
+    const Step step = steps[std::clamp<int>(settings.readEntry("BlurStrength", 15), 1, steps.size()) - 1];
+    // the variances of its passes add up: o^2 p^2 / 8 on the way down and o^2 p^2 / 3 up, for pixels of size p
+    const double power = std::pow(4, step.halvings);
+    // a Gaussian of 0.85 times that looks most like it
+    const double sigma = 0.85 * step.offset * std::sqrt((power - 1) / 24 + (4 * power - 4) / 9);
+    const auto part = [&settings](const char *key, int normal) {
+        return settings.readEntry(key, normal) / 100.0;
+    };
+    return {
+        {QStringLiteral("sigma"), sigma}, // in logical pixels, as the effect's own
+        {QStringLiteral("saturation"), part("Saturation", 150)},
+        {QStringLiteral("contrast"), part("Contrast", 100)},
+        {QStringLiteral("brightness"), part("Brightness", 100)},
+    };
 }
 
 bool Overview::isRunning() const

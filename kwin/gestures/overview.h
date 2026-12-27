@@ -12,6 +12,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
+#include <QVariant>
 
 #include <array>
 #include <optional>
@@ -55,6 +56,14 @@ public:
     bool isOpen() const;
     //* @p item is, or no longer is, the window on the desktop that opens and closes
     Q_INVOKABLE void draws(KWin::Window *window, QQuickItem *item, bool shown);
+
+    /**
+     * What the blur effect does behind @p window: where, in the window's coordinates, and
+     * the radius of the corners. Null if it has no blur.
+     */
+    Q_INVOKABLE QVariant glass(KWin::Window *window) const;
+    //* the settings of the blur effect
+    Q_INVOKABLE QVariantMap look() const;
 
     bool isRunning() const;
     //* whether its desktops go where EffectsHandler::desktopChanging says, at once

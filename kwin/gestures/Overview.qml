@@ -12,6 +12,7 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import QtQuick.Layouts
+import QtQuick.Effects // qdrnt
 import org.kde.kirigami as Kirigami
 import org.kde.kwin as KWinComponents
 import org.kde.kwin.private.effects
@@ -227,6 +228,24 @@ FocusScope {
         }
     }
 
+    // qdrnt: what is behind the windows with glass
+    readonly property var look: qdrntOverview.look()
+    MultiEffect {
+        id: blurredWallpaper
+        // its blur has one good strength, so the picture is made smaller for a wider one
+        readonly property real sigma: 16.5
+        readonly property real shrinks: Math.max(1, look.sigma / sigma)
+        width: backgroundItem.width / shrinks
+        height: backgroundItem.height / shrinks
+        source: backgroundItem
+        autoPaddingEnabled: false
+        blurEnabled: true
+        blurMax: Math.max(2, Math.round(64 * Math.min(1, look.sigma / sigma)))
+        blur: 1
+        visible: false
+        layer.enabled: true
+    }
+
     Rectangle {
         id: underlay
         anchors.fill: parent
@@ -429,6 +448,7 @@ FocusScope {
                     // Scales down further, still in grid, to have some gaps between
                     // the desktops.
                     Scale {
+                        id: gapScale
                         origin.x: width / 2
                         origin.y: height / 2
                         xScale: 1 - 0.02 * gridVal
@@ -443,12 +463,14 @@ FocusScope {
                     // Further little translation in the grids to align the elements
                     // to the center of their cell
                     Translate{
+                        id: cellTranslation
                         x: (gridSize / columns - 1) * (width / gridSize) / 2 * gridVal
                         y: (gridSize / rows - 1) * (height / gridSize) / 2 * gridVal
                     },
                     // When in desktop grid, translates the desktop so that the whole
                     // grid fits in the view
                     Translate {
+                        id: gridTranslation
                         x: column * (width / columns) * gridVal
                         y: row * (height / rows) * gridVal
                     },
@@ -460,6 +482,15 @@ FocusScope {
                         y: minY * 0.5 * overviewVertical + deltaRow * height * (1 - gridVal)
                     }
                 ]
+
+                // qdrnt: where the wallpaper is on the screen
+                readonly property rect wallpaper: {
+                    // mapToItem() does not say what it depends on
+                    [gapScale.xScale, gridScale.xScale, cellTranslation.x, cellTranslation.y,
+                     gridTranslation.x, gridTranslation.y, desktopTranslation.x, desktopTranslation.y,
+                     mainBackground.width, mainBackground.height];
+                    return mainBackground.mapToItem(container, backgroundArea.x, backgroundArea.y, backgroundArea.width, backgroundArea.height);
+                }
 
                 Item {
                     id: backgroundArea
@@ -600,6 +631,7 @@ FocusScope {
                                     ~KWinComponents.WindowFilterModel.CriticalNotification
                     }
                     delegate: WindowHeapDelegate {
+                        id: heapDelegate // qdrnt
                         windowHeap: heap
                         offsetX: mainBackground.deltaColumn * container.width * (gridVal > 0 ? 0 : 1) + (dragHandler.active ? (dragHandler.centroid.pressPosition.x - dragHandler.centroid.position.x) : 0)
                         offsetY: mainBackground.deltaRow * container.height * (1 - gridVal) + (dragHandler.active ? (dragHandler.centroid.pressPosition.y - dragHandler.centroid.position.y) : 0)
@@ -624,6 +656,15 @@ FocusScope {
                             contentItem.y = cell.y * vertical + (naturalY + offsetY) * (1 - vertical);
                             contentItem.width = cell.width * horizontal + naturalWidth * (1 - horizontal);
                             contentItem.height = cell.height * vertical + naturalHeight * (1 - vertical);
+                        }
+
+                        readonly property Glass glass: Glass {
+                            parent: contentItem.children[0] // the thumbnail
+                            client: heapDelegate.window
+                            source: blurredWallpaper
+                            wallpaper: mainBackground.wallpaper
+                            screen: Qt.size(container.width, container.height)
+                            look: container.look
                         }
 
                         // for the veil
@@ -781,6 +822,14 @@ FocusScope {
             width: model.window.width
             height: model.window.height
             opacity: 1 - 2 * (gridVal + overviewVal) // qdrnt: gone halfway
+
+            Glass { // qdrnt
+                client: model.window
+                source: blurredWallpaper
+                wallpaper: Qt.rect(0, 0, container.width, container.height)
+                screen: Qt.size(container.width, container.height)
+                look: container.look
+            }
         }
     }
 
