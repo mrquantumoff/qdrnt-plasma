@@ -36,6 +36,8 @@ namespace Qdrnt
 {
 class Animations;
 class FrameShadowFactory;
+class ContentMotion;
+class Origin;
 class TaskIndicators;
 class Helper;
 class MdiWindowShadowFactory;
@@ -594,8 +596,8 @@ private:
     //@}
 
     //* motion inside Qt Quick windows, and where popups come from
-    QObject *_contentMotion = nullptr;
-    QObject *_origin = nullptr;
+    ContentMotion *_contentMotion = nullptr;
+    Origin *_origin = nullptr;
 
     //* running indicators, in plasmashell only
     TaskIndicators *_taskIndicators = nullptr;

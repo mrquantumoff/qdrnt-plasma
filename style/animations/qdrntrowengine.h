@@ -8,6 +8,7 @@
 #include "qdrntbaseengine.h"
 #include "qdrntdatamap.h"
 #include "qdrntframeclock.h"
+#include "qdrntseethrough.h"
 
 #include <QAbstractItemView>
 #include <QGraphicsEffect>
@@ -81,6 +82,7 @@ private:
     std::vector<Row> _rows;
     std::vector<Removal> _removals;
     QPointer<QGraphicsEffect> _effect;
+    SeeThrough _seeThrough;
 };
 
 class RowEngine : public BaseEngine

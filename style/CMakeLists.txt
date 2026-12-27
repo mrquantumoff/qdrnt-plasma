@@ -28,6 +28,7 @@ set(qdrnt_PART_SRCS
     animations/qdrntrowengine.cpp
     animations/qdrntscrollbardata.cpp
     animations/qdrntscrollbarengine.cpp
+    animations/qdrntseethrough.cpp
     animations/qdrntslideengine.cpp
     animations/qdrntspinboxengine.cpp
     animations/qdrntspinboxdata.cpp
@@ -95,9 +96,11 @@ if( QDRNT_HAVE_QTQUICK )
         Qt${QT_MAJOR_VERSION}::QuickWidgets
         KF${QT_MAJOR_VERSION}::CoreAddons
     )
+    # the springs the KWin effects share with the content motion
+    target_include_directories(qdrnt${QT_MAJOR_VERSION} PRIVATE ${CMAKE_SOURCE_DIR}/kwin/common)
     target_sources(qdrnt${QT_MAJOR_VERSION} PRIVATE qdrnttaskindicators.cpp)
     set(qdrnt_QML qml/TaskIndicator.qml qml/Dock.qml qml/DockBadge.qml qml/Spring.qml)
-    foreach(file qml/StackMotion.qml qml/ListMotion.qml)
+    foreach(file qml/StackMotion.qml qml/ListMotion.qml qml/LiftedCard.qml qml/TrayMotion.qml qml/KickoffMotion.qml)
         if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${file})
             list(APPEND qdrnt_QML ${file})
         endif()

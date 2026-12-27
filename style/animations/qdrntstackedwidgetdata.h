@@ -6,6 +6,7 @@
 
 #include "qdrntanimationdata.h"
 #include "qdrntframeclock.h"
+#include "qdrntseethrough.h"
 #include "qdrntviewchange.h"
 
 #include <QGraphicsEffect>
@@ -35,10 +36,6 @@ public:
     //* false for what an effect can't draw: GPU views, native windows, widgets with an effect of their own
     static bool isDrawable(const QWidget *widget);
 
-    //* Qt leaves out what lies behind an opaque child, also where an effect has moved it away. `on` before
-    //* and off after an effect, for what is inside its widget
-    static void setSeeThrough(QWidget *widget, bool on);
-
     //* the widget as it is now, without the background it is on
     static QPixmap picture(QWidget *widget);
 
@@ -57,6 +54,7 @@ private:
 
     QPointer<QWidget> _page;
     QPointer<QGraphicsEffect> _effect;
+    SeeThrough _seeThrough;
 
     //* what the page takes the place of, and the page that shows, if it is all of one
     QPixmap _old;

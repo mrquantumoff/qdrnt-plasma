@@ -195,7 +195,7 @@ void RowData::remove(const QModelIndex &parent, int first, int last)
     if (!_effect) {
         _effect = new Effect(this);
         view()->viewport()->setGraphicsEffect(_effect);
-        StackedWidgetData::setSeeThrough(view()->viewport(), true);
+        _seeThrough.begin(view()->viewport());
     }
     _clock.start(view(), _duration / Spring::Move);
 }
@@ -301,8 +301,8 @@ void RowData::finish()
     _removals.clear();
     if (_effect && view()) {
         view()->viewport()->setGraphicsEffect(nullptr);
-        StackedWidgetData::setSeeThrough(view()->viewport(), false);
     }
+    _seeThrough.end();
 }
 
 void RowEngine::registerWidget(QAbstractItemView *view)

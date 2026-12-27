@@ -601,6 +601,7 @@ void Style::polish(QApplication *application)
 #if __has_include("qdrntcontentmotion.h")
     if (!_contentMotion) {
         _contentMotion = new ContentMotion(this);
+        _contentMotion->setSpeed(StyleConfigData::animationsEnabled() ? StyleConfigData::animationsDuration() / 100.0 : 0);
     }
 #endif
 #if __has_include("qdrntorigin.h")
@@ -2398,6 +2399,12 @@ void Style::loadGlobalAnimationSettings()
     } else {
         StyleConfigData::setAnimationsEnabled(false);
     }
+
+#if QDRNT_HAVE_QTQUICK && __has_include("qdrntcontentmotion.h")
+    if (_contentMotion) {
+        _contentMotion->setSpeed(StyleConfigData::animationsEnabled() ? StyleConfigData::animationsDuration() / 100.0 : 0);
+    }
+#endif
 }
 
 //_____________________________________________________________________

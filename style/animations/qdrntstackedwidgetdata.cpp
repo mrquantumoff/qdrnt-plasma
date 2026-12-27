@@ -6,7 +6,6 @@
 
 #include <QPainter>
 #include <QStackedLayout>
-#include <private/qwidget_p.h>
 
 namespace Qdrnt
 {
@@ -61,18 +60,6 @@ bool StackedWidgetData::isDrawable(const QWidget *widget)
         return child->graphicsEffect() || child->testAttribute(Qt::WA_NativeWindow) || child->testAttribute(Qt::WA_PaintOnScreen) || child->inherits("QOpenGLWidget")
             || child->inherits("QQuickWidget") || child->inherits("QWindowContainer");
     });
-}
-
-void StackedWidgetData::setSeeThrough(QWidget *widget, bool on)
-{
-    const auto children = widget->findChildren<QWidget *>();
-    for (auto child : children) {
-        if (on) {
-            QWidgetPrivate::get(child)->setOpaque(false);
-        } else {
-            QWidgetPrivate::get(child)->updateIsOpaque();
-        }
-    }
 }
 
 QPixmap StackedWidgetData::picture(QWidget *widget)
@@ -141,11 +128,13 @@ void StackedWidgetData::setEffect(bool on)
     if (on) {
         _effect = new Effect(this);
         _page->setGraphicsEffect(_effect);
-        setSeeThrough(_page, true);
-    } else if (_effect) {
-        _page->setGraphicsEffect(nullptr);
-        setSeeThrough(_page, false);
+        _seeThrough.begin(_page);
+        return;
     }
+    if (_effect) {
+        _page->setGraphicsEffect(nullptr);
+    }
+    _seeThrough.end();
 }
 
 void StackedWidgetData::finish()
