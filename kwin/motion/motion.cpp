@@ -111,6 +111,11 @@ void main()
 }
 )";
 
+Snapshot::~Snapshot()
+{
+    effects->makeOpenGLContextCurrent(); // to free the texture: they also go between two frames
+}
+
 double Animation::opacity() const
 {
     switch (kind) {
@@ -249,17 +254,21 @@ MotionEffect::MotionEffect()
 {
     setVertexSnappingMode(RenderGeometry::VertexSnappingMode::None);
     m_shader = ShaderManager::instance()->generateCustomShader(ShaderTrait::MapTexture | ShaderTrait::Modulate | ShaderTrait::AdjustSaturation | ShaderTrait::TransformColorspace, s_vertex, s_fragment);
-    m_uniform = {
-        .scale = m_shader->uniformLocation("scale"),
-        .density = m_shader->uniformLocation("density"),
-        .now = m_shader->uniformLocation("nowFrame"),
-        .nowRadii = m_shader->uniformLocation("nowRadii"),
-        .before = m_shader->uniformLocation("beforeFrame"),
-        .beforeRadii = m_shader->uniformLocation("beforeRadii"),
-        .fade = m_shader->uniformLocation("fade"),
-    };
-    ShaderBinder binder(m_shader.get());
-    m_shader->setUniform("before", SnapshotUnit);
+    if (m_shader) {
+        m_uniform = {
+            .scale = m_shader->uniformLocation("scale"),
+            .density = m_shader->uniformLocation("density"),
+            .now = m_shader->uniformLocation("nowFrame"),
+            .nowRadii = m_shader->uniformLocation("nowRadii"),
+            .before = m_shader->uniformLocation("beforeFrame"),
+            .beforeRadii = m_shader->uniformLocation("beforeRadii"),
+            .fade = m_shader->uniformLocation("fade"),
+        };
+        ShaderBinder binder(m_shader.get());
+        m_shader->setUniform("before", SnapshotUnit);
+    } else {
+        qWarning("qdrnt_motion: the shader does not compile, windows get a new size at once");
+    }
 
     m_dropResizing.setSingleShot(true);
     m_dropResizing.setInterval(1s);
@@ -300,7 +309,7 @@ void MotionEffect::watch(EffectWindow *w)
 
     // The client draws the new size only later: this is the last chance for a picture of the old one.
     const auto resizing = [this, w] {
-        if (isAnimated(w) && w->isVisible() && !w->isUserMove() && !w->isUserResize()) {
+        if (m_shader && isAnimated(w) && w->isVisible() && !w->isUserMove() && !w->isUserResize()) {
             m_resizing[w] = capture(w);
             m_dropResizing.start();
         }
@@ -373,6 +382,10 @@ void MotionEffect::geometryChanged(EffectWindow *w, const RectF &old)
     if (it != m_animations.end() && it->second.back && it->second.kind != Animation::Resize) {
         return; // on its way out
     }
+    if (w->isUserMove() || w->isUserResize() || !isAnimated(w) || !w->isVisible()) {
+        finish(w);
+        return;
+    }
     const auto resizing = m_resizing.extract(w);
 
     if (it != m_animations.end() && it->second.kind != Animation::Resize) {
@@ -387,10 +400,6 @@ void MotionEffect::geometryChanged(EffectWindow *w, const RectF &old)
         } else {
             aim(w, animation, home);
         }
-        return;
-    }
-    if (w->isUserMove() || w->isUserResize() || !isAnimated(w) || !w->isVisible()) {
-        finish(w);
         return;
     }
     if (!resizing.empty() && old.size() != home.size()) {

@@ -21,6 +21,8 @@ class GLTexture;
 
 //* the picture of a window before it was resized, in device pixels
 struct Snapshot {
+    ~Snapshot();
+
     std::unique_ptr<GLTexture> texture;
     RectF frame; // within the texture, without the shadow
     QVector4D radii;
