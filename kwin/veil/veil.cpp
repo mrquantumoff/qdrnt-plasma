@@ -514,9 +514,8 @@ void VeilEffect::place(EffectWindow *w, Veil &veil)
             disconnect(w->windowItem()->windowContainer(), nullptr, item.get(), nullptr);
             // After blur's: a change beside the surface is no reason to blur what is behind it again
             item->setZ(item->z() + 1);
-            // device px
-            item->setPixelsToExpandRepaintsBelowOpaqueRegions(std::ceil(Kernel * w->screen()->scale()) + 1);
         }
+        item->setPixelsToExpandRepaintsBelowOpaqueRegions(std::ceil(Kernel * w->screen()->scale()) + 1); // device px
         item->setGeometry(sides[i].isValid() ? sides[i].translated(-w->pos()) : RectF());
     }
 }
