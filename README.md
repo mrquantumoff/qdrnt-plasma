@@ -122,7 +122,8 @@ is and keeps its speed.
   plus for a new one, or past the last desktop at the right. A click on a desktop at
   the side goes there. Typing searches with KRunner,
   and the results take their place. At the bottom the dock stays where it is, with
-  its magnification.
+  its magnification. An app dragged from it to a desktop, small or large, or to the plus
+  opens a window there.
 - **In the dock**, icons grow towards the pointer (to twice their size, and only in a
   panel at the bottom of the screen; System Settings → Application Style → configure
   *Qdrnt* → *Dock* has a slider for it), and the dot under a running app stretches into

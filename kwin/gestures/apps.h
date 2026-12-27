@@ -4,8 +4,17 @@
 
 #pragma once
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QVariantList>
+
+#include <vector>
+
+namespace KWin
+{
+class VirtualDesktop;
+class Window;
+}
 
 namespace Qdrnt
 {
@@ -21,6 +30,23 @@ public:
     Q_INVOKABLE QVariantList pinned() const;
     //* the app of a window, by the window's desktopFileName; null if there is none
     Q_INVOKABLE QVariant find(const QString &desktopFileName) const;
-    Q_INVOKABLE void launch(const QString &id) const;
+    Q_INVOKABLE void launch(const QString &id);
+    //* opens a window of the app on @p desktop
+    Q_INVOKABLE void launchOn(const QString &id, KWin::VirtualDesktop *desktop);
+    //* whether the app takes another window when it already has one
+    Q_INVOKABLE bool opensAnother(const QString &id) const;
+
+private:
+    void place(KWin::Window *window);
+
+    //* an app whose window is to come to a desktop
+    struct Awaited
+    {
+        QString id;
+        QString desktop;
+        QList<qint64> pids;
+        QElapsedTimer since;
+    };
+    std::vector<Awaited> m_awaited;
 };
 }

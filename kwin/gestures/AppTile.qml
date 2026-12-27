@@ -21,6 +21,10 @@ Item {
     readonly property bool hovered: area.containsMouse
     readonly property alias icon: icon
 
+    // where the icon goes when it is taken along
+    required property Item stage
+    readonly property bool dragged: area.drag.active
+
     signal activated()
 
     // where nothing grows, the ring of the theme's menus
@@ -45,7 +49,7 @@ Item {
         y: (tile.height + tile.iconSize) / 2 - height
         transformOrigin: Item.Bottom
         scale: tile.magnification / tile.zoom
-        opacity: area.pressed ? 0.7 : 1
+        opacity: tile.dragged || ghost.back.running ? 0.25 : area.pressed ? 0.7 : 1
         Behavior on opacity { NumberAnimation { duration: 50 * Kirigami.Units.longDuration / 200 } }
     }
 
@@ -69,7 +73,77 @@ Item {
         id: area
         anchors.fill: parent
         hoverEnabled: true
-        onClicked: tile.activated()
+        // a drag ends with a click too if it comes back here
+        property bool moved: false
+        drag.target: ghost
+        drag.threshold: 8
+        drag.smoothed: false
+        drag.onActiveChanged: if (drag.active) moved = true
+        onPressed: mouse => {
+            moved = false;
+            ghost.lift(mouse.x, mouse.y);
+        }
+        onReleased: if (drag.active) ghost.release()
+        onCanceled: if (moved) ghost.goBack()
+        onClicked: if (!moved) tile.activated()
+    }
+
+    // the icon on its way to a desktop
+    Item {
+        id: ghost
+        readonly property var app: tile.app
+        property point origin
+        parent: tile.stage
+        z: 1000
+        width: tile.iconSize * tile.zoom
+        height: width
+        visible: area.drag.active || back.running || gone.running
+
+        function lift(x, y) {
+            back.stop();
+            gone.stop();
+            opacity = 1;
+            const grown = tile.iconSize * tile.magnification;
+            const middle = icon.mapToItem(parent, icon.width / 2, icon.height - icon.height / 2);
+            origin = Qt.point(middle.x - width / 2, middle.y - height / 2);
+            ghost.x = origin.x;
+            ghost.y = origin.y;
+            const pointer = tile.mapToItem(ghost, x, y);
+            Drag.hotSpot = pointer;
+            scale = grown / width;
+        }
+        function release() {
+            if (Drag.drop() === Qt.IgnoreAction) {
+                goBack();
+            } else {
+                gone.start();
+            }
+        }
+        function goBack() {
+            back.start();
+        }
+
+        Drag.active: area.drag.active
+        Drag.keys: ["qdrnt-app"]
+        Drag.source: ghost
+
+        readonly property alias back: back
+        ParallelAnimation {
+            id: back
+            NumberAnimation { target: ghost; property: "x"; to: ghost.origin.x; duration: 240 * Kirigami.Units.longDuration / 200; easing.type: Easing.OutCubic }
+            NumberAnimation { target: ghost; property: "y"; to: ghost.origin.y; duration: 240 * Kirigami.Units.longDuration / 200; easing.type: Easing.OutCubic }
+        }
+        ParallelAnimation {
+            id: gone
+            NumberAnimation { target: ghost; property: "scale"; to: 0.4; duration: 160 * Kirigami.Units.longDuration / 200; easing.type: Easing.OutCubic }
+            NumberAnimation { target: ghost; property: "opacity"; to: 0; duration: 160 * Kirigami.Units.longDuration / 200 }
+        }
+
+        Kirigami.Icon {
+            anchors.fill: parent
+            source: tile.app.icon
+            roundToIconSize: false
+        }
     }
     Accessible.role: Accessible.Button
     Accessible.name: tile.app.name

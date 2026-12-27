@@ -5,23 +5,46 @@
 #include "apps.h"
 
 #include <effect/effecthandler.h>
+#include <virtualdesktops.h>
+#include <window.h>
+#include <workspace.h>
 
 #include <KApplicationTrader>
 #include <KConfig>
 #include <KConfigGroup>
 #include <KIO/ApplicationLauncherJob>
 #include <KService>
+#include <KServiceAction>
 
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QSet>
 #include <QUrl>
 
+#include <algorithm>
+#include <chrono>
+#include <optional>
+
 namespace Qdrnt
 {
 static QString contextName()
 {
     return QStringLiteral("qdrntApps");
+}
+
+using namespace std::chrono_literals;
+
+// an app that takes longer has had its window put somewhere else meanwhile
+static constexpr auto patience = 20s;
+
+static std::optional<KServiceAction> newWindow(const KService::Ptr &service)
+{
+    for (const KServiceAction &action : service->actions()) {
+        if (action.name().remove(QLatin1Char('-')).compare(QLatin1String("newwindow"), Qt::CaseInsensitive) == 0) {
+            return action;
+        }
+    }
+    return std::nullopt;
 }
 
 static QVariantMap describe(const KService::Ptr &service)
@@ -50,6 +73,7 @@ static KService::Ptr launcher(const QString &entry)
 Apps::Apps()
 {
     KWin::effects->qmlEngine()->rootContext()->setContextProperty(contextName(), this);
+    connect(KWin::workspace(), &KWin::Workspace::windowAdded, this, &Apps::place);
 }
 
 Apps::~Apps()
@@ -85,11 +109,69 @@ QVariant Apps::find(const QString &desktopFileName) const
     return service ? QVariant(describe(service)) : QVariant();
 }
 
-void Apps::launch(const QString &id) const
+void Apps::launch(const QString &id)
 {
     if (const KService::Ptr service = KService::serviceByStorageId(id)) {
         auto *job = new KIO::ApplicationLauncherJob(service);
         job->start();
+    }
+}
+
+bool Apps::opensAnother(const QString &id) const
+{
+    const KService::Ptr service = KService::serviceByStorageId(id);
+    return service
+        && (newWindow(service)
+            || !(service->property<bool>(QStringLiteral("SingleMainWindow")) || service->property<bool>(QStringLiteral("X-GNOME-SingleWindow"))));
+}
+
+void Apps::launchOn(const QString &id, KWin::VirtualDesktop *desktop)
+{
+    const KService::Ptr service = KService::serviceByStorageId(id);
+    if (!service || !desktop) {
+        return;
+    }
+    const std::optional<KServiceAction> action = newWindow(service);
+    auto *job = action ? new KIO::ApplicationLauncherJob(*action) : new KIO::ApplicationLauncherJob(service);
+    Awaited awaited{.id = service->storageId(), .desktop = desktop->id(), .pids = {}, .since = {}};
+    awaited.since.start();
+    m_awaited.push_back(awaited);
+    connect(job, &KJob::result, this, [this, job, id = awaited.id] {
+        // the newest one of this app is the one that was just started
+        const auto it = std::find_if(m_awaited.rbegin(), m_awaited.rend(), [&id](const Awaited &awaited) {
+            return awaited.id == id && awaited.pids.isEmpty();
+        });
+        if (it == m_awaited.rend()) {
+            return;
+        }
+        if (job->error()) {
+            m_awaited.erase(std::next(it).base());
+        } else {
+            it->pids = job->pids();
+        }
+    });
+    job->start();
+}
+
+void Apps::place(KWin::Window *window)
+{
+    std::erase_if(m_awaited, [](const Awaited &awaited) {
+        return awaited.since.durationElapsed() > patience;
+    });
+    if (m_awaited.empty() || !window->isNormalWindow()) {
+        return;
+    }
+    const QString id = find(window->desktopFileName()).toMap().value(QStringLiteral("id")).toString();
+    const auto it = std::find_if(m_awaited.begin(), m_awaited.end(), [&](const Awaited &awaited) {
+        return awaited.id == id || awaited.pids.contains(window->pid());
+    });
+    if (it == m_awaited.end()) {
+        return;
+    }
+    KWin::VirtualDesktop *desktop = KWin::VirtualDesktopManager::self()->desktopForId(it->desktop);
+    m_awaited.erase(it);
+    if (desktop) {
+        window->setDesktops({desktop});
     }
 }
 }

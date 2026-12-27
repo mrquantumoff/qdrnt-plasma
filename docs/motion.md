@@ -108,7 +108,9 @@ only the item it describes does, not the rest of its panel.
 The pane at the top of the overview changes its size on the spring of things inside
 windows (240 ms): wider for the results, which take the place of the
 desktops, and as long as they are, and wider for one more
-desktop. The panel at the bottom and the dock of the overview take each other's place
+desktop. A new desktop grows out of the plus, as green as that, while the plus makes a quarter
+turn and moves on; the green fades in 320 ms and a ring goes 12 px out from it. The large one
+comes in from the side on the spring of the whole screen, from 80 % of its size. The panel at the bottom and the dock of the overview take each other's place
 within half the way, without moving.
 
 In the overview only the active window has its veil. It stays around the window's

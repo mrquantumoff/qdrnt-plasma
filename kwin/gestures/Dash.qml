@@ -17,6 +17,19 @@ Pane {
 
     signal done()
 
+    // the app that is taken to a desktop
+    property Item carried: null
+
+    // a window of the app on that desktop: a new one, or the one it has if it takes no other
+    function openOn(app, desktop) {
+        const own = windows[app.id];
+        if (own && !qdrntApps.opensAnother(app.id)) {
+            own[own.length - 1].desktops = [desktop];
+        } else {
+            qdrntApps.launchOn(app.id, desktop);
+        }
+    }
+
     readonly property var pinned: qdrntApps?.pinned() ?? []
     // the windows of the apps, by the app's id; the last one is on top
     property var windows: ({})
@@ -101,11 +114,13 @@ Pane {
             }
             running: app.id in dash.windows
             focused: running && dash.windows[app.id].includes(KWinComponents.Workspace.activeWindow)
+            stage: dash.overview
+            onDraggedChanged: dash.carried = dragged ? this : dash.carried === this ? null : dash.carried
             onActivated: dash.open(app)
 
             NameTag {
                 overview: dash.overview
-                shown: parent.hovered
+                shown: parent.hovered && !dash.carried
                 text: parent.app.name
                 x: (parent.width - width) / 2 + parent.push
                 y: (parent.height + parent.iconSize) / 2 - parent.iconSize * parent.magnification - height - 10

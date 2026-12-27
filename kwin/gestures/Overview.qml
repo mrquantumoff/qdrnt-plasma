@@ -238,6 +238,8 @@ FocusScope {
 
     // qdrnt: what is behind glass
     readonly property var look: qdrntOverview.look()
+    // a window or an app is on its way to a desktop
+    readonly property bool carrying: (allDesktopHeaps.currentHeap?.dragActive ?? false) || dash.carried !== null
     readonly property color rim: Qt.rgba(1, 1, 1, 0.11)
     readonly property alias blurredWallpaper: wallpaperBlur
     MultiEffect {
@@ -317,7 +319,7 @@ FocusScope {
             overview: container
             desktops: desktopModel
             windows: stackModel
-            dragging: allDesktopHeaps.currentHeap?.dragActive ?? false
+            dragging: container.carrying
             position: current ? current.index + current.deltaX + current.deltaY * container.columns : 0
             maximumWidth: topBar.widest - 2 * topBar.padding
             anchors.horizontalCenter: parent.horizontalCenter
@@ -325,6 +327,7 @@ FocusScope {
             height: implicitHeight
             opacity: 1 - 3 * topBar.search.value
             visible: opacity > 0
+            onAppDropped: (app, desktop) => dash.openOn(app, desktop)
             onChosen: desktop => {
                 if (desktop === container.currentDesktop) {
                     effect.deactivate();
@@ -394,7 +397,7 @@ FocusScope {
         Pane {
             id: newDesktop
             overview: container
-            readonly property bool wanted: overviewVal === 1 && (allDesktopHeaps.currentHeap?.dragActive ?? false)
+            readonly property bool wanted: overviewVal === 1 && container.carrying
                 && allDesktopHeaps.currentBackgroundItem.index === switcher.count - 1 && switcher.count < desktopModel.maximum
             readonly property Spring way: Spring { to: newDesktop.wanted ? 1 : 0 }
             z: 1
@@ -441,8 +444,13 @@ FocusScope {
                 onDropped: drop => {
                     drop.accepted = true;
                     newDesktop.filling = true;
-                    drop.source.desktops = [desktopModel.create(desktopModel.rowCount())];
+                    const desktop = desktopModel.create(desktopModel.rowCount());
                     newDesktop.filling = false;
+                    if (drop.keys.includes("qdrnt-app")) {
+                        dash.openOn(drop.source.app, desktop);
+                    } else {
+                        drop.source.desktops = [desktop];
+                    }
                 }
             }
         }
@@ -494,7 +502,7 @@ FocusScope {
                 visible: gridVal > 0 || nearCurrent
                 // Avoid handling drops for offscreen visible items
                 // qdrnt: but take a window for the desktops at the sides
-                enabled: gridVal > 0 || current || (nearCurrent && (allDesktopHeaps.currentHeap?.dragActive ?? false))
+                enabled: gridVal > 0 || current || (nearCurrent && container.carrying)
 
                 anchors.fill: parent
                 property bool shouldBeVisibleInOverview: true // qdrnt: see desktopGrid
@@ -596,7 +604,7 @@ FocusScope {
                     width: mainBackground.wallpaper.width
                     height: mainBackground.wallpaper.height
                     visible: mainBackground.nearCurrent && !mainBackground.current && container.overviewVal === 1 && container.gridVal === 0
-                        && !(allDesktopHeaps.currentHeap?.dragActive ?? false)
+                        && !container.carrying
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: KWinComponents.Workspace.currentDesktop = mainBackground.desktop
@@ -681,14 +689,29 @@ FocusScope {
                         border.color: ring ? Qt.alpha(Kirigami.Theme.focusColor, desktopHover.hovered ? 1 : 0.6) : container.rim
                     }
 
+                    // qdrnt: under an app from the dock
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 22 * overviewVal
+                        color: Qt.alpha(Kirigami.Theme.focusColor, 0.12)
+                        border.width: 2
+                        border.color: Kirigami.Theme.focusColor
+                        opacity: cardDrop.containsDrag && dash.carried ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: 120 * Kirigami.Units.longDuration / 200 } }
+                    }
+
                     DropArea {
+                        id: cardDrop
                         anchors.fill: parent
                         onEntered: (drag) => {
                             drag.accepted = true;
                         }
                         onDropped: (drop) => {
                             drop.accepted = true;
-                            if (drop.keys.includes("kwin-desktop")) {
+                            if (drop.keys.includes("qdrnt-app")) {
+                                dash.openOn(drop.source.app, mainBackground.desktop);
+                            } else if (drop.keys.includes("kwin-desktop")) {
                                 // dragging a desktop as a whole
                                 if (drag.source === mainBackground) {
                                     drop.action = Qt.IgnoreAction;
@@ -816,7 +839,7 @@ FocusScope {
                             z: 1
                             overview: container
                             wallpaper: mainBackground.wallpaper
-                            shown: (titleHover.hovered || selected) && !heap.dragActive && container.overviewVal + container.gridVal === 1
+                            shown: (titleHover.hovered || selected) && !container.carrying && container.overviewVal + container.gridVal === 1
                                 && heapDelegate.window.caption.length > 0
                             text: heapDelegate.window.caption
                             maximumWidth: Math.max(160, contentItem.width)

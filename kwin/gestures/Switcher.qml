@@ -39,6 +39,8 @@ Item {
     width: extent.value
 
     signal chosen(var desktop)
+    // an app from the dock is dropped
+    signal appDropped(var app, var desktop)
 
     function create(): var {
         add.turns++;
@@ -183,8 +185,13 @@ Item {
             DropArea {
                 id: drop
                 anchors.fill: parent
-                keys: ["kwin-window"]
+                keys: ["kwin-window", "qdrnt-app"]
                 onDropped: drop => {
+                    if (drop.keys.includes("qdrnt-app")) {
+                        drop.accepted = true;
+                        switcher.appDropped(drop.source.app, tile.desktop);
+                        return;
+                    }
                     const window = drop.source;
                     if (window.desktops.length === 0 || window.desktops.indexOf(tile.desktop) !== -1) {
                         drop.action = Qt.IgnoreAction;
@@ -197,7 +204,7 @@ Item {
 
             // takes the desktop away
             Rectangle {
-                visible: hover.hovered && switcher.count > 1
+                visible: hover.hovered && !switcher.dragging && switcher.count > 1
                 width: 20
                 height: 20
                 radius: 10
@@ -283,10 +290,15 @@ Item {
         DropArea {
             id: addDrop
             anchors.fill: parent
-            keys: ["kwin-window"]
+            keys: ["kwin-window", "qdrnt-app"]
             onDropped: drop => {
                 drop.accepted = true;
-                drop.source.desktops = [switcher.create()];
+                const desktop = switcher.create();
+                if (drop.keys.includes("qdrnt-app")) {
+                    switcher.appDropped(drop.source.app, desktop);
+                } else {
+                    drop.source.desktops = [desktop];
+                }
             }
         }
         Accessible.role: Accessible.Button
