@@ -14,7 +14,9 @@ Applying means:
      the window decoration read;
   3. a small icon theme, "Papirus qdrnt", that inherits Papirus-Dark and
      points the folder icons at the Papirus colour nearest the accent;
-  4. if Zed is installed, a "qdrnt Glass" theme for it, in ~/.config/zed/themes.
+  4. if Zed is installed, a "qdrnt Glass" theme for it, in ~/.config/zed/themes;
+  5. if Konsole is installed, a "qdrnt Glass" colour scheme for it, in
+     ~/.local/share/konsole.
 """
 import argparse
 import configparser
@@ -323,6 +325,32 @@ def apply_zed_theme(t: dict[str, P.Color], hue: float) -> None:
     partial.replace(themes / "qdrnt-glass.json")
 
 
+# ---------------------------------------------------------------- Konsole
+
+def konsole_scheme(t: dict[str, P.Color]) -> str:
+    """A .colorscheme file. The background is the window's frost, opacity included."""
+    window, text = t["window"], t["text"]
+    colors = {
+        "Background": (window, window, window),
+        "Foreground": (text, text, t["muted"]),
+        **{f"Color{i}": shades for i, shades in enumerate(P.ansi(t).values())},
+    }
+    lines = ["[General]", "Description=qdrnt Glass", f"Opacity={window[3]:.3f}", "Blur=true", ""]
+    for name, shades in colors.items():
+        for suffix, color in zip(("", "Intense", "Faint"), shades):
+            lines += [f"[{name}{suffix}]", f"Color={rgb(color)}", ""]
+    return "\n".join(lines)
+
+
+def apply_konsole_scheme(t: dict[str, P.Color]) -> None:
+    """Konsole reads the file when it starts, so open windows keep their colours."""
+    if not shutil.which("konsole"):
+        return
+    folder = DATA / "konsole"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "QdrntGlass.colorscheme").write_text(konsole_scheme(t))
+
+
 # ---------------------------------------------------------------- main
 
 PLASMA_THEME = "qdrnt-glass"
@@ -396,6 +424,7 @@ def run_once(args) -> None:
     apply_icons(folder)
     apply_plasma_theme(t["glass"][3])
     apply_zed_theme(t, hue)
+    apply_konsole_scheme(t)
     print(f"applied colour scheme {name}")
 
 
