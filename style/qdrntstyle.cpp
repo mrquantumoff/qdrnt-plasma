@@ -57,6 +57,7 @@
 #include <QProgressBar>
 #include <QSlider>
 #include <QMetaEnum>
+#include <QOpenGLContext>
 #include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
@@ -8737,6 +8738,11 @@ void Style::polishFrostedWindow(QWidget *widget)
     if (created && !created->requestedFormat().hasAlpha()) {
         auto format = created->requestedFormat();
         format.setAlphaBufferSize(8);
+        // A context that is current here would keep the platform window that goes
+        // away: Qt only looks at the QWindow, and that stays the same.
+        if (auto context = QOpenGLContext::currentContext(); context && context->surface() == created) {
+            context->doneCurrent();
+        }
         created->destroy();
         created->setFormat(format);
         created->create();
