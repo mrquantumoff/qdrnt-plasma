@@ -71,13 +71,37 @@ KCMUtils.SimpleKCM {
     Kirigami.FormLayout {
         QQC2.CheckBox {
             Kirigami.FormData.label: i18n("Veil:")
-            text: i18n("Soften what surrounds the window or menu in use")
+            text: i18n("Soften what surrounds the window in use")
             checked: kcm.settings.veilEnabled
             onToggled: kcm.settings.veilEnabled = checked
 
             KCMUtils.SettingStateBinding {
                 configObject: kcm.settings
                 settingName: "veilEnabled"
+            }
+        }
+
+        QQC2.CheckBox {
+            text: i18n("Also around dialogs")
+            checked: kcm.settings.veilDialogs
+            onToggled: kcm.settings.veilDialogs = checked
+
+            KCMUtils.SettingStateBinding {
+                configObject: kcm.settings
+                settingName: "veilDialogs"
+                extraEnabledConditions: kcm.settings.veilEnabled
+            }
+        }
+
+        QQC2.CheckBox {
+            text: i18n("Also around menus")
+            checked: kcm.settings.veilMenus
+            onToggled: kcm.settings.veilMenus = checked
+
+            KCMUtils.SettingStateBinding {
+                configObject: kcm.settings
+                settingName: "veilMenus"
+                extraEnabledConditions: kcm.settings.veilEnabled
             }
         }
 

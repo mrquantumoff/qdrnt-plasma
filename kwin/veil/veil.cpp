@@ -197,6 +197,12 @@ static bool isTooltip(const EffectWindow *w)
     return w->isTooltip() || (w->isPopupWindow() && w->isWaylandClient() && !w->window()->hasPopupGrab());
 }
 
+//* of an application, or of Plasma: a context menu, a menu of a menu bar, the list of a combo box
+static bool isMenu(const EffectWindow *w)
+{
+    return w->isPopupWindow() && !w->isAppletPopup() && !isKRunner(w) && !isTooltip(w);
+}
+
 static bool coversScreen(const EffectWindow *w)
 {
     return w->isFullScreen() || w->window()->maximizeMode() == MaximizeFull;
@@ -400,9 +406,12 @@ void VeilEffect::reconfigure(ReconfigureFlags)
     m_sigma = std::clamp(group.readEntry("Blur", DefaultSigma), 0.0, 8.0);
     m_reach = std::clamp(group.readEntry("Reach", DefaultReach), 1.0, 1000.0);
     m_saturation = std::clamp(group.readEntry("Saturation", DefaultSaturation), 0, 100) / 100.0f;
+    m_dialogs = group.readEntry("Dialogs", false);
+    m_menus = group.readEntry("Menus", false);
     for (auto &[w, veil] : m_veils) {
         veil.reach = reachOf(w);
     }
+    update();
     effects->addRepaintFull();
 }
 
@@ -446,6 +455,16 @@ void VeilEffect::watch(EffectWindow *w)
     connect(w, &EffectWindow::windowMaximizedStateChanged, this, &VeilEffect::update);
 }
 
+//* the window in use; what it has opened belongs to it
+EffectWindow *VeilEffect::active() const
+{
+    EffectWindow *w = effects->activeWindow();
+    while (w && (w->isPopupWindow() || (!m_dialogs && w->transientFor() && canCarry(w->transientFor())))) {
+        w = w->transientFor();
+    }
+    return w;
+}
+
 //* which windows carry a veil: where it is, place() finds out in every frame
 void VeilEffect::update()
 {
@@ -462,16 +481,12 @@ void VeilEffect::update()
 
     QSet<EffectWindow *> shown;
     if (m_mode != Other) {
-        EffectWindow *active = effects->activeWindow();
-        while (active && active->isPopupWindow()) {
-            active = active->transientFor();
-        }
-        if (active && isShown(active) && canCarry(active) && !coversScreen(active)) {
-            shown.insert(active);
+        if (EffectWindow *w = active(); w && isShown(w) && canCarry(w) && !coversScreen(w)) {
+            shown.insert(w);
         }
         const auto windows = effects->stackingOrder();
         for (EffectWindow *w : windows) {
-            if (isShown(w) && isPopup(w)) {
+            if (isShown(w) && isPopup(w) && (m_menus || !isMenu(w))) {
                 shown.insert(w);
             }
         }
@@ -480,7 +495,7 @@ void VeilEffect::update()
         addOtherDesktops(shown);
     }
 
-    // It darkens the parents of a dialog, which is what the veil is for. Not from here: the caller may be an effect
+    // It darkens the parents of a dialog; whether that is to be is up to the veil. Not from here: the caller may be an effect
     // or their loader.
     if (effects->isEffectLoaded(QStringLiteral("dialogparent"))) {
         QMetaObject::invokeMethod(effects, [] {
@@ -629,7 +644,9 @@ void VeilEffect::arrange(EffectWindow *w, Veil::Layout &layout, qreal reach, boo
         const bool popup = isPopup(w);
         for (EffectWindow *parent = w->transientFor(); parent && isThere(parent); parent = parent->transientFor()) {
             if (popup && parent->isPopupWindow()) {
-                layout.menus.append(shapeOf(parent, rectOf(parent)));
+                if (m_menus) {
+                    layout.menus.append(shapeOf(parent, rectOf(parent)));
+                }
             } else if (!popup && !w->isUtility() && canCarry(parent)) {
                 layout.parents.append(shapeOf(parent, rectOf(parent)));
             } else {
@@ -717,6 +734,14 @@ void VeilEffect::place(EffectWindow *w, Veil &veil)
         item->setPixelsToExpandRepaintsBelowOpaqueRegions(std::ceil(kernel() * w->screen()->scale()) + 1); // device px
         item->setGeometry(sides[i].isValid() ? sides[i].translated(-w->pos()) : RectF());
     }
+
+    // Effects that draw the window offscreen keep the picture of all this until its size changes. Where the veil ends
+    // at the edges of the screen or around a dialog's parent, the window moves in it without that.
+    const RectF extent = w->expandedGeometry().translated(-w->pos());
+    if (veil.extent != extent && veil.extent.size() == extent.size()) {
+        Q_EMIT w->windowDamaged(w);
+    }
+    veil.extent = extent;
 }
 
 //* what it was opened from, in global logical px

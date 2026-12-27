@@ -75,12 +75,14 @@ spring.
 
 ## Veil
 
-Around the active window, an open popup or menu, KRunner (120 px) and a tooltip
+Around the active window, an open popup, KRunner (120 px) and a tooltip
 (66 px), what lies behind is blurred by 0.7 px and desaturated to 94 % right next to
 the surface, falling to nothing at the reach: with `a = (1 - d/R)²`, saturation
 `0.94^a` and `σ(d) = 0.7·sqrt((a - 0.06)/0.94)` px, so the last quarter of the way is
 not blurred. Tokamak's own veil is 2 px, 88 % and 200 px, which is distracting in
-daily use. A dialog veils its whole parent window. The panel, windows tiled beside
+daily use. Menus and dialogs have no veil: a window keeps its own while it has one
+open. Tokamak veils them too, a dialog its whole parent window; both can be turned on.
+The panel, windows tiled beside
 the active one, and what a menu or tooltip belongs to stay sharp; around a tooltip
 only the item it describes does, not the rest of its panel.
 
@@ -91,5 +93,5 @@ window on top of every desktop has its full veil and takes it along; the panels 
 not move and stay sharp. Under any other full-screen effect there is no veil, nor in
 KWin's own overview, without `qdrnt_gestures`.
 
-The three numbers are `Blur`, `Saturation` and `Reach` in the `[Effect-qdrnt_veil]`
+The three numbers are `Blur`, `Saturation` and `Reach`, and `Dialogs` and `Menus` turn on theirs, in the `[Effect-qdrnt_veil]`
 group of `~/.config/kwinrc`.

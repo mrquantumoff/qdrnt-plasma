@@ -32,5 +32,11 @@
       <min>1</min>
       <max>1000</max>
     </entry>
+    <entry name="veilDialogs" key="Dialogs" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="veilMenus" key="Menus" type="Bool">
+      <default>false</default>
+    </entry>
   </group>
 </kcfg>

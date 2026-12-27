@@ -1,7 +1,7 @@
 {
     "KPlugin": {
         "Category": "Appearance",
-        "Description": "Softens what surrounds the active window, open menus, popups and tooltips",
+        "Description": "Softens what surrounds the active window, popups and tooltips",
         "EnabledByDefault": true,
         "License": "GPL",
         "Name": "Quadrant Veil"

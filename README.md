@@ -70,13 +70,13 @@ Apps that render video, games or GL are excluded (`FrostedWindowsExclude` in
 
 ## Veil
 
-What lies right around the active window, an open popup or menu, KRunner or a
+What lies right around the active window, an open popup, KRunner or a
 tooltip is very slightly blurred and loses some colour, and gets clear again further
-away. A dialog veils its whole parent window. Panels, windows tiled next to the
-active one, and the button a menu came from stay sharp.
+away. Panels, windows tiled next to the active one, and the button a popup came
+from stay sharp. Menus and dialogs have no veil of their own unless you turn it on.
 
 It is subtle on purpose. System Settings → Window Management → *Quadrant Effects*
-has sliders for the blur, the colour that is left and how far it reaches. Without
+has that, and sliders for the blur, the colour that is left and how far it reaches. Without
 blur it only takes colour away. Tokamak's own values are 2 px, 88 % and 200 px.
 
 ## Motion

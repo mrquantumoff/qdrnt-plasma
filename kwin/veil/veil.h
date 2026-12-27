@@ -65,6 +65,7 @@ struct Veil {
     double fade = 0;
     double strength = 0;
     Layout layout; // set for every frame
+    RectF extent; // of the window with its veil, from the window's corner
 
     //* above the surface, below it, left and right: they tell the scene what to repaint
     std::array<std::unique_ptr<BackgroundEffectItem>, 4> items;
@@ -101,6 +102,7 @@ private:
     };
 
     void watch(EffectWindow *w);
+    EffectWindow *active() const;
     Mode mode() const;
     double sceneVeil() const;
     bool isScene(LogicalOutput *screen) const;
@@ -125,6 +127,7 @@ private:
     Veil::Buffer m_scratch; // the backdrop, blurred along x
     qreal m_sigma = 0, m_reach = 0; // logical px
     float m_saturation = 1;
+    bool m_dialogs = false, m_menus = false; // have veils of their own
     RenderView *m_view = nullptr;
     GLFramebuffer *m_screen = nullptr;
     Mode m_mode = Desktop;
