@@ -179,16 +179,19 @@ void Helper::renderPill(QPainter *painter, const QRectF &rect, const QBrush &fil
 {
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
-    QRectF r(rect);
-    if (ring.isValid()) {
-        r.adjust(ringWidth / 2, ringWidth / 2, -ringWidth / 2, -ringWidth / 2);
-        painter->setPen(QPen(ring, ringWidth));
-    } else {
-        painter->setPen(Qt::NoPen);
-    }
+    const auto rounded = [&](const QRectF &r) {
+        const qreal rad = radius < 0 ? std::min(r.width(), r.height()) / 2 : std::min({radius, r.width() / 2, r.height() / 2});
+        painter->drawRoundedRect(r, rad, rad);
+    };
+    // the fill is as large with a ring as without, or its edge would jump when a faint one fades in
+    painter->setPen(Qt::NoPen);
     painter->setBrush(fill);
-    const qreal rad = radius < 0 ? std::min(r.width(), r.height()) / 2 : std::min({radius, r.width() / 2, r.height() / 2});
-    painter->drawRoundedRect(r, rad, rad);
+    rounded(rect);
+    if (ring.isValid()) {
+        painter->setPen(QPen(ring, ringWidth));
+        painter->setBrush(Qt::NoBrush);
+        rounded(rect.adjusted(ringWidth / 2, ringWidth / 2, -ringWidth / 2, -ringWidth / 2));
+    }
     painter->restore();
 }
 
