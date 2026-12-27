@@ -725,6 +725,10 @@ void ContentMotion::adopt(QQuickItem *item, Kind kind)
     // Kirigami's pages have their header above them, outside of the view
     const bool clips = !origin(item).contains("/kirigami/controls/PageRow.qml"_L1);
     create(u"StackMotion"_s, item, {{u"replaced"_s, replaced}, {u"clips"_s, clips}});
+
+    if (origin(item).contains("/systemtray/"_L1)) {
+        create(u"TrayMotion"_s, item, {});
+    }
 }
 
 void ContentMotion::adoptBehaviors(QQuickItem *item)
