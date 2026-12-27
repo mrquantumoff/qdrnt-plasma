@@ -7,23 +7,19 @@ import org.kde.kirigami as Kirigami
 import org.kde.kwin as KWinComponents
 import org.kde.plasma.components as PC3
 
-// The dock of the overview: the way to all apps, the pinned ones, and the others that run
+// The dock of the overview: the pinned apps, and the others that run
 Rectangle {
     id: dash
 
     required property real maximumWidth
-    property bool appsShown: false
 
     signal done()
-    signal appsToggled()
 
     readonly property var pinned: qdrntApps?.pinned() ?? []
-    // the dock's
-    readonly property string launcherIcon: qdrntApps?.launcherIcon() || "view-app-grid-symbolic"
     // the windows of the apps, by the app's id; the last one is on top
     property var windows: ({})
     readonly property var others: Object.keys(windows).filter(id => !pinned.some(app => app.id === id)).map(id => qdrntApps.find(id))
-    readonly property int count: pinned.length + others.length + 1
+    readonly property int count: pinned.length + others.length
     readonly property real cell: Math.min(64, (maximumWidth - 2 * padding) / Math.max(1, count))
     readonly property real padding: 6
 
@@ -48,6 +44,7 @@ Rectangle {
         done();
     }
 
+    visible: count > 0
     width: row.width + 2 * padding
     height: cell + 2 * padding
     radius: 22
@@ -69,25 +66,12 @@ Rectangle {
         x: dash.padding
         y: dash.padding
 
-        AppTile {
-            id: all
-            app: ({name: i18nd("plasmashell", "All Applications"), icon: dash.launcherIcon})
-            named: false
-            width: dash.cell
-            height: dash.cell
-            iconSize: Math.round(dash.cell * (dash.launcherIcon.endsWith("-symbolic") ? 0.5 : 0.75))
-            selected: dash.appsShown
-            onActivated: dash.appsToggled()
-            Name { shown: parent.hovered; text: parent.app.name }
-        }
-
         Repeater {
             model: dash.pinned.concat(dash.others)
 
             AppTile {
                 required property var modelData
                 app: modelData
-                named: false
                 width: dash.cell
                 height: dash.cell
                 iconSize: Math.round(dash.cell * 0.75)

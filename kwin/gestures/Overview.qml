@@ -42,13 +42,11 @@ FocusScope {
     property point targetScreenDesktopOffset: effect.desktopOffsetForScreen(targetScreen);
 
     // qdrnt: the springs decide, by axis; the effect's states only say where they go
-    // the grid of desktops gives way to the apps, which come over the overview
-    readonly property real overviewVal: Math.min(1, qdrntOverview.horizontal + qdrntOverview.grid)
-    readonly property real overviewVertical: Math.min(1, qdrntOverview.vertical + qdrntOverview.grid)
-    readonly property real gridVal: 0
-    readonly property real appsVal: qdrntOverview.grid
+    readonly property real overviewVal: qdrntOverview.horizontal
+    readonly property real overviewVertical: qdrntOverview.vertical
+    readonly property real gridVal: qdrntOverview.grid
     readonly property bool searching: effect.searchText.length > 0 && qdrntOverview.open
-    // the results in place of the desktops and the apps
+    // the results in place of the desktops
     property real searchVal: searching ? 1 : 0
     Behavior on searchVal { NumberAnimation { duration: 120 * Kirigami.Units.longDuration / 200 } }
 
@@ -113,8 +111,6 @@ FocusScope {
         if (event.key === Qt.Key_Escape) {
             if (effect.searchText !== "") {
                 effect.searchText = ""
-            } else if (qdrntOverview.apps) { // qdrnt
-                qdrntOverview.showApps(false);
             } else {
                 effect.deactivate();
             }
@@ -187,7 +183,7 @@ FocusScope {
         }
     }
     Keys.priority: Keys.AfterItem
-    Keys.forwardTo: searching ? [searchField, searchResults] : [qdrntOverview.apps ? appGrid.item : allDesktopHeaps.currentHeap, searchField] // qdrnt
+    Keys.forwardTo: searching ? [searchField, searchResults] : [allDesktopHeaps.currentHeap, searchField] // qdrnt
 
     WheelHandler {
         property int wheelDelta: 0
@@ -280,7 +276,7 @@ FocusScope {
         // gridVal too.
         // qdrnt: comes in over the second half of the way
         // with one desktop it is only there to take a window to a new one
-        opacity: (2 * overviewVal - 1) * (1 - Math.min(1, 2 * appsVal)) * (1 - searchVal) * (container.manyDesktops || (allDesktopHeaps.currentHeap?.dragActive ?? false))
+        opacity: (2 * overviewVal - 1) * (1 - searchVal) * (container.manyDesktops || (allDesktopHeaps.currentHeap?.dragActive ?? false))
         visible: opacity > 0
         z: container.manyDesktops ? 0 : 1
 
@@ -299,6 +295,20 @@ FocusScope {
             verticalDesktopBar: container.verticalDesktopBar
             selectedDesktop: currentDesktop
             heap: allDesktopHeaps.currentHeap
+        }
+
+        // qdrnt: with one desktop the bar is over it, and the button for a new one is see-through
+        Frost {
+            readonly property var row: bar.children[0].contentItem.children[0]
+            parent: Array.from(row.children).find(item => item instanceof PC3.Button) ?? desktopBar
+            anchors.fill: parent
+            z: -1
+            visible: parent !== desktopBar && !container.manyDesktops
+            radius: 14 // the button's
+            source: blurredWallpaper
+            wallpaper: allDesktopHeaps.currentBackgroundItem?.wallpaper ?? Qt.rect(0, 0, container.width, container.height)
+            screen: Qt.size(container.width, container.height)
+            look: container.look
         }
     }
 
@@ -352,8 +362,6 @@ FocusScope {
     readonly property real shift: (minY - belowCard) / 2
     // from one desktop to the next
     readonly property real pitch: width * (1 - overviewVal) + (width * cardScale + Kirigami.Units.gridUnit * 2) * overviewVal
-    // the size of the desktop over the apps
-    readonly property real smallCard: height * 0.16
 
     property int desktops: Math.max(bar.desktopCount, 2)
     property int columns: Math.ceil(desktops / rows)
@@ -380,23 +388,9 @@ FocusScope {
         anchors.fill: parent
         property var dndManagerStore: ({})
 
-        // qdrnt: the desktop makes room for the apps, and goes for the search
+        // qdrnt: they go for the search
         opacity: 1 - searchVal
         visible: opacity > 0
-        readonly property real cardY: height / 2 + container.shift
-        transform: [
-            Scale {
-                id: appsScale
-                origin.x: desktopGrid.width / 2
-                origin.y: desktopGrid.cardY
-                xScale: 1 + (container.smallCard / (desktopGrid.height * container.cardScale) - 1) * container.appsVal
-                yScale: xScale
-            },
-            Translate {
-                id: appsTranslation
-                y: (container.belowSearch + container.smallCard / 2 - desktopGrid.cardY) * container.appsVal
-            }
-        ]
 
         // qdrnt: the windows, over all desktops
         Item {
@@ -405,16 +399,45 @@ FocusScope {
             z: 2
         }
 
-        // qdrnt: over the apps the desktop is one button, back to the windows
-        MouseArea {
-            z: 3
-            enabled: qdrntOverview.apps
-            visible: enabled
+        // qdrnt: a window taken past the last desktop gets a new one, which would be here
+        Rectangle {
+            id: newDesktop
+            readonly property bool wanted: overviewVal === 1 && (allDesktopHeaps.currentHeap?.dragActive ?? false)
+                && allDesktopHeaps.currentBackgroundItem.index === bar.desktopCount - 1 && bar.desktopCount < desktopModel.maximum
+            readonly property Spring way: Spring { to: newDesktop.wanted ? 1 : 0 }
+            z: 1
             width: parent.width * container.cardScale
             height: parent.height * container.cardScale
-            x: (parent.width - width) / 2
-            y: parent.cardY - height / 2
-            onClicked: qdrntOverview.showApps(false)
+            x: (parent.width - width) / 2 + container.pitch + (1 - way.value) * Kirigami.Units.gridUnit * 4
+            y: (parent.height - height) / 2 + container.shift
+            radius: 22
+            color: Qt.alpha(Kirigami.Theme.textColor, newDrop.containsDrag ? 0.2 : 0.08)
+            Behavior on color { ColorAnimation { duration: 120 * Kirigami.Units.longDuration / 200 } }
+            border.color: Qt.alpha(Kirigami.Theme.textColor, newDrop.containsDrag ? 0.3 : 0.12)
+            opacity: wanted ? Math.min(1, 2 * way.value) : 0
+            visible: opacity > 0
+
+            Kirigami.Icon {
+                source: "list-add"
+                width: Kirigami.Units.iconSizes.large
+                height: width
+                // in the middle of what is on the screen
+                x: (container.width - parent.x - width) / 2
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            DropArea {
+                id: newDrop
+                anchors.fill: parent
+                enabled: newDesktop.wanted
+                onEntered: drag => {
+                    drag.accepted = true;
+                }
+                onDropped: drop => {
+                    drop.accepted = true;
+                    drop.source.desktops = [desktopModel.create(desktopModel.rowCount())];
+                }
+            }
         }
 
         ColumnLayout {
@@ -463,7 +486,8 @@ FocusScope {
                 // visible when in the overview 'grid' mode, but also keep neighbouring items visible as they can appear during gestures
                 visible: gridVal > 0 || nearCurrent
                 // Avoid handling drops for offscreen visible items
-                enabled: gridVal > 0 || current
+                // qdrnt: but take a window for the desktops at the sides
+                enabled: gridVal > 0 || current || (nearCurrent && (allDesktopHeaps.currentHeap?.dragActive ?? false))
 
                 anchors.fill: parent
                 property bool shouldBeVisibleInOverview: true // qdrnt: see desktopGrid
@@ -541,7 +565,7 @@ FocusScope {
                     // and moves them slightly to avoid overlapping the UI
                     Translate {
                         id: desktopTranslation
-                        x: deltaColumn * container.pitch // qdrnt
+                        x: deltaColumn * container.pitch * (1 - gridVal) // qdrnt
                         y: container.shift * overviewVertical + deltaRow * height * (1 - gridVal)
                     }
                 ]
@@ -550,7 +574,6 @@ FocusScope {
                 readonly property rect wallpaper: {
                     // mapToItem() does not say what it depends on
                     [gapScale.xScale, gridScale.xScale, cellTranslation.x, cellTranslation.y,
-                     appsScale.xScale, appsTranslation.y, appsScale.origin.y,
                      gridTranslation.x, gridTranslation.y, desktopTranslation.x, desktopTranslation.y,
                      mainBackground.width, mainBackground.height];
                     return mainBackground.mapToItem(container, backgroundArea.x, backgroundArea.y, backgroundArea.width, backgroundArea.height);
@@ -579,7 +602,7 @@ FocusScope {
                         color: "transparent"
                         source: desktopElement
 
-                        radius: 22 * overviewVal // qdrnt
+                        radius: 22 * (overviewVal + gridVal) // qdrnt
 
                         shadow {
                             size: Kirigami.Units.gridUnit * 2
@@ -676,8 +699,7 @@ FocusScope {
                     Drag.hotSpot: Qt.point(width * 0.5, height * 0.5)
                     Drag.keys: ["kwin-desktop"]
 
-                    focus: current && enabled
-                    enabled: !qdrntOverview.apps // qdrnt
+                    focus: current
                     padding: Kirigami.Units.largeSpacing
                     animationDuration: effect.animationDuration
                     animationEnabled:  (gridVal !== 0 || mainBackground.current) && organized
@@ -697,7 +719,7 @@ FocusScope {
                     delegate: WindowHeapDelegate {
                         id: heapDelegate // qdrnt
                         windowHeap: heap
-                        offsetX: mainBackground.deltaColumn * container.pitch + (dragHandler.active ? (dragHandler.centroid.pressPosition.x - dragHandler.centroid.position.x) : 0)
+                        offsetX: mainBackground.deltaColumn * container.pitch * (gridVal > 0 ? 0 : 1) + (dragHandler.active ? (dragHandler.centroid.pressPosition.x - dragHandler.centroid.position.x) : 0)
                         offsetY: mainBackground.deltaRow * container.height * (1 - gridVal) + (dragHandler.active ? (dragHandler.centroid.pressPosition.y - dragHandler.centroid.position.y) : 0)
 
                         // qdrnt: only what fades follows this; place() moves the window, by axis
@@ -751,7 +773,7 @@ FocusScope {
                         }
 
                         // Parent switch needed for the option "organize windows in gridview"  to work correctly
-                        contentItemParent: windowLayer // qdrnt
+                        contentItemParent: container.gridVal > 0 ? mainBackground : windowLayer // qdrnt
 
                         // This is preferable over using gestureInProgress values since gridVal and
                         // overviewVal are animated even after the gesture ends, and since the partial
@@ -858,44 +880,15 @@ FocusScope {
         Keys.forwardTo: item
     }
 
-    // qdrnt: the apps
-    Loader {
-        id: appGrid
-        // ready before it is needed, but not at the cost of the way into the overview
-        property bool prepared: false
-        active: prepared || appsVal > 0 || qdrntOverview.apps
-        asynchronous: appsVal === 0
-        readonly property real below: container.belowSearch + container.smallCard + Kirigami.Units.gridUnit
-        width: Math.min(parent.width - 4 * Kirigami.Units.gridUnit, 1400)
-        height: dash.y - Kirigami.Units.largeSpacing - below
-        x: (parent.width - width) / 2
-        y: below + (1 - appsVal) * height / 2
-        opacity: (2 * appsVal - 1) * (1 - searchVal)
-        visible: opacity > 0
-        source: "AppGrid.qml"
-
-        Connections {
-            target: appGrid.item
-            function onLaunched() { effect.deactivate(); }
-        }
-        Timer {
-            running: true
-            interval: 600
-            onTriggered: appGrid.prepared = true
-        }
-    }
-
     // qdrnt
     Dash {
         id: dash
         readonly property real margin: Kirigami.Units.gridUnit * 0.75
         maximumWidth: parent.width - 2 * Kirigami.Units.gridUnit
-        appsShown: qdrntOverview.apps
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - (height + margin) * Math.min(1, overviewVertical)
         opacity: 2 * overviewVal - 1
         onDone: effect.deactivate()
-        onAppsToggled: qdrntOverview.showApps(!qdrntOverview.apps)
     }
 
     Repeater {
@@ -915,9 +908,9 @@ FocusScope {
             z: model.window.stackingOrder
             width: model.window.width
             height: model.window.height
-            // qdrnt: a panel at the top stays, others are gone halfway
+            // qdrnt: a panel at the top stays in the overview, others are gone halfway
             readonly property bool stays: y <= 0 && width > height && height < container.height / 4
-            opacity: stays ? 1 : 1 - 2 * overviewVal
+            opacity: 1 - 2 * (gridVal + (stays ? 0 : overviewVal))
             Binding {
                 target: container
                 property: "topPanel"

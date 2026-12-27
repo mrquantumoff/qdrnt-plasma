@@ -11,15 +11,11 @@
 #include <KConfigGroup>
 #include <KIO/ApplicationLauncherJob>
 #include <KService>
-#include <KSycoca>
 
-#include <QCollator>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QSet>
 #include <QUrl>
-
-#include <algorithm>
 
 namespace Qdrnt
 {
@@ -54,62 +50,11 @@ static KService::Ptr launcher(const QString &entry)
 Apps::Apps()
 {
     KWin::effects->qmlEngine()->rootContext()->setContextProperty(contextName(), this);
-    connect(KSycoca::self(), &KSycoca::databaseChanged, this, [this] {
-        m_all.reset();
-        Q_EMIT changed();
-    });
 }
 
 Apps::~Apps()
 {
     KWin::effects->qmlEngine()->rootContext()->setContextProperty(contextName(), nullptr);
-}
-
-QVariantList Apps::all()
-{
-    if (!m_all) {
-        KService::List services = KApplicationTrader::query([](const KService::Ptr &service) {
-            return !service->noDisplay();
-        });
-        QCollator byName;
-        byName.setCaseSensitivity(Qt::CaseInsensitive);
-        std::ranges::sort(services, [&byName](const KService::Ptr &a, const KService::Ptr &b) {
-            return byName.compare(a->name(), b->name()) < 0;
-        });
-        m_all.emplace();
-        for (const KService::Ptr &service : std::as_const(services)) {
-            m_all->append(describe(service));
-        }
-    }
-    return *m_all;
-}
-
-QString Apps::launcherIcon() const
-{
-    const KConfig plasma(QStringLiteral("plasma-org.kde.plasma.desktop-appletsrc"), KConfig::SimpleConfig);
-    const KConfigGroup containments(&plasma, QStringLiteral("Containments"));
-    QString icon;
-    for (const QString &containment : containments.groupList()) {
-        const KConfigGroup applets = containments.group(containment).group(QStringLiteral("Applets"));
-        QString own;
-        bool isDock = false;
-        for (const QString &name : applets.groupList()) {
-            const KConfigGroup applet = applets.group(name);
-            const QString plugin = applet.readEntry("plugin");
-            if (plugin == QLatin1String("org.kde.plasma.icontasks") || plugin == QLatin1String("org.kde.plasma.taskmanager")) {
-                isDock = true;
-            } else if (plugin == QLatin1String("org.kde.plasma.kickoff") || plugin == QLatin1String("org.kde.plasma.kicker") || plugin == QLatin1String("org.kde.plasma.kickerdash")) {
-                own = applet.group(QStringLiteral("Configuration")).group(QStringLiteral("General")).readEntry("icon", QStringLiteral("start-here-kde-symbolic"));
-            }
-        }
-        if (!own.isEmpty() && isDock) {
-            return own;
-        }
-        if (icon.isEmpty()) {
-            icon = own;
-        }
-    }
-    return icon;
 }
 
 QVariantList Apps::pinned() const
