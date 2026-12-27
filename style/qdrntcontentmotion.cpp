@@ -516,11 +516,12 @@ ContentMotion::ContentMotion(QObject *parent)
 
 void ContentMotion::setSpeed(qreal factor)
 {
+    const bool changed = factor != _mover->speed();
     _mover->setSpeed(factor);
-    if (factor <= 0) {
-        return;
-    }
     if (!_started) {
+        if (factor <= 0) {
+            return;
+        }
         _started = true;
         // the effects of the compositor are not an application's views
         if (qApp->inherits("KWin::Application")) {
@@ -533,7 +534,7 @@ void ContentMotion::setSpeed(qreal factor)
                 watch(quick);
             }
         }
-    } else {
+    } else if (changed) {
         // Behaviors and page rows were given a time
         for (const auto window : std::as_const(_windows)) {
             scan(window->contentItem());
@@ -649,9 +650,11 @@ void ContentMotion::consider(QQuickItem *item)
     item->setProperty(adoptedProperty, true);
     // not while a frame is put together
     QMetaObject::invokeMethod(
-        item,
-        [this, item, kind] {
-            adopt(item, kind);
+        this,
+        [this, item = QPointer(item), kind] {
+            if (item) {
+                adopt(item, kind);
+            }
         },
         Qt::QueuedConnection);
 }
