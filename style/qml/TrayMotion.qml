@@ -4,6 +4,8 @@
 
 import QtQuick
 import org.kde.kirigami as Kirigami
+import org.kde.ksvg as KSvg
+import org.kde.plasma.extras as PlasmaExtras
 
 // The system tray's popup. Its StackView changes from one applet to another, see StackMotion.
 // But the grid of icons is beside it, and the title and the back button are above both:
@@ -26,6 +28,104 @@ Item {
 
     parent: column.parent
     anchors.fill: parent
+
+    // What the popup looked like before a change. By the time a change is known Plasma has undone
+    // some of it: the grid has no selection, the back button is not hovered, and the buttons of an
+    // applet are gone. So this is kept as plain values, and never as the items.
+    property var buttons: []
+    property var selection: null
+    property bool backHovered: false
+
+    // the buttons at the end of the heading, by their place from that end
+    function look(): var {
+        const found = [];
+        for (const button of heading.children) {
+            if (button === backButton || button === title || !button.visible || !button.icon) {
+                continue;
+            }
+            let icon = button.icon.name;
+            if (button.qAction) {
+                icon = button.qAction.icon.name;
+            } else if (button.singleAction && !button.showAsMenu) {
+                icon = button.singleAction.icon.name;
+            }
+            found.push({
+                key: icon + " " + Math.round(mirrored ? button.x : heading.width - button.x),
+                icon: icon,
+                x: button.x + button.width / 2 - (mirrored ? 0 : heading.width),
+                y: button.y + button.height / 2,
+                button: button
+            });
+        }
+        return found;
+    }
+    readonly property bool mirrored: Application.layoutDirection === Qt.RightToLeft
+
+    function compareButtons(): void {
+        // they have their places only after this
+        heading.ensurePolished();
+        const now = look();
+        if (shown) {
+            for (const old of buttons) {
+                if (!now.some(it => it.key === old.key)) {
+                    const place = heading.mapToItem(root, old.x + (mirrored ? 0 : heading.width), old.y);
+                    const icon = oldIcon.createObject(root, {source: old.icon});
+                    icon.x = Math.round(place.x - icon.width / 2);
+                    icon.y = Math.round(place.y - icon.height / 2);
+                    mover.exit(icon, Qt.point(0, 0));
+                }
+            }
+            for (const it of now) {
+                if (!buttons.some(old => old.key === it.key)) {
+                    mover.enter(it.button, Qt.point(0, 0));
+                }
+            }
+        }
+        buttons = now.map(it => ({key: it.key, icon: it.icon, x: it.x, y: it.y}));
+    }
+    Component {
+        id: oldIcon
+
+        Kirigami.Icon {
+            id: icon
+
+            width: Kirigami.Units.iconSizes.smallMedium
+            height: width
+
+            readonly property Timer gone: Timer {
+                interval: root.mover.leaveTime
+                running: true
+                onTriggered: icon.destroy()
+            }
+        }
+    }
+    Connections {
+        target: root.heading
+        function onVisibleChildrenChanged(): void {
+            Qt.callLater(root.compareButtons);
+        }
+        function onWidthChanged(): void {
+            Qt.callLater(root.compareButtons);
+        }
+    }
+
+    readonly property GridView icons: grid.layout ?? null
+    function lookAtSelection(): void {
+        const it = icons?.currentItem;
+        selection = it ? Qt.rect(it.x, it.y, it.width, it.height) : null;
+    }
+    Connections {
+        target: root.icons
+        function onCurrentItemChanged(): void {
+            Qt.callLater(root.lookAtSelection);
+        }
+    }
+    Connections {
+        target: root.backButton
+        function onHoveredChanged(): void {
+            Qt.callLater(() => root.backHovered = root.backButton.hovered);
+        }
+    }
 
     // what Plasma has hidden already, on its way out
     component Ghost: ShaderEffectSource {
@@ -58,6 +158,29 @@ Item {
         anchors.fill: parent
         clip: true
 
+        PlasmaExtras.Highlight {
+            id: oldSelection
+
+            visible: false
+            hovered: true
+
+            function leave(way: int): void {
+                if (root.selection) {
+                    const place = root.icons.contentItem.mapToItem(parent, root.selection.x, root.selection.y);
+                    x = place.x;
+                    y = place.y;
+                    width = root.selection.width;
+                    height = root.selection.height;
+                    visible = true;
+                    root.mover.exit(oldSelection, Qt.point(way, 0));
+                    gone.restart();
+                }
+            }
+            readonly property Timer gone: Timer {
+                interval: root.mover.leaveTime
+                onTriggered: oldSelection.visible = false
+            }
+        }
         Ghost {
             id: oldGrid
             of: root.grid
@@ -107,6 +230,17 @@ Item {
         }
     }
 
+    KSvg.FrameSvgItem {
+        id: oldBackHover
+
+        visible: false
+        imagePath: "widgets/button"
+        prefix: ["toolbutton-hover", "normal"]
+        x: oldBackButton.x
+        y: oldBackButton.y
+        width: oldBackButton.width
+        height: oldBackButton.height
+    }
     Ghost {
         id: oldBackButton
         of: root.backButton
@@ -137,6 +271,7 @@ Item {
             if (root.grid.visible) {
                 root.mover.enter(root.grid, Qt.point(-root.travel, 0));
             } else {
+                oldSelection.leave(-root.travel);
                 oldGrid.leave(-root.travel);
             }
         }
@@ -149,12 +284,17 @@ Item {
                 root.mover.enter(root.backButton, Qt.point(0, 0));
             } else {
                 oldBackButton.leave(0);
+                oldBackHover.visible = root.backHovered;
+                if (oldBackHover.visible) {
+                    root.mover.exit(oldBackHover, Qt.point(0, 0));
+                }
             }
         }
     }
     Connections {
         target: root.title
         function onTextChanged(): void {
+            Qt.callLater(root.compareButtons);
             if (!root.shown) {
                 oldTitle.of = root.title.text;
                 return;
@@ -175,5 +315,7 @@ Item {
     Component.onCompleted: {
         oldTitle.of = title.text;
         applet = view.currentItem;
+        compareButtons();
+        lookAtSelection();
     }
 }
