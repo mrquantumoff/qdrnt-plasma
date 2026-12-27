@@ -15,7 +15,6 @@ set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(QT_NO_CREATE_VERSIONLESS_TARGETS ON)
-set(QT_NO_CREATE_VERSIONLESS_FUNCTIONS ON)
 
 option(BUILD_TESTING "Build the testing tree." OFF)
 option(BUILD_WITH_QTQUICK "Build with Qt Quick features enabled" ON)
@@ -47,6 +46,9 @@ add_subdirectory(style)
 if(WITH_DECORATIONS)
     find_package(KDecoration3 REQUIRED)
     add_subdirectory(decoration)
+endif()
+if(BUILD_WITH_QTQUICK)
+    add_subdirectory(kwin-settings)
 endif()
 
 # ---- everything that is not compiled: adapter, Plasma style, global theme
