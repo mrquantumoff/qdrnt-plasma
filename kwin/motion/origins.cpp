@@ -141,7 +141,9 @@ std::optional<RectF> Origins::pressed(std::chrono::milliseconds within)
 
 std::optional<RectF> Origins::find(EffectWindow *w)
 {
-    if (m_popups.value(w->surface()) || (w->isX11Client() && w->isPopupWindow())) {
+    // KWin's own windows, such as a window's menu and the task switcher, belong to no client
+    const bool ofClient = w->isWaylandClient() || w->isX11Client();
+    if (m_popups.value(w->surface()) || (!w->isWaylandClient() && w->isPopupWindow())) {
         // a menu's own anchor is exact, a tooltip's is the pointer
         if (!w->window()->hasPopupGrab()) {
             if (const auto rect = told(w)) {
@@ -189,7 +191,7 @@ std::optional<RectF> Origins::find(EffectWindow *w)
         return panel ? std::optional(buttonAt(panel, edge)) : std::nullopt;
     }
     // a program started from the panel, which may take its time
-    if (w->isNormalWindow() && !w->isModal() && !w->transientFor()) {
+    if (ofClient && w->isNormalWindow() && !w->isModal() && !w->transientFor()) {
         return pressed(5s);
     }
     return {};

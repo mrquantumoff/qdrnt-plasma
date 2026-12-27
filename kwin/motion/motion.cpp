@@ -167,6 +167,12 @@ static bool isEdgeSurface(const EffectWindow *w)
     return w->isDock() || (w->isInputMethod() && !effects->isInputPanelOverlay());
 }
 
+//* KWin crashes when a closed window of its own is asked for its grab
+static bool hasGrab(const EffectWindow *w)
+{
+    return w->isWaylandClient() ? w->window()->hasPopupGrab() : !w->isX11Client() && w->isPopupWindow();
+}
+
 static bool isTopLevel(const EffectWindow *w)
 {
     return w->isNormalWindow() && !w->isPopupWindow();
@@ -224,7 +230,7 @@ static RectF startOf(const EffectWindow *w, const RectF &origin)
     const bool atLeft = std::abs(home.left() - origin.center().x()) <= std::abs(home.right() - origin.center().x());
     const bool atTop = std::abs(home.top() - origin.center().y()) <= std::abs(home.bottom() - origin.center().y());
 
-    if (origin.width() < 4 || (beside > along && w->window()->hasPopupGrab())) {
+    if (origin.width() < 4 || (beside > along && hasGrab(w))) {
         // a context menu or a submenu: from its corner
         const QSizeF size = copy(MenuWidth);
         return RectF(QPointF(atLeft ? home.left() : home.right() - size.width(), atTop ? home.top() : home.bottom() - size.height()), size);
@@ -748,7 +754,7 @@ void MotionEffect::apply(EffectWindow *w, int, WindowPaintData &data, WindowQuad
         pinY = std::clamp(pin.y() / frame.height(), 0.0, 1.0);
     }
     const double shadow = std::min(1.0, std::sqrt(sx * sy));
-    const double corner = w->isTooltip() || (w->isPopupWindow() && !w->window()->hasPopupGrab()) ? ToolTipCorner : Corner;
+    const double corner = w->isTooltip() || (w->isPopupWindow() && !hasGrab(w)) ? ToolTipCorner : Corner;
     const Cuts x = cut(frame.left() - all.left(), frame.width(), all.right() - frame.right(), sx, shadow, visibleX, pinX, corner);
     const Cuts y = cut(frame.top() - all.top(), frame.height(), all.bottom() - frame.bottom(), sy, shadow, visibleY, pinY, corner);
     quads.clear();
