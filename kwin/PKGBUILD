@@ -1,0 +1,27 @@
+# The KWin effects: makepkg -si in this directory. KWin only loads effects built
+# for exactly its version, so build them again after every KWin update. qdrnt-plasma
+# ships this directory as /usr/share/qdrnt/kwin-effects, and qdrnt-settings
+# rebuilds from there on its own.
+pkgname=kwin-effects-qdrnt
+_release=0.6.0 # qdrnt-plasma's version, written here when it is packaged
+_kwin="$(sed -n 's/^#define KWIN_PLUGIN_VERSION_STRING "\(.*\)"/\1/p' /usr/include/kwin/config-kwin.h)"
+pkgver="$_release+kwin$_kwin"
+pkgrel=1
+pkgdesc="Veil, motion and touchpad gestures of the qdrnt Glass theme, for KWin"
+arch=(x86_64)
+license=(GPL-3.0-or-later GPL-2.0-or-later)
+# No version for kwin: it would block every KWin update until this is rebuilt.
+# KWin ignores effects of another version.
+depends=(kwin kconfig kcoreaddons kdecoration qt6-base qt6-declarative)
+makedepends=(cmake extra-cmake-modules ninja vulkan-headers)
+
+build() {
+  cmake -B build -S "$startdir" -G Ninja \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=Release
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}
