@@ -97,7 +97,9 @@ void main()
         vec4 now = pixel(sampler, nowFrame.xy + min(px, nowFrame.zw - 1.0));
         vec4 old = pixel(before, beforeFrame.xy + px);
         result = mix(now, mix(old, now, fade * covers(px, nowFrame.zw, nowRadii)), covers(px, beforeFrame.zw, beforeRadii));
-        result *= covers(px, box, nowRadii);
+        // the shadow goes on around the corners, at the same distance from the edges
+        vec2 near = mix(px, nowFrame.zw - (box - px), step(box * 0.5, px));
+        result = mix(pixel(sampler, nowFrame.xy + near), result, covers(px, box, nowRadii));
     } else {
         result = texture(sampler, texcoord0);
     }
