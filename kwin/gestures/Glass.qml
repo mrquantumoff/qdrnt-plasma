@@ -12,11 +12,15 @@ Frost {
 
     // where the window has glass, in its own coordinates; null if nowhere
     property var glass: null
+    // the radius of the window's corners, and in the thumbnail
+    property real ownCorner: 0
+    readonly property real corner: ownCorner * zoom
     // a thumbnail keeps the proportions of the window, in the middle of its item
     readonly property real zoom: Math.min(parent.width / Math.max(1, client.width), parent.height / Math.max(1, client.height))
 
     function update() {
         glass = qdrntOverview?.glass(client) ?? null;
+        ownCorner = qdrntOverview?.corner(client) ?? 0;
     }
 
     radius: glass ? Math.min(glass.radius * zoom, width / 2, height / 2) : 0

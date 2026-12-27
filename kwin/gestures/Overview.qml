@@ -757,10 +757,23 @@ FocusScope {
                             look: container.look
                         }
 
+                        // the outline of the window under the pointer or the keys, with the window's corners
+                        readonly property Rectangle outline: Array.from(contentItem.children[0].children).find(item => item instanceof Rectangle) ?? null
+                        readonly property Binding outlineRadius: Binding {
+                            target: heapDelegate.outline
+                            property: "radius"
+                            value: heapDelegate.glass.corner + 3
+                        }
+
                         // for the veil
                         readonly property bool opens: mainBackground.current
                         onOpensChanged: qdrntOverview?.draws(window, contentItem, opens)
-                        Component.onCompleted: qdrntOverview?.draws(window, contentItem, opens)
+                        Component.onCompleted: {
+                            qdrntOverview?.draws(window, contentItem, opens);
+                            if (outline) {
+                                outline.border.width = 3;
+                            }
+                        }
                         Component.onDestruction: qdrntOverview?.draws(window, contentItem, false)
 
                         // the cell has just placed it, with its one factor for both axes

@@ -207,6 +207,20 @@ static double cornerRadius(const KWin::RegionF &region)
     return top;
 }
 
+double Overview::corner(KWin::Window *window) const
+{
+    if (!window) {
+        return 0;
+    }
+    if (const KWin::BorderRadius corners = window->borderRadius(); !corners.isNull()) {
+        return corners.bottomLeft();
+    }
+    if (window->isFullScreen() || window->maximizeMode() == KWin::MaximizeFull) {
+        return 0;
+    }
+    return blurSettings().readEntry("CornerRadius", 0.0);
+}
+
 QVariant Overview::glass(KWin::Window *window) const
 {
     if (!window || !window->windowItem()) {
@@ -228,10 +242,8 @@ QVariant Overview::glass(KWin::Window *window) const
         }
         rect = region.boundingRect();
         radius = cornerRadius(region);
-    } else if (const KWin::BorderRadius corners = window->borderRadius(); !corners.isNull()) {
-        radius = corners.bottomLeft();
-    } else if (!window->isFullScreen() && window->maximizeMode() != KWin::MaximizeFull) {
-        radius = blurSettings().readEntry("CornerRadius", 0.0);
+    } else {
+        radius = corner(window);
     }
     return QVariantMap{{QStringLiteral("rect"), rect}, {QStringLiteral("radius"), radius}};
 }

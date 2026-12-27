@@ -62,6 +62,8 @@ public:
      * the radius of the corners. Null if it has no blur.
      */
     Q_INVOKABLE QVariant glass(KWin::Window *window) const;
+    //* the radius of the corners of @p window
+    Q_INVOKABLE double corner(KWin::Window *window) const;
     //* the settings of the blur effect
     Q_INVOKABLE QVariantMap look() const;
 
