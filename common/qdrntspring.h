@@ -4,63 +4,54 @@
 
 #pragma once
 
-#include <QEasingCurve>
-
 #include <cmath>
 
-namespace Qdrnt
+//* the motion of everything inside a window; docs/motion.md explains the numbers
+namespace Qdrnt::Spring
 {
-//* damped springs as easing curves
-/**
-A spring released at 0 and pulled to 1. The curve covers the time until the
-spring is within 0.1 % of rest, so the animation's duration is its settling time.
-Values pass 1 on the way: use them for geometry as they are, clamp them for
-colours and opacity.
-*/
-namespace Spring
-{
-//* settling times in ms, at an animation speed factor of 1
-static constexpr int Duration = 320;
-static constexpr int PopDuration = 450;
+//* times in ms, at an animation speed factor of 1. A spring's is the time to 99 % of the way
+inline constexpr double Move = 240;
+inline constexpr double Leave = 160;
+//* linear fades of colour and opacity
+inline constexpr double Fade = 120;
+inline constexpr double Press = 50;
 
-template<int DampingPercent>
-qreal curve(qreal t)
+//* where both axes change, the vertical one leads and takes this share of the time
+inline constexpr double Lead = 0.6;
+
+//* what is around an item that leaves waits this long, in ms, before it closes the gap
+inline constexpr double GapDelay = 90;
+inline constexpr double LeaveScale = 0.94;
+
+//* s(t) = 1 - (1 + x)·e^-x is 0.99 at this x
+inline constexpr double Settled = 6.638;
+//* an animation with an end runs this many times longer, to 99.9 %
+inline constexpr double Span = 1.39;
+
+//* how far a spring that starts at rest is after `t` of its time
+inline double progress(double t)
 {
-    if (t <= 0.0) {
-        return 0.0;
+    return t <= 0 ? 0 : 1 - (1 + Settled * t) * std::exp(-Settled * t);
+}
+
+//* one coordinate on a critically damped spring, solved exactly, so any time step is stable
+struct Motion {
+    double offset = 0; // from the target
+    double speed = 0; // per ms
+
+    //* `time` is the spring's, to 99 %
+    void advance(double ms, double time)
+    {
+        const double omega = Settled / time;
+        const double b = speed + omega * offset;
+        const double decay = std::exp(-omega * ms);
+        offset = (offset + b * ms) * decay;
+        speed = b * decay - omega * offset;
     }
-    if (t >= 1.0) {
-        return 1.0;
+
+    bool resting(double tolerance) const
+    {
+        return std::abs(offset) < tolerance && std::abs(speed) * 10 < tolerance;
     }
-    constexpr qreal zeta = DampingPercent / 100.0;
-    constexpr qreal decay = 6.9; // ln(1000)
-    const qreal damped = decay / zeta * std::sqrt(1.0 - zeta * zeta);
-    return 1.0 - std::exp(-decay * t) * (std::cos(damped * t) + decay / damped * std::sin(damped * t));
-}
-
-inline QEasingCurve easing(QEasingCurve::EasingFunction function)
-{
-    QEasingCurve out;
-    out.setCustomType(function);
-    return out;
-}
-
-//* 1 % overshoot: things that travel between two places
-inline QEasingCurve glide()
-{
-    return easing(curve<82>);
-}
-
-//* 5 % overshoot: hover, focus, press
-inline QEasingCurve snappy()
-{
-    return easing(curve<70>);
-}
-
-//* 16 % overshoot: small marks that pop in
-inline QEasingCurve pop()
-{
-    return easing(curve<50>);
-}
-}
+};
 }

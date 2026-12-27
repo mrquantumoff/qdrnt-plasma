@@ -44,7 +44,7 @@ public:
         return isAnimated(object, mode) ? std::clamp(data(object, mode).data()->opacity(), 0.0, 1.0) : AnimationData::OpacityInvalid;
     }
 
-    //* qdrnt: how far the widget is into a state, 0 to 1 and a little past either end while the spring swings
+    //* qdrnt: how far the widget is into a state, 0 to 1
     qreal progress(const void *object, AnimationMode mode, bool state)
     {
         return isAnimated(object, mode) ? data(object, mode).data()->opacity() : (state ? 1.0 : 0.0);
@@ -118,6 +118,7 @@ public:
         _focusData.setEnabled(value);
         _enableData.setEnabled(value);
         _pressedData.setEnabled(value);
+        _sizeData.setEnabled(value);
     }
 
     //* duration
@@ -127,7 +128,8 @@ public:
         _hoverData.setDuration(value);
         _focusData.setDuration(value);
         _enableData.setDuration(value);
-        _pressedData.setDuration(value * Spring::PopDuration / Spring::Duration);
+        _pressedData.setDuration(value);
+        _sizeData.setDuration(sizeDuration());
     }
 
 public Q_SLOTS:
@@ -151,6 +153,9 @@ public Q_SLOTS:
         if (_pressedData.unregisterWidget(object)) {
             found = true;
         }
+        if (_sizeData.unregisterWidget(object)) {
+            found = true;
+        }
         return found;
     }
 
@@ -163,11 +168,18 @@ protected:
     DataMap<WidgetStateData> &dataMap(AnimationMode);
 
 private:
+    //* qdrnt: of the springs; duration() is that of a fade
+    int sizeDuration() const
+    {
+        return duration() / Spring::Fade * Spring::Move * Spring::Span;
+    }
+
     //* maps
     DataMap<WidgetStateData> _hoverData;
     DataMap<WidgetStateData> _focusData;
     DataMap<WidgetStateData> _enableData;
     DataMap<WidgetStateData> _pressedData;
+    DataMap<WidgetStateData> _sizeData;
 };
 
 }

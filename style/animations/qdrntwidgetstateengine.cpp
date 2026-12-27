@@ -26,9 +26,12 @@ bool WidgetStateEngine::registerWidget(QObject *target, AnimationModes modes)
         _enableData.insert(target, new EnableData(this, target, duration()), enabled());
     }
     if (modes & AnimationPressed && !_pressedData.contains(target)) {
-        auto data = new WidgetStateData(this, target, duration() * Spring::PopDuration / Spring::Duration);
-        data->animation().data()->setEasingCurve(Spring::pop());
+        auto data = new PressData(this, target, duration());
+        data->setDuration(duration());
         _pressedData.insert(target, data, enabled());
+    }
+    if (modes & AnimationSize && !_sizeData.contains(target)) {
+        _sizeData.insert(target, new WidgetStateData(this, target, new SpringAnimation(sizeDuration(), nullptr)), enabled());
     }
 
     // connect destruction signal
@@ -63,6 +66,8 @@ DataMap<WidgetStateData>::Value WidgetStateEngine::data(const void *object, Anim
         return _enableData.find(object).data();
     case AnimationPressed:
         return _pressedData.find(object).data();
+    case AnimationSize:
+        return _sizeData.find(object).data();
     default:
         return DataMap<WidgetStateData>::Value();
     }
@@ -81,6 +86,8 @@ DataMap<WidgetStateData> &WidgetStateEngine::dataMap(AnimationMode mode)
         return _enableData;
     case AnimationPressed:
         return _pressedData;
+    case AnimationSize:
+        return _sizeData;
     }
 }
 

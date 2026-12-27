@@ -7,7 +7,6 @@
 #pragma once
 
 #include "qdrntgenericdata.h"
-#include "qdrntspring.h"
 
 namespace Qdrnt
 {
@@ -23,7 +22,14 @@ public:
         , _initialized(false)
         , _state(state)
     {
-        animation().data()->setEasingCurve(Spring::snappy());
+    }
+
+    //* qdrnt: with an animation of its own
+    WidgetStateData(QObject *parent, QObject *target, Animation *animation)
+        : GenericData(parent, target, animation)
+        , _initialized(false)
+        , _state(false)
+    {
     }
 
     //* destructor
@@ -40,6 +46,25 @@ public:
 private:
     bool _initialized;
     bool _state;
+};
+
+//* qdrnt: a press shows at once, and goes like any other fade
+class PressData : public WidgetStateData
+{
+    Q_OBJECT
+
+public:
+    using WidgetStateData::WidgetStateData;
+
+    void setDuration(int duration) override
+    {
+        _duration = duration;
+    }
+
+    bool updateState(bool value) override;
+
+private:
+    int _duration = 0;
 };
 
 }

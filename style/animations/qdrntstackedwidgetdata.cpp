@@ -1,116 +1,159 @@
-//////////////////////////////////////////////////////////////////////////////
-// qdrntstackedwidgetdata.cpp
-// data container for QStackedWidget transition
-// -------------------
-//
-// SPDX-FileCopyrightText: 2009 Hugo Pereira Da Costa <hugo.pereira@free.fr>
-//
-// SPDX-License-Identifier: MIT
-//////////////////////////////////////////////////////////////////////////////
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 
 #include "qdrntstackedwidgetdata.h"
 
+#include <QPainter>
+#include <QStackedLayout>
+#include <private/qwidget_p.h>
+
 namespace Qdrnt
 {
-//______________________________________________________
+class StackedWidgetData::Effect : public QGraphicsEffect
+{
+public:
+    explicit Effect(StackedWidgetData *data)
+        : QGraphicsEffect()
+        , _data(data)
+    {
+    }
+
+protected:
+    void draw(QPainter *painter) override
+    {
+        const QPixmap page = sourcePixmap(Qt::LogicalCoordinates, nullptr, NoPad);
+        painter->save();
+        painter->setClipRect(sourceBoundingRect(), Qt::IntersectClip);
+        _data->paint(painter, page);
+        painter->restore();
+    }
+
+private:
+    StackedWidgetData *_data;
+};
+
 StackedWidgetData::StackedWidgetData(QObject *parent, QStackedWidget *target, int duration)
-    : TransitionData(parent, target, duration)
-    , _target(target)
-    , _index(target->currentIndex())
+    : AnimationData(parent, target)
+    , _clock(nullptr, [this](qreal ms) {
+        _change.advance(ms);
+        if (!_effect || _change.isDone()) {
+            finish();
+        } else {
+            _effect->update();
+        }
+    })
+    , _duration(duration)
+    , _page(target->currentWidget())
 {
-    // configure transition
-    connect(_target.data(), &QObject::destroyed, this, &StackedWidgetData::targetDestroyed);
-    connect(_target.data(), SIGNAL(currentChanged(int)), SLOT(animate()));
-
-    // disable focus
-    transition().data()->setAttribute(Qt::WA_NoMousePropagation, true);
-    transition().data()->setFlag(TransitionWidget::PaintOnWidget, true);
-
-    setMaxRenderTime(50);
+    connect(target, &QStackedWidget::currentChanged, this, &StackedWidgetData::changePage);
 }
 
-//___________________________________________________________________
-bool StackedWidgetData::initializeAnimation()
+StackedWidgetData::~StackedWidgetData()
 {
-    // check enability
-    if (!(_target && _target.data()->isVisible())) {
-        return false;
+    finish();
+}
+
+bool StackedWidgetData::isDrawable(const QWidget *widget)
+{
+    const auto children = widget->findChildren<QWidget *>();
+    return !widget->graphicsEffect() && std::ranges::none_of(children, [](const QWidget *child) {
+        return child->graphicsEffect() || child->testAttribute(Qt::WA_NativeWindow) || child->testAttribute(Qt::WA_PaintOnScreen) || child->inherits("QOpenGLWidget")
+            || child->inherits("QQuickWidget") || child->inherits("QWindowContainer");
+    });
+}
+
+void StackedWidgetData::setSeeThrough(QWidget *widget, bool on)
+{
+    const auto children = widget->findChildren<QWidget *>();
+    for (auto child : children) {
+        if (on) {
+            QWidgetPrivate::get(child)->setOpaque(false);
+        } else {
+            QWidgetPrivate::get(child)->updateIsOpaque();
+        }
+    }
+}
+
+QPixmap StackedWidgetData::picture(QWidget *widget)
+{
+    const qreal ratio = widget->devicePixelRatio();
+    QPixmap out((QSizeF(widget->size()) * ratio).toSize());
+    out.setDevicePixelRatio(ratio);
+    out.fill(Qt::transparent);
+    widget->render(&out, QPoint(), QRegion(), QWidget::DrawChildren);
+    return out;
+}
+
+void StackedWidgetData::changePage()
+{
+    const auto stack = static_cast<QStackedWidget *>(target().data());
+    const auto page = stack->currentWidget();
+    const auto old = _page.data();
+    if (page == old) {
+        return;
+    }
+    const bool running = _effect;
+    const bool back = running && page == _oldPage;
+    const int from = old ? stack->indexOf(old) : -1;
+    const auto layout = qobject_cast<const QStackedLayout *>(stack->layout());
+
+    if (!enabled() || _duration <= 0 || !stack->isVisible() || !page || from < 0 || !isDrawable(page) || !(running || isDrawable(old))
+        || (layout && layout->stackingMode() == QStackedLayout::StackAll)) {
+        finish();
+        _page = page;
+        return;
     }
 
-    // check index
-    if (_target.data()->currentIndex() == _index) {
-        return false;
-    }
-
-    // do not animate if either index or currentIndex is not valid
-    // but update _index nonetheless
-    if (_target.data()->currentIndex() < 0 || _index < 0) {
-        _index = _target.data()->currentIndex();
-        return false;
-    }
-
-    // get old widget (matching _index) and initialize transition
-    if (QWidget *widget = _target.data()->widget(_index)) {
-        transition().data()->setOpacity(0);
-        startClock();
-        transition().data()->setGeometry(widget->geometry());
-        transition().data()->setStartPixmap(transition().data()->grab(widget));
-
-        _index = _target.data()->currentIndex();
-        return !slow();
-
+    setEffect(false);
+    QPixmap leaving = picture(old);
+    if (back) {
+        _change.turnBack();
     } else {
-        _index = _target.data()->currentIndex();
-        return false;
+        if (running) {
+            // both pages of the change that is not over go on together
+            QPixmap both(leaving.size());
+            both.setDevicePixelRatio(leaving.devicePixelRatio());
+            both.fill(Qt::transparent);
+            QPainter painter(&both);
+            paint(&painter, leaving);
+            leaving = both;
+        }
+        _change.begin((stack->currentIndex() > from) == (stack->layoutDirection() == Qt::LeftToRight) ? 1 : -1);
     }
+    _old = leaving;
+    _oldPage = back || !running ? old : nullptr;
+    _page = page;
+    setEffect(true);
+    _clock.start(stack, _duration / Spring::Move);
 }
 
-//___________________________________________________________________
-bool StackedWidgetData::animate()
+void StackedWidgetData::paint(QPainter *painter, const QPixmap &page) const
 {
-    // check enability
-    if (!enabled()) {
-        return false;
-    }
-
-    // initialize animation
-    if (!initializeAnimation()) {
-        return false;
-    }
-
-    // show transition widget
-    transition().data()->show();
-    transition().data()->raise();
-    transition().data()->animate();
-    return true;
+    painter->setOpacity(_change.oldOpacity());
+    painter->drawPixmap(QPointF(_change.oldPosition(), 0), _old);
+    painter->setOpacity(_change.newOpacity());
+    painter->drawPixmap(QPointF(_change.newPosition(), 0), page);
 }
 
-//___________________________________________________________________
-void StackedWidgetData::finishAnimation()
+void StackedWidgetData::setEffect(bool on)
 {
-    // disable updates on currentWidget
-    if (_target && _target.data()->currentWidget()) {
-        _target.data()->currentWidget()->setUpdatesEnabled(false);
+    if (on) {
+        _effect = new Effect(this);
+        _page->setGraphicsEffect(_effect);
+        setSeeThrough(_page, true);
+    } else if (_effect) {
+        _page->setGraphicsEffect(nullptr);
+        setSeeThrough(_page, false);
     }
-
-    // hide transition
-    transition().data()->hide();
-
-    // reenable updates and repaint
-    if (_target && _target.data()->currentWidget()) {
-        _target.data()->currentWidget()->setUpdatesEnabled(true);
-        _target.data()->currentWidget()->repaint();
-    }
-
-    // invalidate start widget
-    transition().data()->resetStartPixmap();
 }
 
-//___________________________________________________________________
-void StackedWidgetData::targetDestroyed()
+void StackedWidgetData::finish()
 {
-    setEnabled(false);
-    _target.clear();
+    _clock.stop();
+    _change.end();
+    setEffect(false);
+    _old = QPixmap();
+    _oldPage = nullptr;
 }
-
 }

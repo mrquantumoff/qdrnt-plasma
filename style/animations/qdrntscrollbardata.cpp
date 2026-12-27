@@ -34,7 +34,6 @@ ScrollBarData::ScrollBarData(QObject *parent, QObject *target, int duration)
     setupAnimation(addLineAnimation(), "addLineOpacity");
     setupAnimation(subLineAnimation(), "subLineOpacity");
     setupAnimation(grooveAnimation(), "grooveOpacity");
-    grooveAnimation().data()->setEasingCurve(Spring::snappy());
 }
 
 //______________________________________________

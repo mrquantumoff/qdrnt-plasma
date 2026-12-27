@@ -53,7 +53,10 @@ void Animations::setupEngines()
     AnimationData::setSteps(StyleConfigData::animationSteps());
 
     const bool animationsEnabled(StyleConfigData::animationsEnabled());
-    const int animationsDuration(StyleConfigData::animationsDuration());
+    // qdrnt: Plasma's animation speed is relative to 100
+    const qreal speed = StyleConfigData::animationsDuration() / 100.0;
+    const int fade = Spring::Fade * speed;
+    const int move = Spring::Move * speed;
 
     _widgetEnabilityEngine->setEnabled(animationsEnabled);
     _comboBoxEngine->setEnabled(animationsEnabled);
@@ -61,27 +64,21 @@ void Animations::setupEngines()
     _spinBoxEngine->setEnabled(animationsEnabled);
     _toolBoxEngine->setEnabled(animationsEnabled);
 
-    _spinBoxEngine->setDuration(animationsDuration);
-    _stackedWidgetEngine->setDuration(animationsDuration);
-    _toolBoxEngine->setDuration(animationsDuration);
 
-    // qdrnt: Plasma's animation speed is relative to 100 ms fades; springs need longer to settle
-    const auto springDuration = [animationsDuration](int duration) {
-        return animationsDuration * duration / 100;
-    };
-    for (BaseEngine *engine : std::initializer_list<BaseEngine *>{_widgetEnabilityEngine, _comboBoxEngine, _toolButtonEngine, _slideEngine}) {
-        engine->setDuration(springDuration(Spring::Duration));
+    for (BaseEngine *engine : std::initializer_list<BaseEngine *>{_widgetEnabilityEngine, _comboBoxEngine, _toolButtonEngine, _spinBoxEngine, _toolBoxEngine}) {
+        engine->setDuration(fade);
     }
-    _slideEngine->setEnabled(animationsEnabled);
+    for (BaseEngine *engine : std::initializer_list<BaseEngine *>{_slideEngine}) {
+        engine->setEnabled(animationsEnabled);
+        engine->setDuration(move);
+    }
 
     // registered engines
     for (const BaseEngine::Pointer &engine : std::as_const(_engines)) {
         engine.data()->setEnabled(animationsEnabled);
-        engine.data()->setDuration(animationsDuration);
+        engine.data()->setDuration(fade);
     }
-    _widgetStateEngine->setDuration(springDuration(Spring::Duration));
-    _inputWidgetEngine->setDuration(springDuration(Spring::Duration));
-    _scrollBarEngine->setDuration(springDuration(Spring::Duration));
+    _stackedWidgetEngine->setDuration(move);
 
     // stacked widget transition has an extra flag for animations
     _stackedWidgetEngine->setEnabled(animationsEnabled && StyleConfigData::stackedWidgetTransitionsEnabled());
@@ -115,7 +112,7 @@ void Animations::registerWidget(QObject *widget) const
     if (!elementType.isEmpty()) {
         if (elementType == QLatin1String("checkbox") || elementType == QLatin1String("radiobutton") || elementType == QLatin1String("button")
             || elementType == QLatin1String("toolbutton") || elementType == QLatin1String("combobox") || elementType == QLatin1String("slider")) {
-            _widgetStateEngine->registerWidget(widget, AnimationHover | AnimationFocus | AnimationPressed);
+            _widgetStateEngine->registerWidget(widget, AnimationHover | AnimationFocus | AnimationPressed | AnimationSize);
         }
         return;
     }
@@ -123,10 +120,10 @@ void Animations::registerWidget(QObject *widget) const
     // buttons
     if (auto toolButton = qobject_cast<QToolButton *>(widget)) {
         _toolButtonEngine->registerWidget(toolButton, AnimationHover | AnimationFocus);
-        _widgetStateEngine->registerWidget(toolButton, AnimationHover | AnimationFocus | AnimationPressed);
+        _widgetStateEngine->registerWidget(toolButton, AnimationHover | AnimationFocus | AnimationPressed | AnimationSize);
 
     } else if (qobject_cast<QCheckBox *>(widget) || qobject_cast<QRadioButton *>(widget)) {
-        _widgetStateEngine->registerWidget(widget, AnimationHover | AnimationFocus | AnimationPressed);
+        _widgetStateEngine->registerWidget(widget, AnimationHover | AnimationFocus | AnimationSize);
 
     } else if (auto button = qobject_cast<QAbstractButton *>(widget)) {
         // register to toolbox engine if needed
@@ -134,7 +131,7 @@ void Animations::registerWidget(QObject *widget) const
             _toolBoxEngine->registerWidget(toolBox);
         }
 
-        _widgetStateEngine->registerWidget(button, AnimationHover | AnimationFocus | AnimationPressed);
+        _widgetStateEngine->registerWidget(button, AnimationHover | AnimationFocus | AnimationPressed | AnimationSize);
 
     }
 
@@ -149,7 +146,7 @@ void Animations::registerWidget(QObject *widget) const
     else if (auto scrollBar = qobject_cast<QScrollBar *>(widget)) {
         _scrollBarEngine->registerWidget(scrollBar, AnimationHover | AnimationFocus);
     } else if (auto slider = qobject_cast<QSlider *>(widget)) {
-        _widgetStateEngine->registerWidget(slider, AnimationHover | AnimationFocus | AnimationPressed);
+        _widgetStateEngine->registerWidget(slider, AnimationHover | AnimationFocus | AnimationSize);
     } else if (auto dial = qobject_cast<QDial *>(widget)) {
         _dialEngine->registerWidget(dial, AnimationHover | AnimationFocus);
     }

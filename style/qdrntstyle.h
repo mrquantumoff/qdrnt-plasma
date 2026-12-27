@@ -520,6 +520,10 @@ private:
                             QPalette::ColorGroup group,
                             bool mouseOver,
                             const QAbstractItemView *view) const;
+    //* where one item is selected at a time, the selection travels
+    static bool selectionSlides(const QAbstractItemView *view);
+    //* the selection on its way, below all items
+    void renderPassingSelection(QPainter *painter, const QAbstractItemView *view) const;
 
     //* qdrnt: what a control's animations are kept under: its widget or its Qt Quick item
     const QObject *animationKey(const QStyleOption *option, const QWidget *widget) const;
@@ -588,6 +592,10 @@ private:
     QStyle::ControlElement CE_IconButton;
 
     //@}
+
+    //* motion inside Qt Quick windows, and where popups come from
+    QObject *_contentMotion = nullptr;
+    QObject *_origin = nullptr;
 
     //* running indicators, in plasmashell only
     TaskIndicators *_taskIndicators = nullptr;

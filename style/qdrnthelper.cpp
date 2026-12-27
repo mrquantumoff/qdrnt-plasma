@@ -698,9 +698,9 @@ void Helper::renderButtonFrame(QPainter *painter,
     const bool destructive = stateProperties.value("destructive");
     const bool hasNeutralHighlight = stateProperties.value("hasNeutralHighlight");
 
-    const qreal hover = enabled ? std::clamp(motion.hover, 0.0, 1.0) : 0.0;
-    const qreal press = enabled ? std::clamp(motion.press, 0.0, 1.0) : 0.0;
-    const qreal focus = enabled ? std::max(motion.focus, 0.0) : 0.0;
+    const qreal hover = enabled ? motion.hover : 0.0;
+    const qreal press = enabled ? motion.press : 0.0;
+    const qreal focus = enabled ? motion.focus : 0.0;
 
     // don't render background if flat and not hovered, down, checked, or given visual focus
     if (flat && !checked && !hasNeutralHighlight && hover <= 0 && press <= 0 && focus <= 0) {
@@ -744,14 +744,12 @@ void Helper::renderButtonFrame(QPainter *painter,
     }
 
     QColor ring;
-    qreal ringWidth = 2.0;
     if (focus > 0) {
         ring = alphaColor(focusOutlineColor(palette), focus);
-        ringWidth *= focus;
     } else if (hasNeutralHighlight) {
         ring = neutralText(palette);
     }
-    renderPill(painter, shadowedRect(rect), bg, ring, ringWidth);
+    renderPill(painter, shadowedRect(rect), bg, ring, 2.0);
 }
 
 //______________________________________________________________________________
@@ -869,7 +867,7 @@ void Helper::renderCheckBox(QPainter *painter,
     if (progress > 0) {
         // the accent grows out of the middle, and the mark with it
         painter->save();
-        painter->scale(std::min(progress, 1.08), std::min(progress, 1.08));
+        painter->scale(progress, progress);
         const auto fill = neutralHighlight ? neutralText(palette) : palette.color(QPalette::Highlight);
         painter->setPen(Qt::NoPen);
         painter->setBrush(sunken ? fill.darker(110) : fill);
@@ -916,10 +914,9 @@ void Helper::renderRadioButton(QPainter *painter,
 
     if (progress > 0) {
         const auto fill = neutralHighlight ? neutralText(palette) : palette.color(QPalette::Highlight);
-        const qreal scale = std::min(progress, 1.08);
         painter->setPen(Qt::NoPen);
         painter->setBrush(sunken ? fill.darker(110) : fill);
-        painter->drawEllipse(centre, radius * scale, radius * scale);
+        painter->drawEllipse(centre, radius * progress, radius * progress);
         painter->setBrush(palette.color(QPalette::HighlightedText));
         const qreal dot = radius * 0.4 * progress;
         painter->drawEllipse(centre, dot, dot);
@@ -1027,13 +1024,11 @@ void Helper::renderSliderHandle(QPainter *painter,
                                 const QColor &color,
                                 const QColor &ring,
                                 const QColor &shadow,
-                                qreal hover,
-                                qreal press) const
+                                qreal swell) const
 {
     painter->setRenderHint(QPainter::Antialiasing, true);
 
-    // qdrnt: the knob swells under the pointer and gives when pressed
-    const qreal radius = std::min(rect.width(), rect.height()) / 2 - 2 + hover - 1.5 * press;
+    const qreal radius = std::min(rect.width(), rect.height()) / 2 - 2 + swell;
     const QPointF centre = rect.center();
 
     painter->setPen(Qt::NoPen);

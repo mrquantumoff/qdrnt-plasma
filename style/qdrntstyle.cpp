@@ -22,6 +22,12 @@
 #include "qdrntwindowmanager.h"
 #if QDRNT_HAVE_QTQUICK
 #include "qdrnttaskindicators.h"
+#if __has_include("qdrntcontentmotion.h")
+#include "qdrntcontentmotion.h"
+#endif
+#if __has_include("qdrntorigin.h")
+#include "qdrntorigin.h"
+#endif
 #endif
 
 #include <KColorUtils>
@@ -413,6 +419,7 @@ void Style::polish(QWidget *widget)
     if (auto itemView = qobject_cast<QAbstractItemView *>(widget)) {
         // enable mouse over effects in the viewport of the itemview
         itemView->viewport()->setAttribute(Qt::WA_Hover);
+        addEventFilter(itemView->viewport());
 
         // qdrnt: the frame paints the list's card, which is see-through in a frosted window
         if (itemView->frameShape() == QFrame::StyledPanel && itemView->styleSheet().isEmpty()) {
@@ -591,6 +598,16 @@ void Style::polish(QApplication *application)
     _toolsAreaManager->registerApplication(application);
     _helper->installEventFilter(application);
 #if QDRNT_HAVE_QTQUICK
+#if __has_include("qdrntcontentmotion.h")
+    if (!_contentMotion) {
+        _contentMotion = new ContentMotion(this);
+    }
+#endif
+#if __has_include("qdrntorigin.h")
+    if (!_origin) {
+        _origin = new Origin(this);
+    }
+#endif
     if (!_taskIndicators && QCoreApplication::applicationName() == QLatin1String("plasmashell")) {
         _taskIndicators = new TaskIndicators(this);
         _taskIndicators->setMagnification(StyleConfigData::dockMagnification());
@@ -712,6 +729,7 @@ void Style::unpolish(QWidget *widget)
     }
 
     if (auto itemView = qobject_cast<QAbstractItemView *>(widget)) {
+        itemView->viewport()->removeEventFilter(this);
         if (auto places = dynamic_cast<QdrntPrivate::PlacesItemDelegate *>(itemView->itemDelegateForColumn(0))) {
             itemView->setItemDelegateForColumn(0, nullptr);
             delete places;
@@ -1052,7 +1070,15 @@ int Style::styleHint(StyleHint hint, const QStyleOption *option, const QWidget *
     case SH_Menu_SupportsSections:
         return true;
     case SH_Widget_Animation_Duration:
-        return StyleConfigData::animationsEnabled() ? StyleConfigData::animationsDuration() : 0;
+        if (!StyleConfigData::animationsEnabled()) {
+            return 0;
+        }
+        // qdrnt: Dolphin's files (which ask without a widget), tabs, branches and docks take it as it
+        // is. The rest are scroll bars and Dolphin's own bars, which take twice as long as this
+        if (!widget || qobject_cast<const QTabBar *>(widget) || qobject_cast<const QTreeView *>(widget) || qobject_cast<const QDockWidget *>(widget)) {
+            return Spring::Move * StyleConfigData::animationsDuration() / 100;
+        }
+        return Spring::Move / 2 * StyleConfigData::animationsDuration() / 100;
 
     case SH_DialogButtonBox_ButtonsHaveIcons:
         return true;
@@ -1867,6 +1893,16 @@ bool Style::eventFilter(QObject *object, QEvent *event)
 
     if (object->isWidgetType()) {
         QWidget *widget = static_cast<QWidget *>(object);
+
+        if (event->type() == QEvent::Paint) {
+            const auto view = qobject_cast<QAbstractItemView *>(widget->parentWidget());
+            if (selectionSlides(view) && view->viewport() == widget) {
+                QPainter painter(widget);
+                painter.setRenderHint(QPainter::Antialiasing);
+                renderPassingSelection(&painter, view);
+                return false;
+            }
+        }
 
         if ((event->type() == QEvent::Move || event->type() == QEvent::Resize || event->type() == QEvent::Show) && widget->inherits("DolphinStatusBar")) {
             placeStatusBubble(widget);
@@ -4292,7 +4328,7 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
 
         // qdrnt: a matte sheet with next to no edge. Editors get a ring on focus; in lists the current item shows it
         const bool editor = !qobject_cast<const QAbstractItemView *>(widget);
-        const qreal focus = editor ? std::clamp(_animations->inputWidgetEngine().progress(widget, AnimationFocus, hasFocus), 0.0, 1.0) : 0.0;
+        const qreal focus = editor ? _animations->inputWidgetEngine().progress(widget, AnimationFocus, hasFocus) : 0.0;
         const auto rest = _helper->alphaColor(palette.color(QPalette::Text), 0.06);
         const auto outline = focus > 0 ? KColorUtils::mix(rest, _helper->focusOutlineColor(palette), focus) : rest;
         const qreal radius = std::min<qreal>(Metrics::Frame_ViewRadius, rect.height() / 2.0);
@@ -4414,10 +4450,10 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
     auto &engine = _animations->inputWidgetEngine();
     engine.updateState(widget, AnimationFocus, hasFocus);
     engine.updateState(widget, AnimationHover, mouseOver);
-    const qreal focus = std::max(engine.progress(widget, AnimationFocus, hasFocus), 0.0);
-    const qreal hover = std::max(engine.progress(widget, AnimationHover, mouseOver), 0.0);
+    const qreal focus = engine.progress(widget, AnimationFocus, hasFocus);
+    const qreal hover = engine.progress(widget, AnimationHover, mouseOver);
 
-    // qdrnt: a matte pill; focus is a 2 px ring in the focus colour that grows in, hover a faint one
+    // qdrnt: a matte pill; focus is a 2 px ring in the focus colour, hover a faint one
     const auto background = _helper->inputBackgroundColor(palette, enabled ? QPalette::Active : QPalette::Disabled);
     QColor ring;
     qreal ringWidth = 2.0;
@@ -4425,7 +4461,6 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
         ring = _helper->neutralText(palette);
     } else if (focus > 0) {
         ring = _helper->alphaColor(_helper->focusOutlineColor(palette), focus);
-        ringWidth = 2.0 * focus;
     } else if (hover > 0) {
         ring = _helper->alphaColor(palette.color(QPalette::Text), 0.18 * hover);
         ringWidth = 1.0;
@@ -5048,6 +5083,32 @@ void Style::renderSelectedItem(QPainter *painter,
 }
 
 //___________________________________________________________________________________
+bool Style::selectionSlides(const QAbstractItemView *view)
+{
+    return view && view->selectionMode() == QAbstractItemView::SingleSelection && !qobject_cast<const QTreeView *>(view)
+        && !qobject_cast<const QTableView *>(view);
+}
+
+//___________________________________________________________________________________
+void Style::renderPassingSelection(QPainter *painter, const QAbstractItemView *view) const
+{
+    const QWidget *viewport = view->viewport();
+    const auto selected = view->selectionModel() ? view->selectionModel()->selectedIndexes() : QModelIndexList();
+    const QRect place = selected.isEmpty() ? QRect() : view->visualRect(selected.first());
+    if (!place.intersects(viewport->rect())) {
+        _animations->slideEngine().reset(viewport);
+        return;
+    }
+    const QRectF passing = _animations->slideEngine().leaving(viewport, QPersistentModelIndex(selected.first()));
+    if (passing.isNull()) {
+        return;
+    }
+    const auto group = !view->isEnabled() ? QPalette::Disabled : (view->hasFocus() ? QPalette::Active : QPalette::Inactive);
+    const bool mouseOver = viewport->underMouse() && place.contains(viewport->mapFromGlobal(QCursor::pos()));
+    renderSelectedItem(painter, passing, isTall(passing) ? 14 : -1, view->palette(), group, mouseOver, view);
+}
+
+//___________________________________________________________________________________
 bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter *painter, const QWidget *widget) const
 {
     // cast option and check
@@ -5135,20 +5196,6 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     const bool hasSolidBackground = !hasCustomBackground || viewItemOption->backgroundBrush.style() == Qt::SolidPattern;
     const bool hasAlternateBackground(viewItemOption->features & QStyleOptionViewItem::Alternate);
 
-    // qdrnt: where one item is selected at a time, the selection travels; every
-    // item paints the slice of it that passes over
-    const bool slides = abstractItemView && abstractItemView->selectionMode() == QAbstractItemView::SingleSelection
-        && viewItemPosition == QStyleOptionViewItem::OnlyOne && !treeItemView && !qobject_cast<const QTableView *>(actualWidget);
-    if (slides && !selected && !hasCustomBackground) {
-        const QRectF passing = _animations->slideEngine().position(abstractItemView->viewport());
-        if (passing.intersects(option->rect)) {
-            painter->save();
-            painter->setClipRect(option->rect, Qt::IntersectClip);
-            renderSelectedItem(painter, passing, itemRadius(option, passing), palette, enabled ? (active ? QPalette::Active : QPalette::Inactive) : QPalette::Disabled, false, abstractItemView);
-            painter->restore();
-        }
-    }
-
     // do nothing if no background is to be rendered
     if (!(mouseOver || selected || hasCustomBackground || hasAlternateBackground)) {
         return true;
@@ -5171,6 +5218,13 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
                                         option->rect,
                                         palette.color(colorGroup, QPalette::AlternateBase),
                                         QColor());
+        // qdrnt: this has just covered a selection that passes over
+        if (selectionSlides(abstractItemView)) {
+            painter->save();
+            painter->setClipRect(option->rect, Qt::IntersectClip);
+            renderPassingSelection(painter, abstractItemView);
+            painter->restore();
+        }
     }
 
     // stop here if no highlight is needed
@@ -5228,14 +5282,14 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
                 _helper->renderPill(painter, itemRect, _helper->alphaColor(accent, 0.2), QColor(), 0, radius);
             }
         } else if (selected) {
-            QRectF at = itemRect;
-            painter->save();
-            if (slides) {
-                at = _animations->slideEngine().moveTo(abstractItemView->viewport(), QPersistentModelIndex(viewItemOption->index), itemRect);
-                painter->setClipRect(option->rect, Qt::IntersectClip);
+            if (selectionSlides(abstractItemView)) {
+                auto &slide = _animations->slideEngine();
+                slide.moveTo(abstractItemView->viewport(), QPersistentModelIndex(viewItemOption->index), itemRect);
+                if (!slide.position(abstractItemView->viewport()).isNull()) {
+                    return true; // renderPassingSelection() has it
+                }
             }
-            renderSelectedItem(painter, at, radius, palette, colorGroup, mouseOver, abstractItemView);
-            painter->restore();
+            renderSelectedItem(painter, itemRect, radius, palette, colorGroup, mouseOver, abstractItemView);
         } else {
             _helper->renderPill(painter, itemRect, _helper->alphaColor(accent, 0.12), _helper->alphaColor(accent, 0.7), 1.5, radius);
         }
@@ -5279,12 +5333,12 @@ bool Style::drawIndicatorCheckBoxPrimitive(const QStyleOption *option, QPainter 
     auto &engine = _animations->widgetStateEngine();
     const bool marked = checkBoxState != CheckOff;
     engine.updateState(styleObject, AnimationHover, mouseOver);
-    engine.updateState(styleObject, AnimationPressed, marked);
+    engine.updateState(styleObject, AnimationSize, marked);
     _helper->renderCheckBox(painter,
                             rect,
                             palette,
                             checkBoxState,
-                            engine.progress(styleObject, AnimationPressed, marked),
+                            engine.progress(styleObject, AnimationSize, marked),
                             engine.progress(styleObject, AnimationHover, mouseOver),
                             hasHighlightNeutral(widget, option, mouseOver),
                             sunken);
@@ -5310,11 +5364,11 @@ bool Style::drawIndicatorRadioButtonPrimitive(const QStyleOption *option, QPaint
     auto &engine = _animations->widgetStateEngine();
     const bool marked = state & State_On;
     engine.updateState(styleObject, AnimationHover, mouseOver);
-    engine.updateState(styleObject, AnimationPressed, marked);
+    engine.updateState(styleObject, AnimationSize, marked);
     _helper->renderRadioButton(painter,
                                rect,
                                palette,
-                               engine.progress(styleObject, AnimationPressed, marked),
+                               engine.progress(styleObject, AnimationSize, marked),
                                engine.progress(styleObject, AnimationHover, mouseOver),
                                hasHighlightNeutral(styleObject, option, mouseOver),
                                sunken);
@@ -6685,7 +6739,7 @@ bool Style::drawScrollBarSliderControl(const QStyleOption *option, QPainter *pai
     // define handle rect
     // qdrnt: thin at rest, swells when the pointer comes to the scrollbar
     const QPointF centre = QRectF(rect).center();
-    const qreal thickness = Metrics::ScrollBar_SliderWidth * (0.5 + 0.5 * grooveAnimationOpacity);
+    const qreal thickness = Metrics::ScrollBar_SliderWidth * (widgetMouseOver ? 1.0 : 0.5);
     QRectF handleRect;
     const State &state(option->state);
     const bool horizontal(state & State_Horizontal);
@@ -6694,6 +6748,7 @@ bool Style::drawScrollBarSliderControl(const QStyleOption *option, QPainter *pai
     } else {
         handleRect = QRectF(centre.x() - thickness / 2, rect.top(), thickness, rect.height());
     }
+    handleRect = _animations->slideEngine().moveTo(widget, widgetMouseOver, handleRect);
 
     const bool enabled(state & State_Enabled);
     const bool mouseOver(enabled && (state & State_MouseOver));
@@ -8231,18 +8286,23 @@ bool Style::drawSliderComplexControl(const QStyleOptionComplex *option, QPainter
         const bool handleActive(sliderOption->activeSubControls & SC_SliderHandle);
         const bool sunken(state & (State_On | State_Sunken));
 
-        const auto motion = buttonMotion(animationKey(option, widget), handleActive && mouseOver, handleActive && sunken, hasFocus);
+        const auto key = animationKey(option, widget);
+        const bool swollen = handleActive && (mouseOver || sunken);
+        auto &engine = _animations->widgetStateEngine();
+        engine.updateState(key, AnimationFocus, hasFocus);
+        engine.updateState(key, AnimationSize, swollen);
+        const qreal focus = engine.progress(key, AnimationFocus, hasFocus);
 
         // qdrnt: light knob, a ring in the focus colour when focused
         const QColor background(0xfa, 0xfa, 0xfa);
         QColor ring;
         if (hasHighlightNeutral(widget, option, handleActive && mouseOver, hasFocus)) {
             ring = _helper->neutralText(palette).lighter(150);
-        } else if (motion.focus > 0) {
-            ring = _helper->alphaColor(_helper->focusOutlineColor(palette), motion.focus);
+        } else if (focus > 0) {
+            ring = _helper->alphaColor(_helper->focusOutlineColor(palette), focus);
         }
 
-        _helper->renderSliderHandle(painter, handleRect, background, ring, _helper->shadowColor(palette), motion.hover, motion.press);
+        _helper->renderSliderHandle(painter, handleRect, background, ring, _helper->shadowColor(palette), engine.progress(key, AnimationSize, swollen));
     }
 
     return true;
@@ -8316,7 +8376,7 @@ bool Style::drawDialComplexControl(const QStyleOptionComplex *option, QPainter *
         const auto shadow(_helper->shadowColor(palette));
 
         // render
-        _helper->renderSliderHandle(painter, handleRect, background, outline, shadow, mouseOver ? 1 : 0, sunken ? 1 : 0);
+        _helper->renderSliderHandle(painter, handleRect, background, outline, shadow, sunken ? -0.5 : mouseOver ? 1 : 0);
     }
 
     return true;
@@ -8890,7 +8950,9 @@ ButtonMotion Style::buttonMotion(const QObject *key, bool hovered, bool down, bo
 void Style::applyPress(QPainter *painter, const QStyleOption *option, const QWidget *widget) const
 {
     const bool down = (option->state & State_Enabled) && (option->state & State_Sunken);
-    const qreal press = _animations->widgetStateEngine().progress(animationKey(option, widget), AnimationPressed, down);
+    const auto key = animationKey(option, widget);
+    _animations->widgetStateEngine().updateState(key, AnimationSize, down);
+    const qreal press = _animations->widgetStateEngine().progress(key, AnimationSize, down);
     if (press == 0 || option->rect.isEmpty()) {
         return;
     }

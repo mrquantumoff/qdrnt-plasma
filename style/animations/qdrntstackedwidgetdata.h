@@ -1,50 +1,65 @@
-//////////////////////////////////////////////////////////////////////////////
-// qdrntstackedwidgetdata.h
-// data container for QStackedWidget transition
-// -------------------
-//
-// SPDX-FileCopyrightText: 2009 Hugo Pereira Da Costa <hugo.pereira@free.fr>
-//
-// SPDX-License-Identifier: MIT
-//////////////////////////////////////////////////////////////////////////////
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 
 #pragma once
 
-#include "qdrnttransitiondata.h"
+#include "qdrntanimationdata.h"
+#include "qdrntframeclock.h"
+#include "qdrntviewchange.h"
 
+#include <QGraphicsEffect>
+#include <QPixmap>
 #include <QStackedWidget>
 
 namespace Qdrnt
 {
-//* generic data
-class StackedWidgetData : public TransitionData
+//* the pages of a stacked widget: the new one pushes the old one out, in the direction of its index
+/**
+Drawn by a graphics effect on the new page instead of a cover on top of it: the
+window behind may be glass, and stays as it is.
+*/
+class StackedWidgetData : public AnimationData
 {
     Q_OBJECT
 
 public:
-    //* constructor
-    StackedWidgetData(QObject *, QStackedWidget *, int);
+    StackedWidgetData(QObject *parent, QStackedWidget *target, int duration);
+    ~StackedWidgetData() override;
 
-protected Q_SLOTS:
+    void setDuration(int duration) override
+    {
+        _duration = duration;
+    }
 
-    //* initialize animation
-    bool initializeAnimation() override;
+    //* false for what an effect can't draw: GPU views, native windows, widgets with an effect of their own
+    static bool isDrawable(const QWidget *widget);
 
-    //* animate
-    bool animate() override;
+    //* Qt leaves out what lies behind an opaque child, also where an effect has moved it away. `on` before
+    //* and off after an effect, for what is inside its widget
+    static void setSeeThrough(QWidget *widget, bool on);
 
-    //* finish animation
-    void finishAnimation();
-
-    //* called when target is destroyed
-    void targetDestroyed();
+    //* the widget as it is now, without the background it is on
+    static QPixmap picture(QWidget *widget);
 
 private:
-    //* target
-    WeakPointer<QStackedWidget> _target;
+    class Effect;
 
-    //* current index
-    int _index;
+    void changePage();
+    //* the change as it is now
+    void paint(QPainter *painter, const QPixmap &page) const;
+    void setEffect(bool on);
+    void finish();
+
+    FrameClock _clock;
+    ViewChange _change;
+    int _duration;
+
+    QPointer<QWidget> _page;
+    QPointer<QGraphicsEffect> _effect;
+
+    //* what the page takes the place of, and the page that shows, if it is all of one
+    QPixmap _old;
+    QPointer<QWidget> _oldPage;
 };
-
 }

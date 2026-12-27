@@ -57,7 +57,7 @@
 
    <!-- transition flags -->
     <entry name="StackedWidgetTransitionsEnabled" type="Bool">
-      <default>false</default>
+      <default>true</default>
     </entry>
 
     <!-- busy progress bars -->

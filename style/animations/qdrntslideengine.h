@@ -7,10 +7,9 @@
 #include "qdrntanimationdata.h"
 #include "qdrntbaseengine.h"
 #include "qdrntdatamap.h"
+#include "qdrntframeclock.h"
 
-#include <QElapsedTimer>
 #include <QRectF>
-#include <QTimer>
 #include <QVariant>
 
 #include <array>
@@ -20,8 +19,7 @@ namespace Qdrnt
 //* one thing that travels inside a widget, such as the selected tab's pill
 /**
 A spring with a memory: sent somewhere else on its way, it keeps its speed and
-bends towards the new place. It ticks at the screen's refresh rate, which Qt's
-own animation clock (about 60 Hz) does not.
+bends towards the new place. When both axes change, the vertical one leads.
 */
 class SlideData : public AnimationData
 {
@@ -41,11 +39,17 @@ public:
     //* where it is while it travels; null when it rests, as its place paints it then
     QRectF position() const
     {
-        return _timer.isActive() ? current() : QRectF();
+        return _clock.isActive() ? current() : QRectF();
     }
 
     //* a widget that was hidden starts afresh
     bool eventFilter(QObject *object, QEvent *event) override;
+
+    //* the same, also right before moveTo(stop) sends it away
+    QRectF leaving(const QVariant &stop) const
+    {
+        return _stop.isValid() && stop != _stop ? current() : position();
+    }
 
     //* forget the place: the next move starts there instead of travelling to it
     void reset();
@@ -59,20 +63,17 @@ private:
         return {rect.left(), rect.top(), rect.right(), rect.bottom()};
     }
 
-    void tick();
-    void advance(qreal seconds);
-    int frameInterval() const;
+    void advance(qreal ms);
     QRectF current() const;
 
-    QTimer _timer;
-    QElapsedTimer _clock;
+    FrameClock _clock;
     int _duration;
     QVariant _stop;
     QRectF _to;
 
-    //* distance from _to, and speed in pixels per second
-    Edges _offset{};
-    Edges _speed{};
+    //* the edges on their way to _to
+    std::array<Spring::Motion, 4> _edges;
+    bool _arc = false;
 };
 
 class SlideEngine : public BaseEngine
@@ -94,6 +95,9 @@ public:
 
     //* where the thing is while it travels, for the parts of a widget it only passes over
     QRectF position(const QObject *target);
+
+    //* the same, also right before moveTo(stop) sends it away: for what is painted below the place
+    QRectF leaving(const QObject *target, const QVariant &stop);
 
     void reset(const QObject *target);
 

@@ -26,6 +26,9 @@ public:
     //* constructor
     GenericData(QObject *parent, QObject *target, int duration);
 
+    //* qdrnt: with an animation of its own
+    GenericData(QObject *parent, QObject *target, Animation *animation);
+
     //* return animation object
     const Animation::Pointer &animation() const
     {

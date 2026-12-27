@@ -10,10 +10,17 @@ namespace Qdrnt
 {
 //______________________________________________
 GenericData::GenericData(QObject *parent, QObject *target, int duration)
+    : GenericData(parent, target, new Animation(duration, nullptr))
+{
+}
+
+//______________________________________________
+GenericData::GenericData(QObject *parent, QObject *target, Animation *animation)
     : AnimationData(parent, target)
-    , _animation(new Animation(duration, this))
+    , _animation(animation)
     , _opacity(0)
 {
+    animation->setParent(this);
     setupAnimation(_animation, "opacity");
 }
 

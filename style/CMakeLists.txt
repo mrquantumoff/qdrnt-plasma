@@ -21,6 +21,7 @@ set(qdrnt_PART_SRCS
     animations/qdrntdialdata.cpp
     animations/qdrntdialengine.cpp
     animations/qdrntenabledata.cpp
+    animations/qdrntframeclock.cpp
     animations/qdrntgenericdata.cpp
     animations/qdrntheaderviewdata.cpp
     animations/qdrntheaderviewengine.cpp
@@ -34,8 +35,6 @@ set(qdrnt_PART_SRCS
     animations/qdrnttabbarengine.cpp
     animations/qdrnttabbardata.cpp
     animations/qdrnttoolboxengine.cpp
-    animations/qdrnttransitiondata.cpp
-    animations/qdrnttransitionwidget.cpp
     animations/qdrntwidgetstateengine.cpp
     animations/qdrntwidgetstatedata.cpp
     debug/qdrntwidgetexplorer.cpp
@@ -72,10 +71,12 @@ ecm_qt_declare_logging_category(qdrnt${QT_MAJOR_VERSION}
         Warning
 )
 
+find_package(Qt${QT_MAJOR_VERSION} REQUIRED COMPONENTS WidgetsPrivate)
 target_link_libraries(qdrnt${QT_MAJOR_VERSION}
     Qt${QT_MAJOR_VERSION}::Core
     Qt${QT_MAJOR_VERSION}::Gui
     Qt${QT_MAJOR_VERSION}::Widgets
+    Qt${QT_MAJOR_VERSION}::WidgetsPrivate
 )
 
 if(HAVE_QTDBUS)
@@ -85,12 +86,26 @@ if(HAVE_QTDBUS)
 endif()
 
 if( QDRNT_HAVE_QTQUICK )
+    find_package(Qt${QT_MAJOR_VERSION} REQUIRED COMPONENTS QuickPrivate QuickWidgets)
     target_link_libraries(qdrnt${QT_MAJOR_VERSION} 
         Qt${QT_MAJOR_VERSION}::Quick
+        Qt${QT_MAJOR_VERSION}::QuickPrivate
+        Qt${QT_MAJOR_VERSION}::QuickWidgets
         KF${QT_MAJOR_VERSION}::CoreAddons
     )
     target_sources(qdrnt${QT_MAJOR_VERSION} PRIVATE qdrnttaskindicators.cpp)
-    qt6_add_resources(qdrnt${QT_MAJOR_VERSION} qdrnt_qml PREFIX /qdrnt BASE qml FILES qml/TaskIndicator.qml qml/Dock.qml qml/DockBadge.qml)
+    set(qdrnt_QML qml/TaskIndicator.qml qml/Dock.qml qml/DockBadge.qml)
+    foreach(file qml/StackMotion.qml qml/ListMotion.qml)
+        if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${file})
+            list(APPEND qdrnt_QML ${file})
+        endif()
+    endforeach()
+    foreach(file qdrntcontentmotion.cpp qdrntorigin.cpp)
+        if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${file})
+            target_sources(qdrnt${QT_MAJOR_VERSION} PRIVATE ${file})
+        endif()
+    endforeach()
+    qt6_add_resources(qdrnt${QT_MAJOR_VERSION} qdrnt_qml PREFIX /qdrnt BASE qml FILES ${qdrnt_QML})
 endif()
 
 target_link_libraries(qdrnt${QT_MAJOR_VERSION}

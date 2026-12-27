@@ -33,6 +33,8 @@ enum AnimationMode {
     AnimationFocus = 0x2,
     AnimationEnable = 0x4,
     AnimationPressed = 0x8,
+    //* qdrnt: what a press or a check mark changes in size, which takes longer than its colour
+    AnimationSize = 0x10,
 };
 
 Q_DECLARE_FLAGS(AnimationModes, AnimationMode)

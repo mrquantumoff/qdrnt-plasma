@@ -27,7 +27,7 @@ class QStyleOptionSlider;
 namespace Qdrnt
 {
 class PaletteChangedEventFilter;
-//* qdrnt: how far a button is into each state; spring values, resting at 0 or 1
+//* qdrnt: how far a button is into each state; from 0 to 1
 struct ButtonMotion {
     qreal hover = 0;
     qreal press = 0;
@@ -243,7 +243,7 @@ public:
 
     /**
     qdrnt: `state` is the checkbox's resting state; `progress` is how far the mark
-    has popped in, `hover` how far the pointer's ring has. Both are spring values.
+    has grown, `hover` how far the pointer's ring has faded in.
     */
     void renderCheckBox(QPainter *,
                         const QRectF &,
@@ -272,8 +272,8 @@ public:
     //* slider focus frame
     QRectF pathForSliderHandleFocusFrame(QPainterPath &, const QRectF &, int hmargin, int vmargin) const;
 
-    //* slider handle
-    void renderSliderHandle(QPainter *, const QRectF &, const QColor &color, const QColor &ring, const QColor &shadow, qreal hover, qreal press) const;
+    //* slider handle; qdrnt: `swell` is what its radius gains, in pixels
+    void renderSliderHandle(QPainter *, const QRectF &, const QColor &color, const QColor &ring, const QColor &shadow, qreal swell) const;
 
     //* dial groove
     void renderDialGroove(QPainter *, const QRectF &, const QColor &fg, const QColor &bg, qreal first, qreal last) const;

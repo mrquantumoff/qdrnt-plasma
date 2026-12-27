@@ -27,4 +27,14 @@ bool WidgetStateData::updateState(bool value)
     }
 }
 
+//______________________________________________
+bool PressData::updateState(bool value)
+{
+    if (!WidgetStateData::updateState(value)) {
+        return false;
+    }
+    animation().data()->setDuration(value ? _duration * Spring::Press / Spring::Fade : _duration);
+    return true;
+}
+
 }
