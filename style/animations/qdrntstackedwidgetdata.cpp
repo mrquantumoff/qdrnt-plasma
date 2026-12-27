@@ -8,6 +8,9 @@
 
 #include <QPainter>
 #include <QStackedLayout>
+#include <QtMath>
+
+#include <algorithm>
 
 namespace Qdrnt
 {
@@ -106,16 +109,76 @@ void StackedWidgetData::changePage()
     _clock.start(stack, _duration / Spring::Move);
 }
 
+QList<std::pair<QRect, QColor>> StackedWidgetData::glassTerminals(const QWidget *page, const QPixmap &picture)
+{
+    QList<std::pair<QRect, QColor>> out;
+    auto widgets = page->findChildren<const QWidget *>();
+    widgets.append(page);
+    QImage image;
+    for (const auto widget : std::as_const(widgets)) {
+        if (!widget->inherits("Konsole::TerminalDisplay") || !(widget == page || widget->isVisibleTo(page))) {
+            continue;
+        }
+        if (image.isNull()) {
+            image = picture.toImage();
+        }
+        // a terminal has a margin, so its corners are empty, but for a title, scroll bar or search bar
+        const auto inside = widget->rect();
+        const auto corners = {inside.bottomLeft(), inside.bottomRight(), inside.topLeft(), inside.topRight()};
+        const auto corner = std::ranges::find_if(corners, [widget](const QPoint &at) {
+            return !widget->childAt(at);
+        });
+        if (corner == corners.end()) {
+            continue;
+        }
+        const QRect rect(widget->mapTo(page, QPoint()), widget->size());
+        const QPointF middle = (QPointF(rect.topLeft() + *corner) + QPointF(0.5, 0.5)) * picture.devicePixelRatio();
+        const QPoint pixel(qFloor(middle.x()), qFloor(middle.y()));
+        const auto background = image.valid(pixel) ? image.pixelColor(pixel) : QColor(Qt::black);
+        if (background.alpha() < 255) {
+            out.append({rect, background});
+        }
+    }
+    return out;
+}
+
 void StackedWidgetData::paint(QPainter *painter, const QPixmap &page)
 {
     _shown = page;
-    painter->setOpacity(_change.oldOpacity());
-    // with a background it gives way to the one that is there, and doesn't lie on it
-    painter->setCompositionMode(_oldHasBackground ? QPainter::CompositionMode_Source : QPainter::CompositionMode_SourceOver);
-    painter->drawPixmap(QPointF(_change.oldPosition(), 0), _old);
-    painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
-    painter->setOpacity(_change.newOpacity());
-    painter->drawPixmap(QPointF(_change.newPosition(), 0), page);
+
+    // Konsole's window is opaque, and its terminals replace that with their see-through background.
+    // They have to do so here too, or they lie on the window and are solid until the change is over
+    const auto terminals = glassTerminals(_page, page);
+    QRegion glass;
+    painter->setCompositionMode(QPainter::CompositionMode_Source);
+    for (const auto &[rect, background] : terminals) {
+        painter->fillRect(rect, background);
+        glass += rect;
+    }
+    const auto draw = [&](const QPixmap &picture, qreal x, qreal opacity, const QRegion &replaced) {
+        const QRect whole(QPoint(), picture.deviceIndependentSize().toSize());
+        painter->save();
+        painter->translate(x, 0);
+        painter->setOpacity(opacity);
+        for (const auto &[part, mode] : {std::pair(QRegion(whole) - replaced, QPainter::CompositionMode_SourceOver),
+                                         std::pair(replaced & whole, QPainter::CompositionMode_Source)}) {
+            if (part.isEmpty()) {
+                continue;
+            }
+            painter->save();
+            if (part != whole) {
+                painter->setClipRegion(part, Qt::IntersectClip);
+            }
+            painter->setCompositionMode(mode);
+            painter->drawPixmap(0, 0, picture);
+            painter->restore();
+        }
+        painter->restore();
+    };
+    // with a background the old page gives way to the one that is there, and doesn't lie on it
+    const QRect old(QPoint(), _old.deviceIndependentSize().toSize());
+    draw(_old, _change.oldPosition(), _change.oldOpacity(), _oldHasBackground ? QRegion(old) : glass);
+    draw(page, _change.newPosition(), _change.newOpacity(), glass);
 }
 
 void StackedWidgetData::setEffect(bool on)

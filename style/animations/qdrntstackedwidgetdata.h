@@ -42,6 +42,8 @@ private:
     void changePage();
     //* the change as it is now
     void paint(QPainter *painter, const QPixmap &page);
+    //* the see-through terminals in a picture of a page, and the background each of them has
+    static QList<std::pair<QRect, QColor>> glassTerminals(const QWidget *page, const QPixmap &picture);
     void setEffect(bool on);
     void finish();
 
