@@ -85,6 +85,13 @@ void BlurHelper::update(QWidget *widget) const
         return;
     }
 
+    // qdrnt: Telegram moves a QMenu into a popup of its own. A native window for that
+    // makes the widgets around it native too, and those of its main window with them:
+    // the window falls apart into subsurfaces, and stays so after the menu is closed.
+    if (!widget->isWindow()) {
+        return;
+    }
+
     widget->winId(); // force creation of the window handle
 
     QRegion region;
