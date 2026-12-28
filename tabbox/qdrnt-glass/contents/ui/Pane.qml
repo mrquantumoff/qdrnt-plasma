@@ -19,15 +19,16 @@ FocusScope {
     readonly property real unit: Kirigami.Units.longDuration / 200
     readonly property size screen: Qt.size(switcher.screenGeometry.width, switcher.screenGeometry.height)
     readonly property int padding: 12
-    readonly property int gap: 20
+    readonly property size gap: Qt.size(20, 16)
     readonly property int corner: 12
-    readonly property int nameHeight: name.implicitHeight
     readonly property int iconSize: Kirigami.Units.iconSizes.medium
+    // from a window to its name, past the icon
+    readonly property int drop: Math.round(iconSize / 3) + 6
     readonly property size room: Qt.size(Math.floor(screen.width * 0.9) - 2 * padding, Math.floor(screen.height * 0.85) - 2 * padding)
 
     // in the order of the model
     property var tiles: []
-    readonly property var wanted: Rows.arrange(tiles.map(tile => tile.natural), room, screen.height * 0.22, gap, iconSize / 3 + nameHeight + 12)
+    readonly property var wanted: Rows.arrange(tiles.map(tile => tile.natural), room, screen.height * 0.22, gap, drop + name.implicitHeight)
     // what is shown: as wanted, once a window that was closed has made room
     property var plan: wanted
     property bool shown: false
@@ -90,8 +91,8 @@ FocusScope {
     onWantedChanged: settle()
 
     function remember() {
-        if (!entries.stale && selected) {
-            selectedKey = selected.key;
+        if (!entries.stale) {
+            selectedKey = tiles[current]?.key ?? "";
         }
     }
     onCurrentChanged: remember()
@@ -168,7 +169,7 @@ FocusScope {
                 readonly property real space: pane.width - 2 * pane.padding
                 width: Math.min(implicitWidth, space)
                 x: Math.round(Math.max(-space / 2, Math.min(space / 2 - width, place.x + (place.width - width) / 2)))
-                y: Math.round(place.y + place.height + pane.iconSize / 3 + 6)
+                y: Math.round(place.y + place.height + pane.drop)
                 text: pane.selected?.caption ?? ""
                 textFormat: Text.PlainText
                 maximumLineCount: 1

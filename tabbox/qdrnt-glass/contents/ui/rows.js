@@ -33,15 +33,15 @@ function wrap(widths, gap, room) {
 }
 
 // Where windows of these sizes go on a pane of at most `room`: in rows as tall as they can be, up
-// to `tallest`, with `foot` below each for its name. Places are from the middle of the pane, which
-// stays where it is when the pane gets another size.
+// to `tallest`, with `foot` below each for its name, and `gap.width` and `gap.height` in between.
+// Places are from the middle of the pane, which stays where it is when the pane gets another size.
 function arrange(sizes, room, tallest, gap, foot) {
     let height = tallest, pictures, widths, rows;
     for (;; height *= 0.95) {
         pictures = sizes.map(size => fit(size, height));
         widths = pictures.map(picture => Math.max(Narrowest, picture.width));
-        rows = wrap(widths, gap, room.width);
-        if (rows.length * (height + foot) <= room.height || height <= Lowest) {
+        rows = wrap(widths, gap.width, room.width);
+        if (rows.length * (height + foot + gap.height) - gap.height <= room.height || height <= Lowest) {
             break;
         }
     }
@@ -50,7 +50,7 @@ function arrange(sizes, room, tallest, gap, foot) {
     let narrow = Math.max(0, ...widths), wide = room.width;
     while (rows.length > 1 && wide - narrow > 1) {
         const middle = (narrow + wide) / 2;
-        const tried = wrap(widths, gap, middle);
+        const tried = wrap(widths, gap.width, middle);
         if (tried.length > rows.length) {
             narrow = middle;
         } else {
@@ -61,22 +61,23 @@ function arrange(sizes, room, tallest, gap, foot) {
 
     // a row is as tall as what is in it
     const places = [];
-    let next = 0, top = 0;
+    let next = 0, top = 0, bottom = 0;
     rows.forEach((row, number) => {
         const inRow = pictures.slice(next, next + row.count);
-        const bottom = top + Math.max(...inRow.map(picture => picture.height));
+        bottom = top + Math.max(...inRow.map(picture => picture.height));
         let left = -row.width / 2;
         for (const picture of inRow) {
             const slot = widths[next++];
-            places.push({x: left + (slot - picture.width) / 2, y: bottom - picture.height, width: picture.width, height: picture.height, row: number});
-            left += slot + gap;
+            places.push({x: Math.round(left + (slot - picture.width) / 2), y: bottom - picture.height, width: picture.width, height: picture.height, row: number});
+            left += slot + gap.width;
         }
-        top = bottom + foot;
+        bottom += foot;
+        top = bottom + gap.height;
     });
     for (const place of places) {
-        place.y -= top / 2;
+        place.y -= Math.round(bottom / 2);
     }
-    return {places, width: Math.max(0, ...rows.map(row => row.width)), height: top};
+    return {places, width: Math.max(0, ...rows.map(row => row.width)), height: bottom};
 }
 
 // The one above or below: the nearest in the next row, and round from the last to the first
