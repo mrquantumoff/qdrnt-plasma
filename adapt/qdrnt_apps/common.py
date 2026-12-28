@@ -40,6 +40,8 @@ def write(path: pathlib.Path, text: str, partial: pathlib.Path | None = None) ->
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = partial or path.with_name(f".{path.name}.partial")
     partial.write_text(text)
+    if path.exists():
+        partial.chmod(path.stat().st_mode & 0o777)  # settings can be private
     partial.replace(path)
     return True
 

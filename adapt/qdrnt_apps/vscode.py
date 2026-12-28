@@ -205,6 +205,8 @@ def _turn_on(user: pathlib.Path) -> None:
             "workbench.preferredLightColorTheme": f"{NAME} Light"}
     lines = "".join(f"    {json.dumps(k)}: {json.dumps(v)},\n" for k, v in ours.items())
     before, _, after = (text or "{}").partition("{")
+    if before.strip():
+        return  # a comment, and the brace may be in it
     if after.strip() == "}":
         lines = lines.rstrip(",\n")
     write(settings, f"{before}{{\n{lines}\n{after.lstrip(chr(10))}")
