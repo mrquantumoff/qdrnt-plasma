@@ -40,6 +40,7 @@ FocusScope {
     width: Math.round(extentX.value)
     height: Math.round(extentY.value)
     focus: true
+    Accessible.role: Accessible.List
 
     Spring { id: extentX; moves: pane.shown; to: Math.max(320, pane.plan.width) + 2 * pane.padding }
     Spring { id: extentY; moves: pane.shown; to: Math.min(pane.room.height, Math.max(80, pane.plan.height)) + 2 * pane.padding }
@@ -96,6 +97,8 @@ FocusScope {
         }
     }
     onCurrentChanged: remember()
+    // a screen reader reads what has the focus
+    onSelectedChanged: if (selected) selected.focus = true
 
     Timer {
         id: closing

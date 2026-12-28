@@ -52,12 +52,9 @@ Item {
     opacity: 1 - gone.value
     scale: 1 - 0.06 * gone.value
 
-    focus: isSelected
     Accessible.role: Accessible.ListItem
     Accessible.name: caption
     Accessible.selected: isSelected
-    Accessible.focusable: true
-    Accessible.focused: isSelected
     Accessible.onPressAction: pane.switcher.model.activate(index)
 
     // seen where there is no picture, or not all of one
