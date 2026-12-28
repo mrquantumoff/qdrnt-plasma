@@ -144,8 +144,9 @@ names of Unreal, Source and Unity programs, and any Wine program in fullscreen. 
 give *Reduce Transparency* a key under Shortcuts → KWin. It has none by default, and switches
 to the opposite of what is on the screen.
 
-A fullscreen game is left alone, and so is everything it covers. Previews in the overview and
-the task switcher still show glass.
+A fullscreen game is left alone, and so is everything it covers. Of other programs in
+fullscreen, only terminals, Dolphin, Kate and Zed become solid, so that videos lose nothing.
+Previews in the overview and the task switcher still show glass.
 
 ## Motion
 
