@@ -6,10 +6,13 @@ they are clear or nearly so. What Zed draws on top of its own content is matte,
 because KWin cannot blur that.
 """
 import colorsys
+import json
+import shutil
 
 import qdrnt_palette as P
 
-NAME = "qdrnt Glass"
+from .common import CONFIG, NAME, write
+
 CLEAR: P.Color = (0.0, 0.0, 0.0, 0.0)
 
 
@@ -220,3 +223,13 @@ def theme(t: dict[str, P.Color], hue: float) -> dict:
         "author": "qdrnt",
         "themes": [{"name": NAME, "appearance": "dark", "style": style}],
     }
+
+
+def apply(t: dict[str, P.Color], hue: float) -> None:
+    """Zed reloads a theme file when it changes, so a running Zed follows."""
+    config = CONFIG / "zed"
+    if not config.is_dir() and not shutil.which("zeditor"):
+        return
+    # Zed loads any file that appears in themes/: write it next door, then move it in whole
+    write(config / "themes" / "qdrnt-glass.json", json.dumps(theme(t, hue), indent=2) + "\n",
+          partial=config / "qdrnt-glass.json.partial")

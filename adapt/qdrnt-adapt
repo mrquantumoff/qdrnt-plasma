@@ -15,17 +15,15 @@ Applying means:
      the window decoration read;
   3. a small icon theme, "Papirus qdrnt", that inherits Papirus-Dark and
      points the folder icons at the Papirus colour nearest the accent;
-  4. if Zed is installed, a "qdrnt Glass" theme for it, in ~/.config/zed/themes;
-  5. if Konsole is installed, a "qdrnt Glass" colour scheme for it, in
-     ~/.local/share/konsole;
-  6. if Quadrant has been started once, a "qdrnt Glass" theme for it, in the
-     themes folder of its data.
+  4. a "qdrnt Glass" theme for each app in qdrnt_apps/ that is installed.
+
+It is dark or light with the global theme: "qdrnt Glass Light" makes it light. The key
+Appearance=dark or light in the [Adaptive] group of ~/.config/qdrntrc overrules that.
 """
 import argparse
 import configparser
 import hashlib
 import json
-import mmap
 import os
 import pathlib
 import re
@@ -41,8 +39,8 @@ for candidate in (HERE, HERE.parent / "lib" / "qdrnt-plasma", pathlib.Path("/usr
         sys.path.insert(0, str(candidate))
         break
 import qdrnt_palette as P  # noqa: E402
-import qdrnt_quadrant  # noqa: E402
-import qdrnt_zed  # noqa: E402
+import qdrnt_apps  # noqa: E402
+import qdrnt_apps.konsole  # noqa: E402
 
 HOME = pathlib.Path.home()
 CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
@@ -115,7 +113,8 @@ def wallpaper_image(settings: dict[str, str]) -> pathlib.Path | None:
 
 
 def watched_files() -> list[pathlib.Path]:
-    files = [APPLETSRC]
+    # kdeglobals has the global theme, and qdrntrc the user's choice
+    files = [APPLETSRC, CONFIG / "kdeglobals", CONFIG / "qdrntrc"]
     if WAYWALLEN_LOGS.is_dir():
         logs = sorted(WAYWALLEN_LOGS.glob("*.log"))
         files += logs[-1:]
@@ -137,7 +136,7 @@ def scheme(t: dict[str, P.Color], name: str) -> str:
     surface, group = t["surface"], t["group"]
     button = P.over(t["raised"], window)
     tooltip = P.over(t["glass"], t["base"])
-    alt = P.over((1, 1, 1, 0.03), surface)
+    alt = P.over(P.ink(t, 0.03), surface)
 
     def block(bg, alt_bg, fg=t["text"], inactive=t["muted"]):
         return {
@@ -148,11 +147,11 @@ def scheme(t: dict[str, P.Color], name: str) -> str:
             "ForegroundActive": rgb(t["focus"]),
             "ForegroundInactive": rgb(inactive),
             "ForegroundLink": rgb(t["focus"]),
-            "ForegroundNegative": rgb(P.NEGATIVE),
-            "ForegroundNeutral": rgb(P.NEUTRAL),
+            "ForegroundNegative": rgb(t["negative"]),
+            "ForegroundNeutral": rgb(t["neutral"]),
             "ForegroundNormal": rgb(fg),
-            "ForegroundPositive": rgb(P.POSITIVE),
-            "ForegroundVisited": rgb(P.over((1, 1, 1, 0.25), t["accent"])),
+            "ForegroundPositive": rgb(t["positive"]),
+            "ForegroundVisited": rgb(P.over(P.ink(t, 0.25), t["accent"])),
         }
 
     groups = {
@@ -316,84 +315,6 @@ def apply_icons(folder: str) -> None:
                    check=False, capture_output=True)
 
 
-# ---------------------------------------------------------------- Zed
-
-def apply_zed_theme(t: dict[str, P.Color], hue: float) -> None:
-    """Zed reloads a theme file when it changes, so a running Zed follows."""
-    config = CONFIG / "zed"
-    if not config.is_dir() and not shutil.which("zeditor"):
-        return
-    themes = config / "themes"
-    themes.mkdir(parents=True, exist_ok=True)
-    # Zed loads any file that appears in themes/: write it next door, then move it in whole
-    partial = config / "qdrnt-glass.json.partial"
-    partial.write_text(json.dumps(qdrnt_zed.theme(t, hue), indent=2) + "\n")
-    partial.replace(themes / "qdrnt-glass.json")
-
-
-# ---------------------------------------------------------------- Quadrant
-
-QUADRANT_ID = "dev.mrquantumoff.mcmodpackmanager"
-
-
-def quadrant_apps() -> list[tuple[pathlib.Path, list[pathlib.Path]]]:
-    """Each data folder Quadrant may have, with the installed programs that read it."""
-    native = [pathlib.Path(p) for p in map(shutil.which, ("quadrant", "quadrant_next")) if p]
-    flatpak = [root / "app" / QUADRANT_ID / "current/active/files/bin/quadrant_next"
-               for root in (DATA / "flatpak", pathlib.Path("/var/lib/flatpak"))]
-    return [
-        (DATA / QUADRANT_ID, native),
-        (HOME / ".var/app" / QUADRANT_ID / "data" / QUADRANT_ID, [p for p in flatpak if p.is_file()]),
-    ]
-
-
-def quadrant_knows(program: pathlib.Path, key: str) -> bool:
-    """Whether this Quadrant reads `key` from a theme. An older one refuses the whole file
-    for it. Quadrant has no `--version` to ask."""
-    with program.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as binary:
-        return binary.find(key.encode()) >= 0
-
-
-def apply_quadrant_theme(t: dict[str, P.Color], hue: float) -> None:
-    """Quadrant reads its themes when it starts and when its settings open."""
-    for data, programs in quadrant_apps():
-        if not data.is_dir():
-            continue
-        frosted, looks = (bool(programs) and all(quadrant_knows(p, key) for p in programs)
-                          for key in (qdrnt_quadrant.OPACITY_KEY, qdrnt_quadrant.LOOK_KEY))
-        themes = data / "themes"
-        themes.mkdir(exist_ok=True)
-        partial = themes / "qdrnt-glass.json.partial"
-        partial.write_text(json.dumps(qdrnt_quadrant.theme(t, hue, frosted, looks), indent=2) + "\n")
-        partial.replace(themes / "qdrnt-glass.json")
-
-
-# ---------------------------------------------------------------- Konsole
-
-def konsole_scheme(t: dict[str, P.Color]) -> str:
-    """A .colorscheme file. The background is the window's frost, opacity included."""
-    window, text = t["window"], t["text"]
-    colors = {
-        "Background": (window, window, window),
-        "Foreground": (text, text, t["muted"]),
-        **{f"Color{i}": shades for i, shades in enumerate(P.ansi(t).values())},
-    }
-    lines = ["[General]", "Description=qdrnt Glass", f"Opacity={window[3]:.3f}", "Blur=true", ""]
-    for name, shades in colors.items():
-        for suffix, color in zip(("", "Intense", "Faint"), shades):
-            lines += [f"[{name}{suffix}]", f"Color={rgb(color)}", ""]
-    return "\n".join(lines)
-
-
-def apply_konsole_scheme(t: dict[str, P.Color]) -> None:
-    """Konsole reads the file when it starts, so open windows keep their colours."""
-    if not shutil.which("konsole"):
-        return
-    folder = DATA / "konsole"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "QdrntGlass.colorscheme").write_text(konsole_scheme(t))
-
-
 # ---------------------------------------------------------------- main
 
 PLASMA_THEME = "qdrnt-glass"
@@ -444,21 +365,31 @@ def apply_plasma_theme(glass: float) -> None:
         subprocess.run(["plasma-apply-desktoptheme", PLASMA_THEME], check=False, capture_output=True)
 
 
-def palette_for(image: pathlib.Path | None):
-    if image is None:
-        return P.tokens(P.FALLBACK_HUE, P.FALLBACK_SAT, 0.08), (P.FALLBACK_HUE, P.FALLBACK_SAT, 0.08)
-    found = P.dominant(P.sample(image))
-    return P.tokens(*found), found
+LIGHT_THEME = "org.qdrnt.glass.light.desktop"
 
 
-def run_once(args, image: pathlib.Path | None) -> None:
-    t, (hue, sat, lum) = palette_for(image)
+def wants_light() -> bool:
+    """The user's own choice, or else what the global theme is. Plasma can switch that at
+    sunset and sunrise."""
+    chosen = _kread("qdrntrc", "Adaptive", "Appearance")
+    if chosen in ("light", "dark"):
+        return chosen == "light"
+    return _kread("kdeglobals", "KDE", "LookAndFeelPackage") == LIGHT_THEME
+
+
+def palette_for(image: pathlib.Path | None, light: bool):
+    found = P.dominant(P.sample(image)) if image else (P.FALLBACK_HUE, P.FALLBACK_SAT, 0.08)
+    return P.tokens(*found, light=light), found
+
+
+def run_once(args, image: pathlib.Path | None, light: bool) -> None:
+    t, (hue, sat, lum) = palette_for(image, light)
     folder = P.folder_color(hue, sat)
     if args.scheme_only:
         print(scheme(t, SCHEME_NAMES[0]))
         return
     if args.konsole_only:
-        print(konsole_scheme(t))
+        print(qdrnt_apps.konsole.scheme(t))
         return
     print(f"wallpaper: {image or 'none (Quadrant blue fallback)'}")
     print(f"hue {hue * 360:.0f}°, saturation {sat:.0%}, brightness {lum:.0%}, accent {P.css(t['accent'])}, folders {folder}")
@@ -468,9 +399,7 @@ def run_once(args, image: pathlib.Path | None) -> None:
     name = apply_scheme(t)
     apply_icons(folder)
     apply_plasma_theme(t["glass"][3])
-    apply_zed_theme(t, hue)
-    apply_konsole_scheme(t)
-    apply_quadrant_theme(t, hue)
+    qdrnt_apps.apply_all(t, hue)
     print(f"applied colour scheme {name}")
 
 
@@ -482,6 +411,7 @@ def main() -> None:
     parser.add_argument("--scheme-only", action="store_true", help="print the colour scheme")
     parser.add_argument("--konsole-only", action="store_true", help="print the Konsole colour scheme")
     parser.add_argument("--fallback", action="store_true", help="ignore the wallpaper: Quadrant blue")
+    parser.add_argument("--light", action=argparse.BooleanOptionalAction, help="light or dark, whatever the settings say")
     args = parser.parse_args()
     if not args.watch:
         image = pathlib.Path(args.image) if args.image else None
@@ -490,7 +420,10 @@ def main() -> None:
             if settings is None:
                 sys.exit("qdrnt-adapt: Plasma does not answer; name an image, or use --fallback")
             image = wallpaper_image(settings)
-        run_once(args, image)
+        light = args.light
+        if light is None:
+            light = not args.fallback and wants_light()
+        run_once(args, image, light)
         return
     settings, applied, last_mtimes = None, None, None
     while True:
@@ -500,12 +433,13 @@ def main() -> None:
             last_mtimes = mtimes
             settings = plasma_wallpaper()
             image = settings and wallpaper_image(settings)
-            if settings is not None and applied != (image,):
+            light = wants_light() if args.light is None else args.light
+            if settings is not None and applied != (image, light):
                 try:
-                    run_once(args, image)
+                    run_once(args, image, light)
                 except Exception as e:  # keep watching; one bad image shouldn't stop the service
                     print(f"qdrnt-adapt: {e}", file=sys.stderr, flush=True)
-                applied = (image,)
+                applied = (image, light)
         time.sleep(3)
 
 

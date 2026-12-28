@@ -83,13 +83,28 @@ def dominant(pixels) -> tuple[float, float, float]:
 
 Color = tuple[float, float, float, float]  # r, g, b, alpha, each 0..1
 
-# Fixed semantic colours (see docs/concept.md).
+# Fixed semantic colours (see docs/concept.md), for a dark theme. Read them from the tokens
+# instead, which have the shades for a light one too.
 NEGATIVE: Color = (0xf8 / 255, 0x71 / 255, 0x71 / 255, 1.0)
 NEUTRAL: Color = (0xfb / 255, 0xbf / 255, 0x24 / 255, 1.0)
 POSITIVE: Color = (0x34 / 255, 0xd3 / 255, 0x99 / 255, 1.0)
 BLUE: Color = (0x60 / 255, 0xa5 / 255, 0xfa / 255, 1.0)
 VIOLET: Color = (0xa7 / 255, 0x8b / 255, 0xfa / 255, 1.0)
 CYAN: Color = (0x22 / 255, 0xd3 / 255, 0xee / 255, 1.0)
+
+
+DARK_SEMANTIC: dict[str, Color] = {"negative": NEGATIVE, "neutral": NEUTRAL, "positive": POSITIVE,
+                                   "blue": BLUE, "violet": VIOLET, "cyan": CYAN}
+
+
+def from_hex(value: int) -> Color:
+    return (value >> 16) / 255, (value >> 8 & 255) / 255, (value & 255) / 255, 1.0
+
+
+# The same roles in a light theme: each can be read (4.5:1) as text on its surfaces
+LIGHT_SEMANTIC: dict[str, Color] = {name: from_hex(value) for name, value in {
+    "negative": 0xb91c1c, "neutral": 0x92400e, "positive": 0x047857,
+    "blue": 0x1d4ed8, "violet": 0x6d28d9, "cyan": 0x0e7490}.items()}
 
 
 def hsla(h, s, l, a=1.0) -> Color:
@@ -108,7 +123,15 @@ def over(top: Color, below: Color) -> Color:
     return (*(t * a + b * (1 - a) for t, b in zip(top[:3], below[:3])), 1.0)
 
 
-def tokens(hue: float, sat: float, mean_lum: float) -> dict[str, Color]:
+def contrast(a: Color, b: Color) -> float:
+    """WCAG contrast of two opaque colours."""
+    light, dark = sorted((luminance(a[:3]), luminance(b[:3])), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def tokens(hue: float, sat: float, mean_lum: float, light: bool = False) -> dict[str, Color]:
+    """The palette. "ink" is what overlays are made of, white on dark and dark on light: a
+    theme that needs one more shade takes `ink(t, alpha)`, never white."""
     tint_sat = min(sat, 0.5) * 0.55          # neutrals lean toward the hue, never loud
     accent_sat = min(max(sat, 0.6), 0.85)
     accent = hsla(hue, accent_sat, ACCENT_L)
@@ -116,7 +139,33 @@ def tokens(hue: float, sat: float, mean_lum: float) -> dict[str, Color]:
     lum = luminance(accent[:3])
     white = (1.0, 1.0, 1.0, 1.0)
     on_accent = white if 1.05 / (lum + 0.05) >= 4.5 else (11 / 255, 13 / 255, 18 / 255, 1.0)
-    return {
+    shared = {
+        "accent": accent,
+        "accent-soft": hsla(hue, accent_sat, ACCENT_L, 0.25),
+        "accent-faint": hsla(hue, accent_sat, ACCENT_L, 0.12),
+        "on-accent": on_accent,
+    }
+    if light:
+        base = hsla(hue, tint_sat, 0.90)
+        focus_l = 0.45
+        while contrast(hsla(hue, accent_sat, focus_l), base) < 4.6:
+            focus_l -= 0.01
+        dark = hsla(hue, tint_sat, 0.12)
+        return shared | LIGHT_SEMANTIC | {
+            "base": base,
+            "glass": hsla(hue, tint_sat, 0.95, FROST_A),
+            "window": hsla(hue, tint_sat, 0.95, FROST_A),
+            "surface": hsla(hue, tint_sat, 0.985),
+            "group": hsla(hue, tint_sat, 0.975),
+            "matte-control": hsla(hue, tint_sat * 0.8, 0.88),
+            "ink": dark,
+            "raised": (*dark[:3], 0.06),
+            "control": (*dark[:3], 0.10),
+            "text": hsla(hue, 0.2, 0.11),
+            "muted": hsla(hue, 0.14, 0.34),
+            "focus": hsla(hue, accent_sat, focus_l),
+        }
+    return shared | DARK_SEMANTIC | {
         "base": hsla(hue, tint_sat, 0.10),
         # Frost, on popups and window chrome alike.
         "glass": hsla(hue, tint_sat, 0.14, FROST_A),
@@ -125,26 +174,31 @@ def tokens(hue: float, sat: float, mean_lum: float) -> dict[str, Color]:
         # Matte: what you read or type in.
         "group": hsla(hue, tint_sat, 0.105),
         "matte-control": hsla(hue, tint_sat * 0.8, 0.2),
+        "ink": white,
         "raised": (1.0, 1.0, 1.0, 0.08),
         "control": (1.0, 1.0, 1.0, 0.13),
         "text": hsla(hue, 0.2, 0.97),
         "muted": hsla(hue, 0.14, 0.72),
-        "accent": accent,
-        "accent-soft": hsla(hue, accent_sat, ACCENT_L, 0.25),
-        "accent-faint": hsla(hue, accent_sat, ACCENT_L, 0.12),
         "focus": hsla(hue, accent_sat, 0.72),
-        "on-accent": on_accent,
     }
+
+
+def ink(t: dict[str, Color], alpha: float) -> Color:
+    return (*t["ink"][:3], alpha)
+
+
+def is_light(t: dict[str, Color]) -> bool:
+    return luminance(t["base"][:3]) > luminance(t["text"][:3])
 
 
 def ansi(t: dict[str, Color]) -> dict[str, tuple[Color, Color, Color]]:
     """The eight terminal colours in ANSI order, each as (normal, bright, dim)."""
     surface = t["surface"]
     normal = {
-        "black": t["matte-control"], "red": NEGATIVE, "green": POSITIVE, "yellow": NEUTRAL,
-        "blue": BLUE, "magenta": VIOLET, "cyan": CYAN, "white": over((*t["text"][:3], 0.85), surface),
+        "black": t["matte-control"], "red": t["negative"], "green": t["positive"], "yellow": t["neutral"],
+        "blue": t["blue"], "magenta": t["violet"], "cyan": t["cyan"], "white": over((*t["text"][:3], 0.85), surface),
     }
-    return {name: (c, over((1.0, 1.0, 1.0, 0.3), c), over((*c[:3], 0.65), surface)) for name, c in normal.items()}
+    return {name: (c, over(ink(t, 0.3), c), over((*c[:3], 0.65), surface)) for name, c in normal.items()}
 
 
 def derive(hue: float, sat: float, mean_lum: float) -> dict[str, str]:

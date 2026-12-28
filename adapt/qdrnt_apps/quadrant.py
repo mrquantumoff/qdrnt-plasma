@@ -8,10 +8,15 @@ may drop, and set the frost only for a Quadrant that has OPACITY_KEY, and the sh
 the colours of `_look` only for one that has LOOK_KEY.
 """
 import colorsys
+import json
+import mmap
+import pathlib
+import shutil
 
 import qdrnt_palette as P
 
-NAME = "qdrnt Glass"
+from .common import DATA, HOME, NAME, write
+
 OPACITY_KEY = "backgroundOpacity"
 # Not in the file: it came to Quadrant with everything in `_look`, and as part of an error
 # message it is sure to be in the program as it is spelled.
@@ -153,3 +158,33 @@ def theme(t: dict[str, P.Color], hue: float, frosted: bool, looks: bool) -> dict
         # Linux has one blur, which all of Quadrant's materials turn on
         frost = {OPACITY_KEY: t["window"][3], "backgroundBlur": "acrylic"}
     return {"name": NAME, "mode": "dark", **frost, **shapes, "colors": {k: _hex(c) for k, c in colors.items()}}
+
+
+APP_ID = "dev.mrquantumoff.mcmodpackmanager"
+
+
+def _apps() -> list[tuple[pathlib.Path, list[pathlib.Path]]]:
+    """Each data folder Quadrant may have, with the installed programs that read it."""
+    native = [pathlib.Path(p) for p in map(shutil.which, ("quadrant", "quadrant_next")) if p]
+    flatpak = [root / "app" / APP_ID / "current/active/files/bin/quadrant_next"
+               for root in (DATA / "flatpak", pathlib.Path("/var/lib/flatpak"))]
+    return [
+        (DATA / APP_ID, native),
+        (HOME / ".var/app" / APP_ID / "data" / APP_ID, [p for p in flatpak if p.is_file()]),
+    ]
+
+
+def _knows(program: pathlib.Path, key: str) -> bool:
+    """Whether this Quadrant reads `key` from a theme. An older one refuses the whole file
+    for it. Quadrant has no `--version` to ask."""
+    with program.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as binary:
+        return binary.find(key.encode()) >= 0
+
+
+def apply(t: dict[str, P.Color], hue: float) -> None:
+    """Quadrant reads its themes when it starts and when its settings open."""
+    for data, programs in _apps():
+        if not data.is_dir():
+            continue
+        frosted, looks = (bool(programs) and all(_knows(p, key) for p in programs) for key in (OPACITY_KEY, LOOK_KEY))
+        write(data / "themes" / "qdrnt-glass.json", json.dumps(theme(t, hue, frosted, looks), indent=2) + "\n")

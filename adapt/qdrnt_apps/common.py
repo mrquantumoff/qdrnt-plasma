@@ -1,0 +1,52 @@
+"""What the app modules share: where things are, and how a theme file is written."""
+import os
+import pathlib
+
+import qdrnt_palette as P
+
+NAME = "qdrnt Glass"
+HOME = pathlib.Path.home()
+CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
+DATA = pathlib.Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share"))
+STATE = pathlib.Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "qdrnt-adapt"
+
+
+def hexa(c: P.Color, alpha: bool = True) -> str:
+    """#rrggbb, or #rrggbbaa for a translucent colour."""
+    return "#" + "".join(f"{round(v * 255):02x}" for v in (c if alpha and c[3] < 1 else c[:3]))
+
+
+def opaque(t: dict[str, P.Color], token: str) -> P.Color:
+    """A token as it looks on the window, for what cannot be translucent."""
+    window = P.over(t["window"], t["base"])
+    return window if token == "window" else P.over(t[token], window)
+
+
+def write(path: pathlib.Path, text: str, partial: pathlib.Path | None = None) -> bool:
+    """Write a file whole, so that an app that watches it never sees half of one. Not at all
+    if it is right already. `partial` is for apps that load anything new next to it."""
+    if path.exists() and path.read_text(errors="replace") == text:
+        return False
+    path = path.resolve()  # a dotfile manager's symlink stays one
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = partial or path.with_name(f".{path.name}.partial")
+    partial.write_text(text)
+    partial.replace(path)
+    return True
+
+
+def rgb(c: P.Color) -> str:
+    """r,g,b as in KDE's files."""
+    return ",".join(str(round(v * 255)) for v in c[:3])
+
+
+def first_time(app: str) -> bool:
+    """Whether this app's theme has yet to be turned on, true only once. A theme is turned on
+    for the user at most once, and only if they have not picked another: what they choose
+    afterwards stays."""
+    mark = STATE / app
+    if mark.exists():
+        return False
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.touch()
+    return True
