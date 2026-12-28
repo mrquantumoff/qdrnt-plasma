@@ -5067,12 +5067,19 @@ bool Style::drawTabBarPanelButtonToolPrimitive(const QStyleOption *option, QPain
         parent = parent->parentWidget();
     }
     const auto &palette(parent ? parent->palette() : QApplication::palette());
-    const auto color = hasAlteredBackground(parent) ? _helper->frameBackgroundColor(palette) : palette.color(QPalette::Window);
+    auto color = hasAlteredBackground(parent) ? _helper->frameBackgroundColor(palette) : palette.color(QPalette::Window);
 
     // render flat background
+    painter->save();
+    if (isFrostedWindow(widget->window())) {
+        // qdrnt: takes the place of the tabs, as the frost around them
+        color.setAlphaF(std::clamp(StyleConfigData::windowOpacity() / 100.0, 0.0, 1.0));
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+    }
     painter->setPen(Qt::NoPen);
     painter->setBrush(color);
     painter->drawRect(rect);
+    painter->restore();
 
     return true;
 }
@@ -8058,6 +8065,26 @@ bool Style::drawGroupBoxComplexControl(const QStyleOptionComplex *option, QPaint
 }
 
 //______________________________________________________________
+//* qdrnt: a button in a tab bar that lies on tabs or on the arrows, as Dolphin's does when there are many tabs
+static bool coversTabs(const QWidget *button)
+{
+    const auto tabBar = button ? qobject_cast<const QTabBar *>(button->parentWidget()) : nullptr;
+    if (!tabBar) {
+        return false;
+    }
+    const QRect rect = button->geometry();
+    for (int i = 0; i < tabBar->count(); i++) {
+        if (tabBar->tabRect(i).intersects(rect)) {
+            return true;
+        }
+    }
+    const auto others = tabBar->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly);
+    return std::any_of(others.begin(), others.end(), [&](const QToolButton *other) {
+        return other != button && other->isVisible() && other->geometry().intersects(rect);
+    });
+}
+
+//______________________________________________________________
 bool Style::drawToolButtonComplexControl(const QStyleOptionComplex *option, QPainter *painter, const QWidget *widget) const
 {
     // cast option and check
@@ -8068,8 +8095,9 @@ bool Style::drawToolButtonComplexControl(const QStyleOptionComplex *option, QPai
 
     bool flat = option->state & QStyle::State_AutoRaise;
 
-    // detect buttons in tabbar, for which special rendering is needed
-    const bool inTabBar(widget && qobject_cast<const QTabBar *>(widget->parentWidget()));
+    // qdrnt: the arrows that scroll a tab bar cover the tabs below them. Any other button in one, such as
+    // Dolphin's for a new tab, is a tool button like all the others.
+    const bool inTabBar(toolButtonOption->arrowType != Qt::NoArrow && widget && qobject_cast<const QTabBar *>(widget->parentWidget()));
     if (inTabBar) {
         const bool hovered = option->state & QStyle::State_MouseOver;
         buttonMotion(widget, hovered, false, (option->state & QStyle::State_HasFocus) && !hovered);
@@ -8090,9 +8118,10 @@ bool Style::drawToolButtonComplexControl(const QStyleOptionComplex *option, QPai
         if (!flat) {
             copy.rect = buttonRect;
         }
-        if (inTabBar) {
+        if (inTabBar || coversTabs(widget)) {
             drawTabBarPanelButtonToolPrimitive(&copy, painter, widget);
-        } else {
+        }
+        if (!inTabBar) {
             drawPrimitive(PE_PanelButtonTool, &copy, painter, widget);
         }
     }
