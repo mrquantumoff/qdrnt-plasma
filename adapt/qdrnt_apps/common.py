@@ -1,4 +1,5 @@
 """What the app modules share: where things are, and how a theme file is written."""
+import colorsys
 import os
 import pathlib
 
@@ -20,6 +21,14 @@ def opaque(t: dict[str, P.Color], token: str) -> P.Color:
     """A token as it looks on the window, for what cannot be translucent."""
     window = P.over(t["window"], t["base"])
     return window if token == "window" else P.over(t[token], window)
+
+
+def variants(t: dict[str, P.Color], hue: float) -> dict[str, dict[str, P.Color]]:
+    """The dark and the light palette of this wallpaper, for an app that goes from one to
+    the other by itself."""
+    saturation = colorsys.rgb_to_hls(*t["accent"][:3])[2]
+    return {name: t if light == P.is_light(t) else P.tokens(hue, saturation, 0, light=light)
+            for name, light in (("dark", False), ("light", True))}
 
 
 def write(path: pathlib.Path, text: str, partial: pathlib.Path | None = None) -> bool:
@@ -61,12 +70,12 @@ def first_time(app: str) -> bool:
 
 def running(*names: str) -> bool:
     """Whether a program with one of these names runs, so has its settings in memory and
-    would write them over ours. An Electron app may only be a folder in its arguments."""
+    would write them over ours. An Electron app may only be its folder's name in the arguments."""
     for proc in pathlib.Path("/proc").glob("[0-9]*"):
         try:
             args = (proc / "cmdline").read_text(errors="replace").split("\0")[:2]
         except OSError:  # it ended meanwhile
             continue
-        if any(part in names for arg in args for part in pathlib.PurePath(arg).parts):
+        if any(part in names for arg in args for part in pathlib.PurePath(arg).parts[-2:]):
             return True
     return False
