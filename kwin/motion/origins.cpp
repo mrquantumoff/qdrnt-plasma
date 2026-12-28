@@ -5,6 +5,7 @@
 #include "origins.h"
 
 #include "effect/effecthandler.h"
+#include "internalwindow.h"
 #include "wayland/slide.h"
 #include "wayland/surface.h"
 #include "wayland/xdgshell.h"
@@ -139,9 +140,19 @@ std::optional<RectF> Origins::pressed(std::chrono::milliseconds within)
     return buttonAt(panel, m_press);
 }
 
+//* The task switcher calls itself a tooltip, to be above everything, but a key opens it and not the pointer.
+static bool isSwitcher(const EffectWindow *w)
+{
+    const auto internal = qobject_cast<const InternalWindow *>(w->window());
+    return internal && internal->handle() && internal->handle()->inherits("PlasmaQuick::Dialog");
+}
+
 std::optional<RectF> Origins::find(EffectWindow *w)
 {
-    // KWin's own windows, such as a window's menu and the task switcher, belong to no client
+    if (isSwitcher(w)) {
+        return {};
+    }
+    // KWin's own windows, such as a window's menu, belong to no client
     const bool ofClient = w->isWaylandClient() || w->isX11Client();
     if (m_popups.value(w->surface()) || (!w->isWaylandClient() && w->isPopupWindow())) {
         // a menu's own anchor is exact, a tooltip's is the pointer

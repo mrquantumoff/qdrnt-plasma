@@ -89,6 +89,7 @@ install(DIRECTORY ${QDRNT_DESKTOPTHEME} DESTINATION ${KDE_INSTALL_DATADIR}/plasm
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors DESTINATION ${KDE_INSTALL_DATADIR}/color-schemes)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colorscheme DESTINATION ${KDE_INSTALL_DATADIR}/konsole)
 install(DIRECTORY lookandfeel/org.qdrnt.glass.desktop DESTINATION ${KDE_INSTALL_DATADIR}/plasma/look-and-feel)
+install(DIRECTORY tabbox/qdrnt-glass DESTINATION ${KDE_INSTALL_DATADIR}/kwin/tabbox)
 
 # The icon theme for users qdrnt-adapt has not run for, such as the login screen's, which would
 # have no icons at all without it. KDE needs a theme to have a folder: this one is empty, and
