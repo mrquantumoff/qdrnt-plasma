@@ -15,10 +15,12 @@ def skin(t: dict[str, P.Color]) -> dict:
     accent, on_accent = hexa(t["accent"]), hexa(t["on-accent"])
     window = hexa(opaque(t, "window"))
     plain = {"fgColor": text, "bgColor": window}
+    # every key: k9s's own colours, for those left out, are for a black background
     return {"k9s": {
-        "body": plain | {"logoColor": focus},
-        "prompt": plain | {"suggestColor": muted},
-        "info": {"fgColor": text, "sectionColor": muted},
+        "body": plain | {"logoColor": focus, "logoColorMsg": text, "logoColorInfo": green, "logoColorWarn": amber,
+                         "logoColorError": red},
+        "prompt": plain | {"suggestColor": muted, "border": {"command": focus, "default": green}},
+        "info": {"fgColor": text, "sectionColor": muted, "cpuColor": green, "memColor": blue, "k9sRevColor": focus},
         "help": plain | {"keyColor": focus, "numKeyColor": violet, "sectionColor": green},
         "dialog": plain | {"buttonFgColor": text, "buttonBgColor": bar, "buttonFocusFgColor": on_accent,
                            "buttonFocusBgColor": accent, "labelFgColor": muted, "fieldFgColor": text},
@@ -26,15 +28,18 @@ def skin(t: dict[str, P.Color]) -> dict:
             "border": {"fgColor": line, "focusColor": focus},
             "menu": {"fgColor": text, "keyColor": focus, "numKeyColor": violet},
             "crumbs": {"fgColor": text, "bgColor": bar, "activeColor": choice},
-            "status": {"newColor": blue, "modifyColor": violet, "addColor": green, "errorColor": red,
-                       "highlightColor": amber, "killColor": muted, "completedColor": muted},
+            "status": {"newColor": blue, "modifyColor": violet, "addColor": green, "pendingColor": amber,
+                       "errorColor": red, "highlightColor": amber, "killColor": muted, "completedColor": muted},
             "title": plain | {"highlightColor": focus, "counterColor": violet, "filterColor": green},
         },
         "views": {
-            "charts": {"bgColor": window, "defaultDialColors": [green, red], "defaultChartColors": [green, red]},
+            "charts": {"bgColor": window, "dialBgColor": window, "chartBgColor": window, "defaultDialColors": [green, red],
+                       "defaultChartColors": [green, red], "focusFgColor": on_accent, "focusBgColor": accent},
+            "picker": {"mainColor": text, "focusColor": focus, "shortcutColor": violet},
             # the current row lies on the colour of its status
             "table": plain | {"cursorFgColor": hexa(t["base"]), "cursorBgColor": choice, "markColor": amber,
-                              "header": {"fgColor": muted, "bgColor": window, "sorterColor": focus}},
+                              "header": {"fgColor": muted, "bgColor": window, "sorterColor": focus,
+                                         "selectedSortColumnColor": focus}},
             "xray": plain | {"cursorColor": choice, "cursorTextColor": text, "graphicColor": focus},
             "yaml": {"keyColor": focus, "colonColor": muted, "valueColor": text},
             "logs": plain | {"indicator": plain | {"toggleOnColor": green, "toggleOffColor": muted}},
