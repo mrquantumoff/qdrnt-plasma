@@ -29,6 +29,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin-settings/` | *Quadrant Effects*, the page for these effects in System Settings |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
 | `lookandfeel/` | Global theme *qdrnt Glass*, with [Inter](https://rsms.me/inter/) as the font, an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
+| `tabbox/` | Task switcher for Alt+Tab: live windows on one pane of the theme's glass |
 | `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Zed theme, a Quadrant theme and a Konsole colour scheme from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout; the one for the KWin effects is in `kwin/` |
 | `docs/` | [The rules of motion and veil](docs/motion.md), the design concept and the generator for its mockup |
@@ -125,6 +126,11 @@ is and keeps its speed.
   its magnification. An app dragged from it to a desktop, small or large, or to the plus
   opens a window there. The application launcher comes first in that dock, with the icon
   it has in the panel. A click on it closes the overview and opens the launcher's menu.
+- **The task switcher** (Alt+Tab) is one pane of the theme's glass with every window on it,
+  live, in its proportions and with the icon of its app. One ring goes to the selected
+  window. The arrow keys and the wheel move it too, a click goes to a window, and a middle
+  click or the button in its corner closes it. With many windows the rows get lower, and
+  then they scroll.
 - **In the dock**, icons grow towards the pointer (to twice their size, and only in a
   panel at the bottom of the screen; System Settings → Application Style → configure
   *Qdrnt* → *Dock* has a slider for it), and the dot under a running app stretches into
@@ -181,6 +187,10 @@ plasma-apply-lookandfeel -a org.qdrnt.glass.desktop
 This keeps your panels. For the top bar and dock in the screenshot, add `--resetLayout`
 to the last command. It replaces your whole desktop layout, widgets included. The dock starts with the
 application launcher.
+
+The global theme brings the task switcher with it. If you had qdrnt Glass before 0.15, run
+the last command again, or pick *qdrnt Glass* in System Settings → Window Management →
+Task Switcher.
 
 The first package, `kwin-effects-qdrnt`, has the theme's KWin effects, which are on by
 default; the theme depends on it. It also has
