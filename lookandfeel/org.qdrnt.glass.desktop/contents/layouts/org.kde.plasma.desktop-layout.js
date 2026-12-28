@@ -3,20 +3,19 @@
 
 const gu = gridUnit;
 
-// top bar: launcher and app menu on the left, clock in the middle, tray on the right
+// top bar: app menu on the left, clock in the middle, tray on the right
 const bar = new Panel;
 bar.location = "top";
 bar.height = Math.round(gu * 1.8);
 bar.floating = true;
 bar.opacity = "translucent"; // the default turns solid when a window comes near
-bar.addWidget("org.kde.plasma.kickoff");
 bar.addWidget("org.kde.plasma.appmenu");
 bar.addWidget("org.kde.plasma.panelspacer");
 bar.addWidget("org.kde.plasma.digitalclock");
 bar.addWidget("org.kde.plasma.panelspacer");
 bar.addWidget("org.kde.plasma.systemtray");
 
-// dock: icons only, sized to its contents, centred
+// dock: the launcher and the apps, icons only, sized to its contents, centred
 const dock = new Panel;
 dock.location = "bottom";
 dock.height = Math.round(gu * 3.2);
@@ -25,6 +24,7 @@ dock.opacity = "translucent"; // the default turns solid when a window comes nea
 dock.lengthMode = "fit";
 dock.alignment = "center";
 dock.hiding = "dodgewindows";
+dock.addWidget("org.kde.plasma.kickoff");
 const tasks = dock.addWidget("org.kde.plasma.icontasks");
 tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("launchers", [

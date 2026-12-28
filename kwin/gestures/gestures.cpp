@@ -26,6 +26,7 @@ public:
         // when it was not there yet
         connect(KWin::effects, &KWin::EffectsHandler::activeFullScreenEffectChanged, &m_overview, &Overview::attach, Qt::QueuedConnection);
         QMetaObject::invokeMethod(&m_overview, &Overview::attach, Qt::QueuedConnection);
+        connect(&m_overview, &Overview::closed, &m_apps, &Apps::overviewClosed);
     }
 
     void reconfigure(ReconfigureFlags) override

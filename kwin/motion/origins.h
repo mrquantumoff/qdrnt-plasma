@@ -31,7 +31,7 @@ public:
     Origins();
     ~Origins() override;
 
-    //* global logical; for a surface that appears now
+    //* global logical; for a surface that appears now. A point is its own middle.
     std::optional<RectF> find(EffectWindow *w);
     //* what the style said last about a surface of this process; only once
     std::optional<RectF> told(EffectWindow *w);

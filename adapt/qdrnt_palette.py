@@ -103,8 +103,13 @@ def from_hex(value: int) -> Color:
 
 # The same roles in a light theme: each can be read (4.5:1) as text on its surfaces
 LIGHT_SEMANTIC: dict[str, Color] = {name: from_hex(value) for name, value in {
-    "negative": 0xb91c1c, "neutral": 0x92400e, "positive": 0x047857,
-    "blue": 0x1d4ed8, "violet": 0x6d28d9, "cyan": 0x0e7490}.items()}
+    "negative": 0xb91c1c, "neutral": 0x92400e, "positive": 0x065f46,
+    "blue": 0x1d4ed8, "violet": 0x6d28d9, "cyan": 0x155e75}.items()}
+
+# Where the accent could be taken for the emerald of "create" or the red of "delete": the middle
+# in degrees, and how far from it the accent has to stay. At these distances it is at least 0.07
+# from their button fills in OKLab, three times what can be told apart side by side.
+RESERVED_HUES = ((157, 24), (358, 22))
 
 
 def hsla(h, s, l, a=1.0) -> Color:
@@ -129,26 +134,39 @@ def contrast(a: Color, b: Color) -> float:
     return (light + 0.05) / (dark + 0.05)
 
 
+def accent_hue(hue: float) -> float:
+    """The wallpaper's hue, or on a green or red wallpaper the nearest one that keeps clear of
+    RESERVED_HUES. The hues around are moved a little less the further out they are, so similar
+    wallpapers get similar accents; only in the very middle does it go one way or the other."""
+    for middle, gap in RESERVED_HUES:
+        reach = 1.6 * gap
+        off = (hue * 360 - middle + 180) % 360 - 180
+        if abs(off) < reach:
+            return (middle + math.copysign(gap + abs(off) * (1 - gap / reach), off)) / 360 % 1
+    return hue
+
+
 def tokens(hue: float, sat: float, mean_lum: float, light: bool = False) -> dict[str, Color]:
     """The palette. "ink" is what overlays are made of, white on dark and dark on light: a
     theme that needs one more shade takes `ink(t, alpha)`, never white."""
     tint_sat = min(sat, 0.5) * 0.55          # neutrals lean toward the hue, never loud
     accent_sat = min(max(sat, 0.6), 0.85)
-    accent = hsla(hue, accent_sat, ACCENT_L)
+    vivid = accent_hue(hue)
+    accent = hsla(vivid, accent_sat, ACCENT_L)
     # White text like macOS, unless it falls under 4.5:1 on a light accent.
     lum = luminance(accent[:3])
     white = (1.0, 1.0, 1.0, 1.0)
     on_accent = white if 1.05 / (lum + 0.05) >= 4.5 else (11 / 255, 13 / 255, 18 / 255, 1.0)
     shared = {
         "accent": accent,
-        "accent-soft": hsla(hue, accent_sat, ACCENT_L, 0.25),
-        "accent-faint": hsla(hue, accent_sat, ACCENT_L, 0.12),
+        "accent-soft": hsla(vivid, accent_sat, ACCENT_L, 0.25),
+        "accent-faint": hsla(vivid, accent_sat, ACCENT_L, 0.12),
         "on-accent": on_accent,
     }
     if light:
         base = hsla(hue, tint_sat, 0.90)
         focus_l = 0.45
-        while contrast(hsla(hue, accent_sat, focus_l), base) < 4.6:
+        while contrast(hsla(vivid, accent_sat, focus_l), base) < 5.5:
             focus_l -= 0.01
         dark = hsla(hue, tint_sat, 0.12)
         return shared | LIGHT_SEMANTIC | {
@@ -162,8 +180,8 @@ def tokens(hue: float, sat: float, mean_lum: float, light: bool = False) -> dict
             "raised": (*dark[:3], 0.06),
             "control": (*dark[:3], 0.10),
             "text": hsla(hue, 0.2, 0.11),
-            "muted": hsla(hue, 0.14, 0.34),
-            "focus": hsla(hue, accent_sat, focus_l),
+            "muted": hsla(hue, 0.14, 0.25),  # 4.5:1 on frost over black
+            "focus": hsla(vivid, accent_sat, focus_l),
         }
     return shared | DARK_SEMANTIC | {
         "base": hsla(hue, tint_sat, 0.10),
@@ -179,7 +197,7 @@ def tokens(hue: float, sat: float, mean_lum: float, light: bool = False) -> dict
         "control": (1.0, 1.0, 1.0, 0.13),
         "text": hsla(hue, 0.2, 0.97),
         "muted": hsla(hue, 0.14, 0.72),
-        "focus": hsla(hue, accent_sat, 0.72),
+        "focus": hsla(vivid, accent_sat, 0.72),
     }
 
 

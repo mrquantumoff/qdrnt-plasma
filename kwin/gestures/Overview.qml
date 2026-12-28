@@ -240,7 +240,7 @@ FocusScope {
     readonly property var look: qdrntOverview.look()
     // a window or an app is on its way to a desktop
     readonly property bool carrying: (allDesktopHeaps.currentHeap?.dragActive ?? false) || dash.carried !== null
-    readonly property color rim: Qt.rgba(1, 1, 1, 0.11)
+    readonly property color rim: Qt.alpha(Kirigami.Theme.textColor, 0.11)
     readonly property alias blurredWallpaper: wallpaperBlur
     MultiEffect {
         id: wallpaperBlur

@@ -117,12 +117,15 @@ palette changed.
 |---|---|---|
 | **Application style** (`style/`) | Pill buttons. Translucent pill text fields. Glass menus, combo popups and tooltips with a rim. Frosted window chrome and cards with matte fields and editors. Thin overlay scrollbars. Sidebars (`QListView` in a dock/side panel) as an inset card, slightly lighter than the window | Breeze fork. Breeze already supports translucent menus with KWin blur. Frosted windows need the style to mark the window as translucent and request blur behind it, as the Lightly and Darkly forks of Breeze do, while painting editors and fields opaque |
 | **Window decoration** (`decoration/`) | Frosted like the window, no visible edge between titlebar and toolbar. Breeze-style buttons on the right: plain minimise (chevron down), maximise (chevron up) and close (×) glyphs. A circle appears on hover, red for close | KDecoration3 fork of Breeze's decoration |
-| **Colour schemes** (`colors/`) | `qdrnt Glass Dark` (main) and `qdrnt Glass Light`, both with accent tinting on | `.colors` files. GTK follows through breeze-gtk |
+| **Colour schemes** (`colors/`) | `qdrnt Glass Dark` (main) and `qdrnt Glass Light`, both with accent tinting on | `.colors` files. GTK follows through kde-gtk-config |
+| **GTK** (`gtk/`, `adapt/qdrnt_apps/gtk.py`) | Pills, cards of 16 px, menus of 20 px with a rim, windows of 22 px (square when maximized or tiled, where Rounded Corners does the rest), emerald for `suggested-action`, red for `destructive-action` only under the pointer, progress in the brand gradient, sidebars as inset cards. Solid, in the title bar's tint over the base. In libadwaita a radius is 17 px and not a full pill, because the user's CSS overrules an app's own and a large picture button must not become an ellipse | A theme over Breeze's that names only the colours of `colors.css`, so it is right with any scheme; for libadwaita named colours for light and dark in one file, imported from `gtk.css` |
 | **Plasma style** (`desktoptheme/`) | Floating panel and a separate dock, both glass with a rim. Pill-shaped task indicators. Applets in glass cards | SVGs + `metadata.json`, blur on via `contrast`/`blur` hints. Colours come from the scheme, so it follows the accent |
 | **Global theme** (`look-and-feel/`) | Ties the parts together and sets Papirus-Dark icons, Inter, accent-from-wallpaper, and the fallback wallpaper | Look-and-feel package |
+| **Task switcher** (`tabbox/`) | One pane of frost in the middle of the screen, live windows in rows, one ring in the accent that travels | KWin window switcher package, QML only, so it needs no rebuild for a new KWin. The Plasma style draws the pane: the blur, the tint, the rim and the shadow |
 | **Fallback wallpaper** | Dark base with the website's green and orange haze, dither noise, and the faint block grid | Generated SVG/PNG at standard sizes |
 | **Zed theme** (`adapt/qdrnt_zed.py`) | The whole window frosted, the editor and terminal too, unlike editors elsewhere in the theme. Matte menus and popups. Keywords in the wallpaper's hue; functions sky, strings emerald, types amber and constants pink, with violet replacing whichever is nearest to that hue, unless violet is nearer still | Theme file written by `qdrnt-adapt`; Zed asks KWin for the blur |
 | **Konsole colour scheme** (`adapt/qdrnt-adapt`) | The terminal frosted like the title bar, with the same 16 colours as Zed's terminal | Colour scheme file written by `qdrnt-adapt`; Konsole asks KWin for the blur |
+| **Themes for other apps** (`adapt/qdrnt_apps/`) | The tokens under each app's own names, its layout left alone. Zen and Cider are frosted, the others solid, in the tokens as they look over the window. Fills are `accent` with `on-accent`; text, links and icons are `focus`, because a dark `accent` can't be read. Pill buttons, menus of 16 px and dialogs of 20 px where the app allows it | One module for each app, writing files only. A theme is turned on at most once and only without a choice of the user's (`first_time()`), and not while an app runs that would write its settings over ours (`running()`). An app that goes from dark to light by itself gets both palettes (`variants()`) |
 | **Helper** (`accent/`) | Nothing visible: keeps the accent and folder colour in step with live wallpapers | Small daemon, only if the wallpaper plugin doesn't report a colour |
 
 ## The liquid glass effect on KDE
@@ -130,11 +133,11 @@ palette changed.
 - **Blur and tint:** KWin's blur effect does this already. A style or Plasma
   theme only has to mark a region as translucent and request blur. This works
   today.
-- **Refraction (bent light at the edges):** not possible from a `QStyle`. It
-  needs a KWin effect. Better Blur DX (part of `kwin-effects-qdrnt`, already
-  installed) is the candidate. Whether it can do refraction on 6.8 needs to be
-  checked. Without it, the rim highlight and a soft inner shadow give most of
-  the impression.
+- **Refraction (bent light at the edges):** not possible from a `QStyle`. Better Blur DX 2.6.0
+  has it on 6.8, with one strength for all windows. At 100 % and 175 % scaling its maximum (30)
+  changes a pixel by at most 8 to 18 of 255, because the 27 px blur and the 75 % tint hide it.
+  It stays off: it would only show with a much weaker blur, which would make text harder to
+  read.
 - **Transparency slider:** the style scales the `glass` alpha by a setting in
   its KCM, like macOS 27's slider. 0 % makes menus and popups solid too, which
   is also what happens when blur is off.
@@ -148,10 +151,13 @@ theme will need it on, or Better Blur DX.
 
 ## Open questions
 
-1. **Green and red wallpapers.** On a green wallpaper the accent and the
-   emerald *create* colour are close (try Plasma's *Path* wallpaper). Options: accept
-   it, keep *create* buttons emerald but outlined, or push the accent's hue
-   away from emerald and red.
+1. **Green and red wallpapers.** Answered: the accent's hue is pushed away. It stays 24 degrees
+   from hue 157 (emerald) and 22 from hue 358 (red), and the push fades out at 1.6 times that
+   distance. The OKLab distance to those fills is now at least 0.07; it was 0.034 to green and
+   0.039 to red. In the exact middle of each range the accent jumps from one side to the other.
 2. Should the panel be a **top bar + bottom dock** (macOS), or a single
    floating bottom panel?
-3. **Light variant** now, or dark only for the first version? (Quadrant is dark only.)
+3. **Light variant.** Answered: a second global theme. Its lightness, in the wallpaper's hue:
+   base 90 %; window and glass 95 % at 75 % opacity; surface 98.5 %; group 97.5 %; matte
+   control 88 %; text 11 %; secondary text 25 %; focus and links are the accent, darkened to
+   5.5:1. Green and cyan status colours are darker than in dark.

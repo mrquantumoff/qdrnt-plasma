@@ -34,6 +34,8 @@ static constexpr double MenuWidth = 24;
 static constexpr double WindowWidth = 28;
 //* a surface barely wider than its origin still has to look like it grows
 static constexpr double LargestStart = 0.5;
+//* the size a surface that comes out of its own middle starts at
+static constexpr double MiddleStart = 0.9;
 
 //* logical px at the edges that stay whole while a surface is cropped: the corners of the style
 static constexpr double Corner = 20;
@@ -258,10 +260,20 @@ static bool onSidePanel(const RectF &origin)
     return panel && panel->height() > panel->width();
 }
 
+//* the task switcher, whose origin is a point: a popup's anchor may be empty as well
+static bool fromMiddle(const EffectWindow *w, const RectF &origin)
+{
+    return origin.isEmpty() && !w->isWaylandClient() && !w->isX11Client();
+}
+
 //* the small copy of the surface at its origin
 static RectF startOf(const EffectWindow *w, const RectF &origin)
 {
     const RectF home = w->frameGeometry();
+    if (fromMiddle(w, origin)) {
+        const double x = home.width() * (1 - MiddleStart) / 2, y = home.height() * (1 - MiddleStart) / 2;
+        return home.adjusted(x, y, -x, -y);
+    }
     const auto copy = [&home](double width) {
         width = std::min(width, home.width() * LargestStart);
         return QSizeF(width, width * home.height() / home.width());
@@ -604,7 +616,7 @@ void MotionEffect::aim(EffectWindow *w, Animation &animation, const RectF &to)
     double x = slow, y = slow;
     const bool movesX = std::abs(rect.left() - to.left()) + std::abs(rect.right() - to.right()) > 1;
     const bool movesY = std::abs(rect.top() - to.top()) + std::abs(rect.bottom() - to.bottom()) > 1;
-    if (movesX && movesY) {
+    if (movesX && movesY && !(animation.origin && fromMiddle(w, *animation.origin))) {
         // the other axis leads on the way back: the same arc
         (animation.sideways != animation.back ? x : y) *= Lead;
     }

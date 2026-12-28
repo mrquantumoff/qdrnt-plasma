@@ -4404,7 +4404,7 @@ bool Style::drawFramePrimitive(const QStyleOption *option, QPainter *painter, co
 
     // qdrnt: Dolphin's status bubble floats in the corner of the card with the files
     if (widget && widget->inherits("DolphinStatusBar")) {
-        _helper->renderPill(painter, QRectF(widget->rect()).adjusted(0, StatusBubbleInset, 0, -StatusBubbleInset), _helper->inputBackgroundColor(widget->window()->palette()));
+        _helper->renderInput(painter, QRectF(widget->rect()).adjusted(0, StatusBubbleInset, 0, -StatusBubbleInset), widget->window()->palette());
         return true;
     }
 
@@ -4480,7 +4480,7 @@ bool Style::drawPanelLineEditPrimitive(const QStyleOption *option, QPainter *pai
 
     // qdrnt: the breadcrumb is the same pill as the location bar it turns into
     if (widget && widget->inherits("KUrlNavigator")) {
-        _helper->renderPill(painter, QRectF(option->rect), _helper->inputBackgroundColor(widget->palette()));
+        _helper->renderInput(painter, QRectF(option->rect), widget->palette());
         return true;
     }
 
@@ -4579,7 +4579,6 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
     const qreal hover = engine.progress(widget, AnimationHover, mouseOver);
 
     // qdrnt: a matte pill; focus is a 2 px ring in the focus colour, hover a faint one
-    const auto background = _helper->inputBackgroundColor(palette, enabled ? QPalette::Active : QPalette::Disabled);
     QColor ring;
     qreal ringWidth = 2.0;
     if (hasHighlightNeutral(widget, option, mouseOver, hasFocus)) {
@@ -4590,7 +4589,7 @@ bool Style::drawFrameLineEditPrimitive(const QStyleOption *option, QPainter *pai
         ring = _helper->alphaColor(palette.color(QPalette::Text), 0.18 * hover);
         ringWidth = 1.0;
     }
-    _helper->renderPill(painter, rect, background, ring, ringWidth);
+    _helper->renderInput(painter, rect, palette, enabled ? QPalette::Active : QPalette::Disabled, ring, ringWidth);
 
     return true;
 }
@@ -4829,12 +4828,12 @@ bool Style::drawIndicatorArrowPrimitive(ArrowOrientation orientation, const QSty
         const bool arrowHover = mouseOver && (toolButtonOption->activeSubControls & SC_ToolButtonMenu);
         if (flat && menuStyle != QdrntPrivate::ToolButtonMenuArrowStyle::None) {
             if (sunken && !mouseOver) {
-                color = palette.color(QPalette::HighlightedText);
+                color = palette.color(QPalette::WindowText); // qdrnt: the button under it is only tinted
             } else if (checked && !mouseOver) {
                 color = _helper->arrowColor(palette, QPalette::WindowText);
             } else if (checked && arrowHover) {
                 // If the button is checked we have a focus color tinted background on hover
-                color = palette.color(QPalette::HighlightedText);
+                color = palette.color(QPalette::WindowText); // qdrnt: the button under it is only tinted
             } else {
                 // for menu arrows in flat toolbutton one uses animations to get the arrow color
                 // handle arrow over animation
@@ -5068,12 +5067,19 @@ bool Style::drawTabBarPanelButtonToolPrimitive(const QStyleOption *option, QPain
         parent = parent->parentWidget();
     }
     const auto &palette(parent ? parent->palette() : QApplication::palette());
-    const auto color = hasAlteredBackground(parent) ? _helper->frameBackgroundColor(palette) : palette.color(QPalette::Window);
+    auto color = hasAlteredBackground(parent) ? _helper->frameBackgroundColor(palette) : palette.color(QPalette::Window);
 
     // render flat background
+    painter->save();
+    if (isFrostedWindow(widget->window())) {
+        // qdrnt: takes the place of the tabs, as the frost around them
+        color.setAlphaF(std::clamp(StyleConfigData::windowOpacity() / 100.0, 0.0, 1.0));
+        painter->setCompositionMode(QPainter::CompositionMode_Source);
+    }
     painter->setPen(Qt::NoPen);
     painter->setBrush(color);
     painter->drawRect(rect);
+    painter->restore();
 
     return true;
 }
@@ -5198,12 +5204,15 @@ void Style::renderSelectedItem(QPainter *painter,
                                const QAbstractItemView *view) const
 {
     const QColor accent = palette.color(group, QPalette::Highlight);
-    // icon tiles get a soft fill and a ring, so the icon keeps its own colours. Text on
-    // an accent bright enough to need dark text would vanish on the soft fill
-    const bool darkText = palette.color(group, QPalette::HighlightedText).lightnessF() < 0.5;
-    if (isTall(rect) && !darkText) {
+    // icon tiles get a soft fill and a ring, so the icon keeps its own colours. The soft fill is
+    // close to the view, so text made for the accent only shows on it if it is as light as the view's
+    const auto isLight = [&](QPalette::ColorRole role) {
+        return palette.color(group, role).lightnessF() > 0.5;
+    };
+    const bool soft = isLight(QPalette::HighlightedText) == isLight(QPalette::Text);
+    if (isTall(rect) && soft) {
         _helper->renderPill(painter, rect, _helper->alphaColor(accent, mouseOver ? 0.36 : 0.28), _helper->focusColor(palette), 1, radius);
-    } else if (view && view->inherits("QComboBoxListView") && !darkText) {
+    } else if (view && view->inherits("QComboBoxListView") && soft) {
         _helper->renderPill(painter, rect, _helper->alphaColor(accent, 0.14), accent, 1.5, radius);
     } else {
         _helper->renderPill(painter, rect, mouseOver ? accent.lighter(108) : accent, QColor(), 0, radius);
@@ -5908,6 +5917,10 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
 
     // qdrnt: white on emerald, and on the red a destructive button takes under the pointer
     if (enabled) {
+        if (textRole == QPalette::HighlightedText) {
+            // the accent fill stays when the window is inactive
+            palette.setColor(textRole, palette.color(QPalette::Active, textRole));
+        }
         const auto role = buttonRole(buttonOption, widget);
         qreal white = 0;
         if (role == ButtonRole::Create) {
@@ -5917,6 +5930,10 @@ bool Style::drawPushButtonLabelControl(const QStyleOption *option, QPainter *pai
         }
         if (white > 0) {
             palette.setColor(textRole, KColorUtils::mix(palette.color(textRole), Qt::white, white));
+        }
+        if (textRole == QPalette::HighlightedText || white > 0) {
+            // one-colour icons are painted in the window's text colour
+            palette.setColor(QPalette::WindowText, palette.color(textRole));
         }
     }
 
@@ -8048,6 +8065,26 @@ bool Style::drawGroupBoxComplexControl(const QStyleOptionComplex *option, QPaint
 }
 
 //______________________________________________________________
+//* qdrnt: a button in a tab bar that lies on tabs or on the arrows, as Dolphin's does when there are many tabs
+static bool coversTabs(const QWidget *button)
+{
+    const auto tabBar = button ? qobject_cast<const QTabBar *>(button->parentWidget()) : nullptr;
+    if (!tabBar) {
+        return false;
+    }
+    const QRect rect = button->geometry();
+    for (int i = 0; i < tabBar->count(); i++) {
+        if (tabBar->tabRect(i).intersects(rect)) {
+            return true;
+        }
+    }
+    const auto others = tabBar->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly);
+    return std::any_of(others.begin(), others.end(), [&](const QToolButton *other) {
+        return other != button && other->isVisible() && other->geometry().intersects(rect);
+    });
+}
+
+//______________________________________________________________
 bool Style::drawToolButtonComplexControl(const QStyleOptionComplex *option, QPainter *painter, const QWidget *widget) const
 {
     // cast option and check
@@ -8058,8 +8095,9 @@ bool Style::drawToolButtonComplexControl(const QStyleOptionComplex *option, QPai
 
     bool flat = option->state & QStyle::State_AutoRaise;
 
-    // detect buttons in tabbar, for which special rendering is needed
-    const bool inTabBar(widget && qobject_cast<const QTabBar *>(widget->parentWidget()));
+    // qdrnt: the arrows that scroll a tab bar cover the tabs below them. Any other button in one, such as
+    // Dolphin's for a new tab, is a tool button like all the others.
+    const bool inTabBar(toolButtonOption->arrowType != Qt::NoArrow && widget && qobject_cast<const QTabBar *>(widget->parentWidget()));
     if (inTabBar) {
         const bool hovered = option->state & QStyle::State_MouseOver;
         buttonMotion(widget, hovered, false, (option->state & QStyle::State_HasFocus) && !hovered);
@@ -8080,9 +8118,10 @@ bool Style::drawToolButtonComplexControl(const QStyleOptionComplex *option, QPai
         if (!flat) {
             copy.rect = buttonRect;
         }
-        if (inTabBar) {
+        if (inTabBar || coversTabs(widget)) {
             drawTabBarPanelButtonToolPrimitive(&copy, painter, widget);
-        } else {
+        }
+        if (!inTabBar) {
             drawPrimitive(PE_PanelButtonTool, &copy, painter, widget);
         }
     }
@@ -8275,7 +8314,7 @@ bool Style::drawSpinBoxComplexControl(const QStyleOptionComplex *option, QPainte
         flat |= (rect.height() < 2 * Metrics::Frame_FrameWidth + Metrics::SpinBox_ArrowButtonWidth);
         if (flat) {
             // qdrnt: compact spin boxes are still pills
-            _helper->renderPill(painter, QRectF(rect), _helper->inputBackgroundColor(palette, (option->state & State_Enabled) ? QPalette::Active : QPalette::Disabled));
+            _helper->renderInput(painter, QRectF(rect), palette, (option->state & State_Enabled) ? QPalette::Active : QPalette::Disabled);
 
         } else {
             drawPrimitive(PE_FrameLineEdit, option, painter, widget);
@@ -8966,8 +9005,8 @@ QIcon Style::toolBarExtensionIcon(StandardPixmap standardPixmap, const QStyleOpt
                                        {palette.color(QPalette::Active, QPalette::WindowText), QIcon::Active, QIcon::Off},
                                        {palette.color(QPalette::Disabled, QPalette::WindowText), QIcon::Disabled, QIcon::Off},
 
-                                       {palette.color(QPalette::Active, QPalette::HighlightedText), QIcon::Normal, QIcon::On},
-                                       {palette.color(QPalette::Active, QPalette::HighlightedText), QIcon::Selected, QIcon::On},
+                                       {palette.color(QPalette::Active, QPalette::WindowText), QIcon::Normal, QIcon::On},
+                                       {palette.color(QPalette::Active, QPalette::WindowText), QIcon::Selected, QIcon::On},
                                        {palette.color(QPalette::Active, QPalette::WindowText), QIcon::Active, QIcon::On},
                                        {palette.color(QPalette::Disabled, QPalette::WindowText), QIcon::Disabled, QIcon::On}};
 

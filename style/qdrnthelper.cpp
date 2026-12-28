@@ -196,10 +196,18 @@ void Helper::renderPill(QPainter *painter, const QRectF &rect, const QBrush &fil
 }
 
 //____________________________________________________________________
-QColor Helper::inputBackgroundColor(const QPalette &palette, QPalette::ColorGroup group) const
+void Helper::renderInput(QPainter *painter, const QRectF &rect, const QPalette &palette, QPalette::ColorGroup group, const QColor &ring, qreal ringWidth) const
 {
-    // qdrnt: a step above both the window and the matte cards, so fields read on either
-    return KColorUtils::mix(palette.color(group, QPalette::Window), palette.color(group, QPalette::WindowText), 0.11);
+    const QColor window = palette.color(group, QPalette::Window);
+    const QColor text = palette.color(group, QPalette::WindowText);
+    if (text.lightnessF() < window.lightnessF()) {
+        // a step towards the text would be a dirty grey, which looks disabled
+        renderPill(painter, rect, palette.color(group, QPalette::Base), alphaColor(text, 0.16), 1);
+        renderPill(painter, rect, Qt::NoBrush, ring, ringWidth);
+    } else {
+        // a step above both the window and the matte cards, so fields read on either
+        renderPill(painter, rect, KColorUtils::mix(window, text, 0.11), ring, ringWidth);
+    }
 }
 
 //____________________________________________________________________

@@ -1,6 +1,6 @@
 # qdrnt-plasma
 
-**qdrnt Glass**: a dark KDE Plasma 6 theme that takes its colours from your
+**qdrnt Glass**: a dark or light KDE Plasma 6 theme that takes its colours from your
 wallpaper. It has Quadrant's pill shapes, its emerald for buttons that add
 something, red for what deletes, and its emerald-to-orange gradient in progress
 bars. All of that is on subtle frosted glass, with the materials and the motion of
@@ -28,8 +28,10 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin/gestures/` | KWin effect: desktops and the overview follow the fingers and keep their speed |
 | `kwin-settings/` | *Quadrant Effects*, the page for these effects in System Settings |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
-| `lookandfeel/` | Global theme *qdrnt Glass*, with [Inter](https://rsms.me/inter/) as the font, an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
-| `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Zed theme, a Quadrant theme and a Konsole colour scheme from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
+| `lookandfeel/` | Global themes *qdrnt Glass* and *qdrnt Glass Light*, with [Inter](https://rsms.me/inter/) as the font, an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
+| `gtk/` | GTK theme, generated: Breeze's with the theme's pills, cards, menus and title buttons on top, for GTK 3 and for GTK 4 without libadwaita |
+| `tabbox/` | Task switcher for Alt+Tab: live windows on one pane of the theme's glass |
+| `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Konsole colour scheme, a style sheet for libadwaita and themes for Zed, Quadrant and the apps [listed below](#apps) from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout; the one for the KWin effects is in `kwin/` |
 | `docs/` | [The rules of motion and veil](docs/motion.md), the design concept and the generator for its mockup |
 | `tools/` | Breeze importer, offscreen style gallery |
@@ -40,20 +42,48 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
 
 1. picks the wallpaper's dominant hue from a chroma-weighted hue histogram;
-2. writes a full KDE colour scheme: dark neutrals of that hue, an accent at
-   `hsl(h, 60–85 %, 48 %)`, fixed emerald/red semantic colours;
+2. writes a full KDE colour scheme: dark or [light](#light) neutrals of that hue, an accent
+   at `hsl(h, 60–85 %, 48 %)`, fixed emerald/red semantic colours. On a green or red
+   wallpaper the accent's hue moves aside, so that it can't be taken for *create* or
+   *delete*;
 3. sets the frost opacity, 75 %, for menus, popups, panels, title bars and windows.
    This also resets the *Menu* slider on the style's *Transparency* page; to keep your
    own value, put `Manual=true` in the `[Adaptive]` group of `~/.config/qdrntrc`;
-4. points the `Papirus-qdrnt` icon theme's folders at the nearest Papirus
-   colour;
+4. points the `Papirus-qdrnt` icon theme's folders at the Papirus colour nearest to the
+   accent, and its other icons at Papirus' dark or light ones;
 5. writes a *qdrnt Glass* theme for [Zed](https://zed.dev), if Zed is installed;
 6. writes a *qdrnt Glass* colour scheme for Konsole, if Konsole is installed;
-7. writes a *qdrnt Glass* theme for [Quadrant](https://usequadrant.dev), if you have started it once.
+7. writes a *qdrnt Glass* theme for [Quadrant](https://usequadrant.dev), if you have started it once;
+8. writes a style sheet for libadwaita apps, and turns on the *qdrnt Glass* GTK theme for all
+   other [GTK](#gtk) apps, once;
+9. writes a *qdrnt Glass* theme for each [app below](#apps) that is installed.
 
 The style, decoration and Plasma style all draw from the colour scheme, so
 everything follows. Without a wallpaper image, or with one that has almost no
 colour, it falls back to Quadrant blue.
+
+## Light
+
+*qdrnt Glass Light* is the same theme with light glass. Choose it in System Settings →
+Global Theme, or with
+
+```sh
+plasma-apply-lookandfeel -a org.qdrnt.glass.light.desktop
+```
+
+To have it by day and the dark one by night, turn on *Switch to Dark Mode at Night* on the
+same page, with *qdrnt Glass Light* as the light theme and *qdrnt Glass* as the dark one.
+`qdrnt-adapt` follows within about three seconds, with the colours of the wallpaper.
+`Appearance=light` or `Appearance=dark` in the `[Adaptive]` group of `~/.config/qdrntrc`
+overrules the global theme.
+
+Zed's theme follows at once. Quadrant reads its themes when it starts or when you open its
+settings, and Konsole windows that are already open keep their colours until you restart
+Konsole.
+
+The outline from KDE Rounded Corners ends in a dark grey, which would be a black line around
+a light window. If its colours are the ones from qdrnt Linux's settings, `qdrnt-adapt` changes
+them with the theme. It leaves your own colours alone.
 
 ## Frost
 
@@ -75,8 +105,9 @@ RefractionStrength=0
 ```
 
 Whole windows are frosted in Qt Widgets apps, such as Dolphin and Kate, and in Zed and
-Konsole. Kirigami, GTK and Electron windows are solid, and only their title bar is
-frosted, if KWin draws it. Some apps that render video or GL, such as Krita, Kdenlive,
+Konsole. Kirigami, GTK and most Electron windows are solid, and only their title bar is
+frosted, if KWin draws it. Zen and Cider are frosted by name, through `WindowClasses` of
+Better Blur DX. Some apps that render video or GL, such as Krita, Kdenlive,
 OBS and VLC, are excluded by name. The list is `FrostedWindowsExclude` in the `[Style]`
 group of `~/.config/qdrntrc`; your own value replaces the whole list.
 
@@ -123,7 +154,13 @@ is and keeps its speed.
   the side goes there. Typing searches with KRunner,
   and the results take their place. At the bottom the dock stays where it is, with
   its magnification. An app dragged from it to a desktop, small or large, or to the plus
-  opens a window there.
+  opens a window there. The application launcher comes first in that dock, with the icon
+  it has in the panel. A click on it closes the overview and opens the launcher's menu.
+- **The task switcher** (Alt+Tab) is one pane of the theme's glass with every window on it,
+  live, in its proportions and with the icon of its app. One ring goes to the selected
+  window. The arrow keys and the wheel move it too, a click goes to a window, and a middle
+  click or the button in its corner closes it. With many windows the rows get lower, and
+  then they scroll.
 - **In the dock**, icons grow towards the pointer (to twice their size, and only in a
   panel at the bottom of the screen; System Settings → Application Style → configure
   *Qdrnt* → *Dock* has a slider for it), and the dot under a running app stretches into
@@ -168,6 +205,93 @@ The terminal is frosted like the title bar, and has the same 16
 colours as Zed's. Konsole reads the file when it starts, so after a wallpaper
 change, windows that are already open keep their colours.
 
+## GTK
+
+GTK apps have the same buttons, fields, lists, menus and title buttons as the rest of the
+desktop, light or dark. Their windows are solid, in the colour that a title bar has without
+its transparency, because GTK can't blur what is behind it. This needs `breeze-gtk` and
+`kde-gtk-config`.
+
+- **GTK 3, and GTK 4 without libadwaita**, use the GTK theme `qdrnt-glass`. `qdrnt-adapt`
+  turns it on once, and only if the GTK theme was Breeze. To use another, pick it in System
+  Settings → Colors & Themes → Application Style → *Configure GNOME/GTK Application Style*.
+- **libadwaita** ignores themes. `qdrnt-adapt` writes `~/.config/gtk-4.0/qdrnt.css` for it and
+  adds one line to `gtk.css` that imports it. Your own rules in `gtk.css` stay, and win.
+
+Running GTK 3 apps follow the wallpaper at once. GTK 4 apps get the new colours when you start
+them again; those with libadwaita do follow a change between light and dark.
+
+Flatpak apps don't see these files. For those with GTK 4:
+
+```sh
+flatpak override --user --filesystem=xdg-config/gtk-4.0:ro
+```
+
+If you go back to another application style, `qdrnt-adapt` takes all of this away again. If you
+disable `qdrnt-adapt` first, delete the line `@import 'qdrnt.css';` from
+`~/.config/gtk-4.0/gtk.css` and pick the *Breeze* GTK theme.
+
+## Apps
+
+`qdrnt-adapt` also keeps a *qdrnt Glass* theme up to date for these apps, dark or light
+with the desktop. It turns a theme on at most once, and only if you have not picked one
+yourself. What you choose afterwards stays. If you install an app later, run
+`systemctl --user restart qdrnt-adapt`, or wait for the next wallpaper change.
+
+| App | What you do | New colours come |
+|---|---|---|
+| Firefox, Zen, LibreWolf, Waterfox, Floorp, Thunderbird | nothing, restart it once | at the next start |
+| OBS Studio (30.2 and newer) | nothing | at the next start |
+| Heroic Games Launcher | nothing | at the next start |
+| VS Code, VSCodium, Code - OSS, Cursor | nothing | at once |
+| Obsidian | nothing | at once |
+| Vesktop, Vencord, Equicord, Equibop, BetterDiscord | nothing | at once |
+| Telegram | open the file once, see below | at once |
+| Cider 4 | pick it once, see below | at once, with the file watcher on |
+| Spotify with [Spicetify](https://spicetify.app) | apply it, see below | after `spicetify refresh` |
+
+If a theme that should come on by itself does not, the app was probably open, or you had
+picked a theme in it before. Pick *qdrnt Glass* in the app's own theme settings then.
+
+**Firefox and its relatives.** The theme is `chrome/qdrnt-glass.css` in each profile you have
+used, imported at the top of `userChrome.css` and `userContent.css`, so your own rules win. It
+sets colours and corners and leaves the layout alone. Zen is frosted, the others are solid. A
+theme from the add-ons page, a Zen space with colours of its own and private windows keep their
+look. If you have stylesheets of your own but they are switched off in `about:config`, nothing is
+turned on. To remove the theme, delete the `@import "qdrnt-glass.css";` line from both files.
+
+**Telegram.** Settings → Chat Settings → *Choose from file*, open
+`~/.local/share/TelegramDesktop/qdrnt-glass.tdesktop-theme` and press *Keep changes*. In the
+Flatpak the file is in `~/.var/app/org.telegram.desktop/data/TelegramDesktop`. Telegram watches
+the file from then on, so leave it where it is.
+
+**Cider 4.** Settings → Extensions, turn on *qdrnt Glass*, and turn on the theme file watcher
+there for new colours without a restart. The window is frosted if Cider's window is
+transparent and its vibrancy is not *None* (both in its visual settings).
+
+**Spotify.** Spicetify copies a theme into Spotify's own files, so `qdrnt-adapt` never applies
+it for you:
+
+```sh
+spicetify config current_theme qdrnt-glass color_scheme qdrnt
+spicetify apply
+```
+
+**VS Code.** Both variants come as a small local extension, and the editor changes between them
+with the desktop (`window.autoDetectColorScheme`). If you uninstall the extension, it stays gone.
+
+**Obsidian.** Themes belong to a vault, so each vault gets it.
+
+**Apps without a theme of ours:**
+
+- qBittorrent, Prism Launcher and LibreOffice, installed as packages, draw with the Qt style and
+  follow the desktop already. In Prism, leave the theme on *System*.
+- Discord's own client loads no themes. The theme needs one of the clients in the table, and
+  `qdrnt-adapt` does not install them.
+- Steam can only be themed by patching it with a mod such as Millennium.
+- JetBrains IDEs take themes only as plugins from an archive.
+- Signal has no themes.
+
 ## Install (Arch / CachyOS)
 
 ```sh
@@ -178,7 +302,12 @@ plasma-apply-lookandfeel -a org.qdrnt.glass.desktop
 ```
 
 This keeps your panels. For the top bar and dock in the screenshot, add `--resetLayout`
-to the last command. It replaces your whole desktop layout, widgets included.
+to the last command. It replaces your whole desktop layout, widgets included. The dock starts with the
+application launcher.
+
+The global theme brings the task switcher with it. If you had qdrnt Glass before 0.15, run
+the last command again, or pick *qdrnt Glass* in System Settings → Window Management →
+Task Switcher.
 
 The first package, `kwin-effects-qdrnt`, has the theme's KWin effects, which are on by
 default; the theme depends on it. It also has

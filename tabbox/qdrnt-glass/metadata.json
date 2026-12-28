@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "KWin/WindowSwitcher",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "Description": "Live windows on one pane of frosted glass",
+        "Icon": "preferences-system-windows-switcher-thumbnail-grid",
+        "Id": "qdrnt-glass",
+        "License": "GPL-3.0-or-later",
+        "Name": "qdrnt Glass"
+    },
+    "X-Plasma-API": "declarativeappletscript"
+}

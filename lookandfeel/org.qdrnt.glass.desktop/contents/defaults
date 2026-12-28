@@ -24,5 +24,8 @@ cursorTheme=breeze_cursors
 library=org.kde.qdrnt
 theme=Qdrnt
 
+[kwinrc][WindowSwitcher]
+LayoutName=qdrnt-glass
+
 [ksplashrc][KSplash]
 Theme=org.qdrnt.glass.desktop
