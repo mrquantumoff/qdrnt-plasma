@@ -61,11 +61,12 @@ def first_time(app: str) -> bool:
 
 def running(*names: str) -> bool:
     """Whether a program with one of these names runs, so has its settings in memory and
-    would write them over ours."""
-    for comm in pathlib.Path("/proc").glob("[0-9]*/comm"):
+    would write them over ours. An Electron app may only be a folder in its arguments."""
+    for proc in pathlib.Path("/proc").glob("[0-9]*"):
         try:
-            if comm.read_text().strip() in names:  # cut to 15 characters
-                return True
+            args = (proc / "cmdline").read_text(errors="replace").split("\0")[:2]
         except OSError:  # it ended meanwhile
             continue
+        if any(part in names for arg in args for part in pathlib.PurePath(arg).parts):
+            return True
     return False
