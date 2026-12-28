@@ -101,6 +101,8 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors DESTINATION ${KDE_IN
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colorscheme DESTINATION ${KDE_INSTALL_DATADIR}/konsole)
 install(DIRECTORY lookandfeel/org.qdrnt.glass.desktop DESTINATION ${KDE_INSTALL_DATADIR}/plasma/look-and-feel)
 install(DIRECTORY tabbox/qdrnt-glass DESTINATION ${KDE_INSTALL_DATADIR}/kwin/tabbox)
+# a KWin effect that is a script: unlike the ones in kwin/ it runs in every version of KWin
+install(DIRECTORY matte/ DESTINATION ${KDE_INSTALL_DATADIR}/kwin/effects/qdrnt_matte)
 
 # qdrnt Glass Light: the dark global theme with another name, colour scheme and previews. Plasma
 # tells light from dark by the scheme's window colour, for its switch at sunrise and sunset.
