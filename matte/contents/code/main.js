@@ -19,6 +19,8 @@ const Mode = {Off: 0, Automatic: 1, Always: 2};
 const Blurs = ["blur", "better_blur_dx"];
 const Veil = "qdrnt_veil";
 const Corners = "kwin4_effect_shapecorners";
+// they move the windows off the screen themselves
+const DesktopShowers = ["windowaperture", "eyeonscreen"];
 
 const CornerRadius = 22; // of the decoration
 
@@ -26,6 +28,8 @@ const CornerRadius = 22; // of the decoration
 const Game = /steam_app_|gamescope|minecraft(?!.?launcher)|-linux-shipping|_linux(64)?( |$)|\.x86_64( |$)/i;
 // Wine also runs programs that aren't games
 const Wine = /\.exe( |$)/i;
+// Any other program in fullscreen is left alone, as it may be a video or a game that isn't known here
+const Glass = /org\.kde\.(konsole|yakuake|dolphin|kate|kwrite)|dev\.zed\.zed|ghostty|kitty|alacritty|foot|wezterm/i;
 
 const GameGrace = 5000; // a game that comes back from another window or restarts
 const StartGrace = 3000; // KWin is still loading effects
@@ -111,8 +115,14 @@ function retake(box) {
 
 // KWin draws a window for as long as it has an animation, so one that is hidden must not have a box.
 // The effects that show it nevertheless, on its way out or on another desktop, ask for blur behind it.
-function shown(w) {
-    return w.visible || w.data(Effect.WindowForceBlurRole);
+// So does the slide between desktops for every window, minimised ones too: those get no new box.
+function shown(box) {
+    const w = box.window;
+    if (w.hiddenByShowDesktop && !DesktopShowers.some(name => effects.isEffectLoaded(name))) {
+        return false;
+    }
+    const elsewhere = !w.minimized && !(w.onCurrentDesktop && w.onCurrentActivity);
+    return w.visible || w.data(Effect.WindowForceBlurRole) && (box.animations || elsewhere);
 }
 
 function refresh() {
@@ -122,7 +132,7 @@ function refresh() {
         if (!box || w.deleted) {
             continue; // a window that closes keeps what it has
         }
-        const wanted = (solid || box.redrawn && box.animations) && shown(w) && !w.fullScreen && !isGame(w) && !gameAbove.includes(w.screen);
+        const wanted = (solid || box.redrawn && box.animations) && shown(box) && (!w.fullScreen || Glass.test(w.windowClass)) && !isGame(w) && !gameAbove.includes(w.screen);
         if (!wanted) {
             clear(box);
         } else if (!box.animations) {
@@ -150,6 +160,12 @@ function isGame(w) {
     return Game.test(w.windowClass) || w.fullScreen && Wine.test(w.windowClass);
 }
 
+// What is left of a grace time, also when the clock was set back meanwhile
+function left(since, grace) {
+    const rest = since + grace - Date.now();
+    return rest > 0 && rest <= grace ? rest : 0;
+}
+
 function blurred() {
     return unloaded.some(name => Blurs.includes(name)) || effects.activeEffects.some(name => Blurs.includes(name));
 }
@@ -158,17 +174,17 @@ function due() {
     if (mode !== Mode.Automatic) {
         return mode === Mode.Always;
     }
-    const now = Date.now();
     if (effects.stackingOrder.some(w => isGame(w) && !w.minimized && !w.deleted)) {
-        lastGame = now;
+        lastGame = Date.now();
         return true;
     }
-    if (now < lastGame + GameGrace) {
-        updateIn(lastGame + GameGrace - now);
+    const game = left(lastGame, GameGrace), start = left(started, StartGrace);
+    if (game) {
+        updateIn(game);
         return true;
     }
-    if (now < started + StartGrace) {
-        updateIn(started + StartGrace - now);
+    if (start) {
+        updateIn(start);
         return solid;
     }
     return locked ? solid : !blurred(); // no blur is active on the lock screen
@@ -192,7 +208,9 @@ function update() {
         }
         if (names.length) {
             names.forEach(name => effects.unloadEffect(name));
-            remember(unloaded.filter(name => !names.includes(name)).concat(names));
+            // of two blurs, the later one is what was chosen meanwhile
+            const blurs = names.some(name => Blurs.includes(name)) ? Blurs : [];
+            remember(unloaded.filter(name => !names.includes(name) && !blurs.includes(name)).concat(names));
         }
     } else if (unloaded.length) {
         const names = unloaded;
@@ -321,12 +339,13 @@ effects.windowActivated.connect(w => {
     updateSoon();
 });
 effects.windowDataChanged.connect((w, role) => {
-    if (role === Effect.WindowForceBlurRole && !capturing && solid) {
+    if (role === Effect.WindowForceBlurRole && !capturing && (solid || boxes.get(w)?.animations)) {
         updateSoon();
     }
 });
 effects.stackingOrderChanged.connect(updateSoon);
 effects.desktopChanged.connect(updateSoon);
+effects.showingDesktopChanged.connect(updateSoon);
 effects.currentActivityChanged.connect(updateSoon);
 effects.screenLockingChanged.connect(now => {
     locked = now;
