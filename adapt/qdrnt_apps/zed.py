@@ -16,11 +16,9 @@ from .common import CONFIG, NAME, write
 CLEAR: P.Color = (0.0, 0.0, 0.0, 0.0)
 
 
-def _rgb(value: int) -> P.Color:
-    return (value >> 16) / 255, (value >> 8 & 0xff) / 255, (value & 0xff) / 255, 1.0
-
-
-SKY, PINK, ORANGE = _rgb(0x38bdf8), _rgb(0xf472b6), _rgb(0xfb923c)
+# Three more roles than the palette has, for a dark and for a light theme
+DARK = {name: P.from_hex(value) for name, value in {"sky": 0x38bdf8, "pink": 0xf472b6, "orange": 0xfb923c}.items()}
+LIGHT = {name: P.from_hex(value) for name, value in {"sky": 0x075985, "pink": 0xbe185d, "orange": 0x9a3412}.items()}
 
 
 def _hex(c: P.Color) -> str:
@@ -31,22 +29,23 @@ def _alpha(c: P.Color, a: float) -> P.Color:
     return (*c[:3], a)
 
 
-def _white(a: float) -> P.Color:
-    return 1.0, 1.0, 1.0, a
+def _more(t: dict[str, P.Color]) -> dict[str, P.Color]:
+    return LIGHT if P.is_light(t) else DARK
 
 
-def syntax_roles(hue: float) -> dict[str, P.Color]:
-    """One fixed colour per role. Keywords take the wallpaper's hue, so the role
+def syntax_roles(t: dict[str, P.Color]) -> dict[str, P.Color]:
+    """One fixed colour per role. Keywords take the accent's hue, so the role
     whose own colour is nearest to that gives way to violet, unless violet is nearer still."""
-    roles = {"function": SKY, "string": P.POSITIVE, "type": P.NEUTRAL, "constant": PINK}
+    roles = {"function": _more(t)["sky"], "string": t["positive"], "type": t["neutral"], "constant": _more(t)["pink"]}
+    hue = colorsys.rgb_to_hls(*t["accent"][:3])[0]
 
     def distance(c: P.Color) -> float:
         d = abs(colorsys.rgb_to_hls(*c[:3])[0] - hue)
         return min(d, 1 - d)
 
     nearest = min(roles, key=lambda role: distance(roles[role]))
-    if distance(roles[nearest]) < distance(P.VIOLET):
-        roles[nearest] = P.VIOLET
+    if distance(roles[nearest]) < distance(t["violet"]):
+        roles[nearest] = t["violet"]
     return roles
 
 
@@ -66,7 +65,7 @@ def _syntax(t: dict[str, P.Color], roles: dict[str, P.Color]) -> dict[str, dict]
         (muted, ("operator", "punctuation", "punctuation.bracket", "punctuation.delimiter",
                  "punctuation.list_marker", "punctuation.markup", "punctuation.special")),
         (comment, ("comment", "comment.doc", "hint", "predictive")),
-        (P.NEGATIVE, ("diff.minus",)),
+        (t["negative"], ("diff.minus",)),
     ]
     styles = {name: {"color": _hex(color)} for color, names in groups for name in names}
     for name in ("comment", "comment.doc", "predictive", "emphasis"):
@@ -94,9 +93,9 @@ def _terminal(t: dict[str, P.Color]) -> dict[str, P.Color]:
 def _status(t: dict[str, P.Color]) -> dict[str, P.Color]:
     faint = P.over(_alpha(t["muted"], 0.72), t["surface"])
     colors = {
-        "created": P.POSITIVE, "success": P.POSITIVE,
-        "modified": P.NEUTRAL, "warning": P.NEUTRAL, "conflict": ORANGE,
-        "deleted": P.NEGATIVE, "error": P.NEGATIVE,
+        "created": t["positive"], "success": t["positive"],
+        "modified": t["neutral"], "warning": t["neutral"], "conflict": _more(t)["orange"],
+        "deleted": t["negative"], "error": t["negative"],
         "info": t["focus"], "renamed": t["focus"],
         "hint": faint, "hidden": faint, "ignored": faint, "predictive": faint, "unreachable": faint,
     }
@@ -128,19 +127,19 @@ def _chrome(t: dict[str, P.Color]) -> dict[str, P.Color]:
         "tab.active_background": _alpha(P.over(t["raised"], popup), 0.6),
         "tab.inactive_background": _alpha(t["window"], 0.6),  # also the label of a tab being dragged
 
-        "border": _white(0.11),
-        "border.variant": _white(0.07),
+        "border": P.ink(t, 0.11),
+        "border.variant": P.ink(t, 0.07),
         "border.focused": focus,
         "border.selected": accent,
-        "border.disabled": _white(0.05),
-        "pane_group.border": _white(0.07),
+        "border.disabled": P.ink(t, 0.05),
+        "pane_group.border": P.ink(t, 0.07),
         "panel.focused_border": focus,
 
         "element.background": t["raised"],
         "element.hover": P.over(t["control"], popup),
-        "element.active": _white(0.18),
+        "element.active": P.ink(t, 0.18),
         "element.selected": selection,
-        "element.disabled": _white(0.04),
+        "element.disabled": P.ink(t, 0.04),
         "element.selection_background": _alpha(accent, 0.4),
         "ghost_element.hover": t["raised"],
         "ghost_element.active": selection,
@@ -159,41 +158,41 @@ def _chrome(t: dict[str, P.Color]) -> dict[str, P.Color]:
         "icon.disabled": disabled,
         "icon.accent": focus,
         "link_text.hover": focus,
-        "debugger.accent": P.NEGATIVE,
+        "debugger.accent": t["negative"],
 
         "search.match_background": _alpha(accent, 0.25),
-        "search.active_match_background": _alpha(P.NEUTRAL, 0.45),
+        "search.active_match_background": _alpha(t["neutral"], 0.45),
 
-        "version_control.conflict": ORANGE,
+        "version_control.conflict": _more(t)["orange"],
         "version_control.renamed": focus,
-        "version_control.word_added": _alpha(P.POSITIVE, 0.3),
-        "version_control.word_deleted": _alpha(P.NEGATIVE, 0.3),
-        "version_control.conflict_marker.ours": _alpha(P.POSITIVE, 0.12),
-        "version_control.conflict_marker.theirs": _alpha(P.BLUE, 0.12),
+        "version_control.word_added": _alpha(t["positive"], 0.3),
+        "version_control.word_deleted": _alpha(t["negative"], 0.3),
+        "version_control.conflict_marker.ours": _alpha(t["positive"], 0.12),
+        "version_control.conflict_marker.theirs": _alpha(t["blue"], 0.12),
 
-        "panel.indent_guide": _white(0.07),
-        "panel.indent_guide_hover": _white(0.18),
+        "panel.indent_guide": P.ink(t, 0.07),
+        "panel.indent_guide_hover": P.ink(t, 0.18),
         "panel.indent_guide_active": _alpha(focus, 0.6),
-        "scrollbar.thumb.background": _white(0.16),
-        "scrollbar.thumb.hover_background": _white(0.28),
-        "scrollbar.thumb.active_background": _white(0.36),
-        "minimap.thumb.background": _white(0.08),
-        "minimap.thumb.hover_background": _white(0.13),
-        "minimap.thumb.active_background": _white(0.18),
+        "scrollbar.thumb.background": P.ink(t, 0.16),
+        "scrollbar.thumb.hover_background": P.ink(t, 0.28),
+        "scrollbar.thumb.active_background": P.ink(t, 0.36),
+        "minimap.thumb.background": P.ink(t, 0.08),
+        "minimap.thumb.hover_background": P.ink(t, 0.13),
+        "minimap.thumb.active_background": P.ink(t, 0.18),
 
         "editor.foreground": text,
         "editor.code_lens.foreground": _alpha(muted, 0.75),
-        "editor.active_line.background": _white(0.04),
+        "editor.active_line.background": P.ink(t, 0.04),
         "editor.highlighted_line.background": t["accent-faint"],
-        "editor.debugger_active_line.background": _alpha(P.NEUTRAL, 0.16),
+        "editor.debugger_active_line.background": _alpha(t["neutral"], 0.16),
         "editor.line_number": _alpha(muted, 0.55),
         "editor.hover_line_number": muted,
         "editor.active_line_number": focus,
         "editor.invisible": _alpha(muted, 0.35),
-        "editor.wrap_guide": _white(0.05),
-        "editor.active_wrap_guide": _white(0.11),
-        "editor.indent_guide": _white(0.07),
-        "editor.indent_guide_active": _white(0.22),
+        "editor.wrap_guide": P.ink(t, 0.05),
+        "editor.active_wrap_guide": P.ink(t, 0.11),
+        "editor.indent_guide": P.ink(t, 0.07),
+        "editor.indent_guide_active": P.ink(t, 0.22),
         "editor.document_highlight.read_background": _alpha(accent, 0.2),
         "editor.document_highlight.write_background": _alpha(accent, 0.32),
         "editor.document_highlight.bracket_background": _alpha(focus, 0.2),
@@ -207,8 +206,9 @@ def _chrome(t: dict[str, P.Color]) -> dict[str, P.Color]:
 
 
 def theme(t: dict[str, P.Color], hue: float) -> dict:
-    """The theme file's contents. `t` is `qdrnt_palette.tokens()` for `hue`."""
-    roles = syntax_roles(hue)
+    """The theme file's contents. `t` is `qdrnt_palette.tokens()`. There is one theme, dark or
+    light with the desktop, so whoever has picked it follows that too."""
+    roles = syntax_roles(t)
     people = [t["focus"], *roles.values()]
     style = {
         "background.appearance": "blurred",
@@ -221,7 +221,7 @@ def theme(t: dict[str, P.Color], hue: float) -> dict:
         "$schema": "https://zed.dev/schema/themes/v0.2.0.json",
         "name": NAME,
         "author": "qdrnt",
-        "themes": [{"name": NAME, "appearance": "dark", "style": style}],
+        "themes": [{"name": NAME, "appearance": "light" if P.is_light(t) else "dark", "style": style}],
     }
 
 
