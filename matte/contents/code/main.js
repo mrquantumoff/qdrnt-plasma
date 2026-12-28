@@ -54,10 +54,6 @@ const boxes = new Map(); // window -> its box
 // ---- the box
 
 function capture(box) {
-    if (box.waiting) {
-        box.stale = true;
-        return;
-    }
     const w = box.window;
     const frame = w.geometry, all = w.expandedGeometry, scale = w.screen.devicePixelRatio;
     const uniforms = {radius: w.hasDecoration ? CornerRadius * scale : 0};
@@ -85,8 +81,27 @@ function capture(box) {
 
 function clear(box) {
     if (box.animations) {
-        cancel(box.animations);
+        const animations = box.animations;
         box.animations = null;
+        cancel(animations);
+    }
+}
+
+// The window has changed. Never at once: windowDamaged also comes while KWin takes an animation off
+// its list, when that hides the window, and the list must not change then.
+function renew(box) {
+    if (box.animations && !box.stale) {
+        box.stale = true;
+        later(() => retake(box));
+    }
+}
+
+function retake(box) {
+    if (box.stale && !box.waiting) {
+        box.stale = false;
+        if (box.animations && !box.window.deleted) {
+            capture(box);
+        }
     }
 }
 
@@ -119,7 +134,7 @@ function refresh() {
 function captureOutline(w) {
     const box = boxes.get(w);
     if (box && box.animations && effects.isEffectLoaded(Corners)) {
-        capture(box);
+        renew(box);
         box.outline = Date.now() + 300;
         endIn(w, 300);
     }
@@ -238,11 +253,6 @@ function added(w) {
     }
     const box = {window: w, animations: null, waiting: false, stale: false, redrawn: false, outline: 0, size: ""};
     boxes.set(w, box);
-    const changed = () => {
-        if (box.animations) {
-            capture(box);
-        }
-    };
     // A window that has drawn something while there was no blur asks for it anew the next time it
     // does. Until then its box stays.
     w.windowDamaged.connect(() => {
@@ -250,35 +260,27 @@ function added(w) {
             box.redrawn = true;
         } else if (box.redrawn && Date.now() > released + BlurGrace) {
             box.redrawn = false;
-            clear(box);
+            updateSoon();
         }
-        changed();
+        renew(box);
     });
-    w.windowDecorationChanged.connect(changed);
+    w.windowDecorationChanged.connect(() => renew(box));
     w.windowExpandedGeometryChanged.connect(() => {
         if (box.size !== [w.width, w.height].join()) {
-            changed();
+            renew(box);
         }
     });
 }
 
 effect.animationEnded.connect(w => {
     const box = boxes.get(w);
-    const outlined = box && box.outline && Date.now() >= box.outline;
-    if (outlined) {
+    if (box && box.outline && Date.now() >= box.outline) {
         box.outline = 0;
-        box.stale = true;
+        renew(box);
     }
-    if (box && (box.waiting || outlined)) {
-        later(() => {
-            box.waiting = false;
-            if (box.stale) {
-                box.stale = false;
-                if (box.animations && !w.deleted) {
-                    capture(box);
-                }
-            }
-        });
+    if (box && box.waiting) {
+        box.waiting = false;
+        later(() => retake(box));
     }
     if (w === timer) {
         timer = null;
@@ -291,7 +293,10 @@ effects.windowAdded.connect(w => {
     updateSoon();
 });
 effects.windowDeleted.connect(w => {
-    boxes.delete(w);
+    if (boxes.has(w)) {
+        boxes.get(w).animations = null;
+        boxes.delete(w);
+    }
     if (w === timer) {
         timer = null;
     }
