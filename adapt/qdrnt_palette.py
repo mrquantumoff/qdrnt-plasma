@@ -210,13 +210,16 @@ def is_light(t: dict[str, Color]) -> bool:
 
 
 def ansi(t: dict[str, Color]) -> dict[str, tuple[Color, Color, Color]]:
-    """The eight terminal colours in ANSI order, each as (normal, bright, dim)."""
+    """The eight terminal colours in ANSI order, each as (normal, bright, dim). Bright black
+    is what programs write comments and hints in, so it and the dim ones keep 3:1."""
     surface = t["surface"]
+    grey, dim = (0.57, 0.8) if is_light(t) else (0.33, 0.75)
     normal = {
         "black": t["matte-control"], "red": t["negative"], "green": t["positive"], "yellow": t["neutral"],
         "blue": t["blue"], "magenta": t["violet"], "cyan": t["cyan"], "white": over((*t["text"][:3], 0.85), surface),
     }
-    return {name: (c, over(ink(t, 0.3), c), over((*c[:3], 0.65), surface)) for name, c in normal.items()}
+    return {name: (c, over(ink(t, grey if name == "black" else 0.3), c), over((*c[:3], dim), surface))
+            for name, c in normal.items()}
 
 
 def derive(hue: float, sat: float, mean_lum: float) -> dict[str, str]:
