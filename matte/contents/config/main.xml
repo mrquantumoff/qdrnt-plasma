@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="">
+    <!-- 0 off, 1 automatic, 2 always; kwin-settings/effectssettings.kcfg has the same -->
+    <entry name="Mode" type="Int">
+      <default>1</default>
+    </entry>
+    <!-- what the page has for the veil, which must not come back if it was switched off meanwhile -->
+    <entry name="Veil" type="Bool">
+      <default>true</default>
+    </entry>
+  </group>
+</kcfg>

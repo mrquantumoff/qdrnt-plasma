@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Quadrant"
+            }
+        ],
+        "Category": "Appearance",
+        "Description": "Makes see-through windows solid, always or while a game runs or blur is not available",
+        "EnabledByDefault": true,
+        "Id": "qdrnt_matte",
+        "License": "GPL",
+        "Name": "Quadrant Matte"
+    },
+    "X-KDE-Ordering": 50,
+    "X-KWin-Internal": true,
+    "X-Plasma-API": "javascript"
+}

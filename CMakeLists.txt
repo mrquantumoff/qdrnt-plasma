@@ -90,6 +90,8 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors DESTINATION ${KDE_IN
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colorscheme DESTINATION ${KDE_INSTALL_DATADIR}/konsole)
 install(DIRECTORY lookandfeel/org.qdrnt.glass.desktop DESTINATION ${KDE_INSTALL_DATADIR}/plasma/look-and-feel)
 install(DIRECTORY tabbox/qdrnt-glass DESTINATION ${KDE_INSTALL_DATADIR}/kwin/tabbox)
+# a KWin effect that is a script: unlike the ones in kwin/ it runs in every version of KWin
+install(DIRECTORY matte/ DESTINATION ${KDE_INSTALL_DATADIR}/kwin/effects/qdrnt_matte)
 
 # The icon theme for users qdrnt-adapt has not run for, such as the login screen's, which would
 # have no icons at all without it. KDE needs a theme to have a folder: this one is empty, and
