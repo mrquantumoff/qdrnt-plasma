@@ -1,13 +1,13 @@
 {
     "KPlugin": {
-        "Description": "Configure veil, motion and touchpad gestures",
+        "Description": "Configure transparency, veil, motion and touchpad gestures",
         "FormFactors": [
             "desktop"
         ],
         "Icon": "preferences-desktop-effects",
         "Name": "Quadrant Effects"
     },
-    "X-KDE-Keywords": "qdrnt,quadrant,effects,veil,blur,motion,animations,spring,gestures,touchpad,overview,virtual desktops",
+    "X-KDE-Keywords": "qdrnt,quadrant,effects,transparency,reduce transparency,opaque,solid,games,performance,veil,blur,motion,animations,spring,gestures,touchpad,overview,virtual desktops",
     "X-KDE-OnlyShowOnQtPlatforms": [
         "wayland"
     ],

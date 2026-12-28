@@ -27,7 +27,7 @@ class EffectsModule : public KQuickManagedConfigModule
 {
     Q_OBJECT
     Q_PROPERTY(EffectsSettings *settings READ settings CONSTANT)
-    /** KWin can run the effects: they are built for this version of it, and it draws with the graphics card. */
+    /** KWin can run the compiled effects: they are built for this version of it, and it draws with the graphics card. */
     Q_PROPERTY(bool supported READ supported NOTIFY supportedChanged)
 
 public:
@@ -62,12 +62,15 @@ public:
 
     void save() override
     {
+        m_settings->setMatteVeil(m_settings->veilEnabled());
         KQuickManagedConfigModule::save();
         const bool enabled[] = {m_settings->veilEnabled(), m_settings->motionEnabled(), m_settings->gesturesEnabled()};
         for (qsizetype i = 0; i < Effects.size(); ++i) {
             callKWin(enabled[i] ? u"loadEffect"_s : u"unloadEffect"_s, Effects[i]);
         }
         callKWin(u"reconfigureEffect"_s, Effects[0]);
+        // last: it takes the veil away again if it is in force
+        callKWin(u"reconfigureEffect"_s, u"qdrnt_matte"_s);
     }
 
 Q_SIGNALS:

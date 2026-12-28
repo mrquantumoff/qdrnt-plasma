@@ -15,6 +15,19 @@
       <default>true</default>
     </entry>
   </group>
+  <!-- as in matte/contents/config/main.xml -->
+  <group name="Effect-qdrnt_matte">
+    <!-- 0 off, 1 automatic, 2 always -->
+    <entry name="reduceTransparency" key="Mode" type="Int">
+      <default>1</default>
+      <min>0</min>
+      <max>2</max>
+    </entry>
+    <!-- veilEnabled once more: a script can only read its own group -->
+    <entry name="matteVeil" key="Veil" type="Bool">
+      <default>true</default>
+    </entry>
+  </group>
   <!-- the defaults and limits are those of kwin/veil/veil.cpp -->
   <group name="Effect-qdrnt_veil">
     <entry name="veilBlur" key="Blur" type="Double">
