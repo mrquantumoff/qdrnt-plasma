@@ -1,4 +1,5 @@
 """What the app modules share: where things are, and how a theme file is written."""
+import colorsys
 import os
 import pathlib
 
@@ -22,6 +23,14 @@ def opaque(t: dict[str, P.Color], token: str) -> P.Color:
     return window if token == "window" else P.over(t[token], window)
 
 
+def variants(t: dict[str, P.Color], hue: float) -> dict[str, dict[str, P.Color]]:
+    """The dark and the light palette of this wallpaper, for an app that goes from one to
+    the other by itself."""
+    saturation = colorsys.rgb_to_hls(*t["accent"][:3])[2]
+    return {name: t if light == P.is_light(t) else P.tokens(hue, saturation, 0, light=light)
+            for name, light in (("dark", False), ("light", True))}
+
+
 def write(path: pathlib.Path, text: str, partial: pathlib.Path | None = None) -> bool:
     """Write a file whole, so that an app that watches it never sees half of one. Not at all
     if it is right already. `partial` is for apps that load anything new next to it."""
@@ -33,6 +42,13 @@ def write(path: pathlib.Path, text: str, partial: pathlib.Path | None = None) ->
     partial.write_text(text)
     partial.replace(path)
     return True
+
+
+def css_block(selector: str, values: dict[str, P.Color | str], important: bool = False) -> str:
+    """One CSS rule: colours or plain CSS values."""
+    end = " !important;" if important else ";"
+    lines = (f"  {k}: {v if isinstance(v, str) else P.css(v)}{end}" for k, v in values.items())
+    return "\n".join([selector + " {", *lines, "}", ""])
 
 
 def rgb(c: P.Color) -> str:
@@ -50,3 +66,16 @@ def first_time(app: str) -> bool:
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.touch()
     return True
+
+
+def running(*names: str) -> bool:
+    """Whether a program with one of these names runs, so has its settings in memory and
+    would write them over ours. An Electron app may only be its folder's name in the arguments."""
+    for proc in pathlib.Path("/proc").glob("[0-9]*"):
+        try:
+            args = (proc / "cmdline").read_text(errors="replace").split("\0")[:2]
+        except OSError:  # it ended meanwhile
+            continue
+        if any(part in names for arg in args for part in pathlib.PurePath(arg).parts[-2:]):
+            return True
+    return False
