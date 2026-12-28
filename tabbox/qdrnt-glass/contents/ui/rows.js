@@ -9,7 +9,7 @@ const Widest = 2.4;
 // Room for the icon of a window that is nearly a line
 const Narrowest = 56;
 // Rows get no lower than this: then they scroll
-const Lowest = 84;
+const Lowest = 72;
 
 // A window in a row, in its proportions and never larger than it is
 function fit(size, height) {
