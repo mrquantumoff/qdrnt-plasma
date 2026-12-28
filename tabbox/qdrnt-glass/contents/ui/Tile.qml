@@ -68,8 +68,9 @@ Item {
         anchors.fill: parent
         opacity: tile.minimized ? 0.5 : 1
         layer.enabled: true
-        // small text in one step from the size of the window to this one has holes
-        layer.textureSize: Qt.size(Math.ceil(width * 2 * Screen.devicePixelRatio), Math.ceil(height * 2 * Screen.devicePixelRatio))
+        // Small text in one step from the size of the window to this one has holes. As large as it is
+        // going to be: on its way there it would be a new texture in every frame.
+        layer.textureSize: Qt.size(Math.ceil((tile.place?.width ?? 1) * 2 * Screen.devicePixelRatio), Math.ceil((tile.place?.height ?? 1) * 2 * Screen.devicePixelRatio))
         layer.mipmap: true
         layer.smooth: true
         layer.live: !tile.leaving
