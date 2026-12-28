@@ -131,11 +131,11 @@ palette changed.
 - **Blur and tint:** KWin's blur effect does this already. A style or Plasma
   theme only has to mark a region as translucent and request blur. This works
   today.
-- **Refraction (bent light at the edges):** not possible from a `QStyle`. It
-  needs a KWin effect. Better Blur DX (part of `kwin-effects-qdrnt`, already
-  installed) is the candidate. Whether it can do refraction on 6.8 needs to be
-  checked. Without it, the rim highlight and a soft inner shadow give most of
-  the impression.
+- **Refraction (bent light at the edges):** not possible from a `QStyle`. Better Blur DX 2.6.0
+  has it on 6.8, with one strength for all windows. At 100 % and 175 % scaling its maximum (30)
+  changes a pixel by at most 8 to 18 of 255, because the 27 px blur and the 75 % tint hide it.
+  It stays off: it would only show with a much weaker blur, which would make text harder to
+  read.
 - **Transparency slider:** the style scales the `glass` alpha by a setting in
   its KCM, like macOS 27's slider. 0 % makes menus and popups solid too, which
   is also what happens when blur is off.
@@ -149,10 +149,13 @@ theme will need it on, or Better Blur DX.
 
 ## Open questions
 
-1. **Green and red wallpapers.** On a green wallpaper the accent and the
-   emerald *create* colour are close (try Plasma's *Path* wallpaper). Options: accept
-   it, keep *create* buttons emerald but outlined, or push the accent's hue
-   away from emerald and red.
+1. **Green and red wallpapers.** Answered: the accent's hue is pushed away. It stays 24 degrees
+   from hue 157 (emerald) and 22 from hue 358 (red), and the push fades out at 1.6 times that
+   distance. The OKLab distance to those fills is now at least 0.07; it was 0.034 to green and
+   0.039 to red. In the exact middle of each range the accent jumps from one side to the other.
 2. Should the panel be a **top bar + bottom dock** (macOS), or a single
    floating bottom panel?
-3. **Light variant** now, or dark only for the first version? (Quadrant is dark only.)
+3. **Light variant.** Answered: a second global theme. Its lightness, in the wallpaper's hue:
+   base 90 %; window and glass 95 % at 75 % opacity; surface 98.5 %; group 97.5 %; matte
+   control 88 %; text 11 %; secondary text 25 %; focus and links are the accent, darkened to
+   5.5:1. Green and cyan status colours are darker than in dark.
