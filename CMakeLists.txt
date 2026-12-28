@@ -90,6 +90,17 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colors DESTINATION ${KDE_IN
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colorscheme DESTINATION ${KDE_INSTALL_DATADIR}/konsole)
 install(DIRECTORY lookandfeel/org.qdrnt.glass.desktop DESTINATION ${KDE_INSTALL_DATADIR}/plasma/look-and-feel)
 
+# The GTK theme. It is Breeze's with rules on top, so that has to be next to it (breeze-gtk).
+set(QDRNT_GTK ${CMAKE_CURRENT_BINARY_DIR}/gtk/qdrnt-glass)
+file(GLOB QDRNT_GTK_ASSETS CONFIGURE_DEPENDS gtk/assets/*.svg)
+add_custom_command(
+    OUTPUT ${QDRNT_GTK}/gtk-4.0/gtk.css
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/gtk/build-gtk-theme.py ${QDRNT_GTK}
+    DEPENDS gtk/build-gtk-theme.py ${QDRNT_GTK_ASSETS}
+    COMMENT "Generating the qdrnt Glass GTK theme")
+add_custom_target(qdrnt-gtk ALL DEPENDS ${QDRNT_GTK}/gtk-4.0/gtk.css)
+install(DIRECTORY ${QDRNT_GTK} DESTINATION ${KDE_INSTALL_DATADIR}/themes)
+
 # The icon theme for users qdrnt-adapt has not run for, such as the login screen's, which would
 # have no icons at all without it. KDE needs a theme to have a folder: this one is empty, and
 # isn't in qdrnt-adapt's copies, so it doesn't affect them.
