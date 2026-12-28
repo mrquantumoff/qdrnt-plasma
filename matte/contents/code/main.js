@@ -119,7 +119,7 @@ function captureOutline(w) {
     if (box && box.animations && effects.isEffectLoaded(Corners)) {
         capture(box);
         box.outline = Date.now() + 300;
-        animate({window: w, type: Effect.Saturation, duration: 1, delay: 300, to: 1, keepAlive: false});
+        endIn(w, 300);
     }
 }
 
@@ -203,13 +203,20 @@ function updateSoon() {
     }
 }
 
-// Scripts have no timers here, only animations.
+// Scripts have no timers here, only animations: animationEnded comes for this window after ms. KWin
+// looks after them a bit too early, so the second one makes it look again.
+function endIn(w, ms) {
+    for (const delay of [ms, ms * 1.1 + 50]) {
+        animate({window: w, type: Effect.Saturation, duration: 1, frozenTime: 1, delay: delay, to: 1, keepAlive: false});
+    }
+}
+
 function updateIn(ms) {
     const order = effects.stackingOrder;
     const carrier = order.find(w => w.desktopWindow && w.visible) ?? order.find(w => w.visible);
     if (!timer && carrier) {
         timer = carrier;
-        animate({window: carrier, type: Effect.Saturation, duration: 1, delay: ms + 20, to: 1, keepAlive: false});
+        endIn(carrier, ms);
     }
 }
 
