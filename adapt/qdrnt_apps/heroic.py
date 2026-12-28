@@ -101,7 +101,7 @@ def theme(t: dict[str, P.Color]) -> str:
         css_block(f"{page} :is(.button.is-success, .playIcon > span, .discountCard__badge)", {"background": create, "color": white}),
         css_block(f"{page} :is(.button, .goToLibrary, .SearchBar, .selectFieldWrapper select, .Sidebar__item, "
                   "input[type=text], .MuiInputBase-root:has(.MuiSelect-select))", {"border-radius": "999px"}),
-        css_block(f"{page} .Dialog__element", {"border-radius": "20px"}),
+        css_block(f"{page} :is(.Dialog__element, .MuiDialog-paper)", {"border-radius": "20px"}),
         css_block(f"{page} .setting.log-box", {"background-color": t["surface"], "border-radius": "12px"}),
         css_block(f"{page} .log-info", {"color": text}),
         css_block(f"{page} .log-error", {"color": t["negative"]}),
