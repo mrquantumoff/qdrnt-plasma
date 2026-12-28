@@ -271,6 +271,14 @@ yourself. What you choose afterwards stays. If you install an app later, run
 | Telegram | open the file once, see below | at once |
 | Cider 4 | pick it once, see below | at once, with the file watcher on |
 | Spotify with [Spicetify](https://spicetify.app) | apply it, see below | after `spicetify refresh` |
+| Kwi, Alacritty, kitty, Ghostty, WezTerm | nothing | at once |
+| foot | nothing | in new windows |
+| Kate, KWrite, KDevelop | nothing | at the next start |
+| Helix, btop, cava | nothing | at once, in a terminal that follows too |
+| micro, k9s | nothing | micro has the terminal's colours; k9s at the next start |
+| Vim, Neovim | `colorscheme qdrnt-glass` in your config | at once |
+| mpv, fuzzel, rofi | nothing | at the next start |
+| qt5ct, qt6ct | nothing | at the next start of an app |
 
 If a theme that should come on by itself does not, the app was probably open, or you had
 picked a theme in it before. Pick *qdrnt Glass* in the app's own theme settings then.
@@ -303,6 +311,12 @@ spicetify apply
 with the desktop (`window.autoDetectColorScheme`). If you uninstall the extension, it stays gone.
 
 **Obsidian.** Themes belong to a vault, so each vault gets it.
+
+**Terminals and what runs in them.** For most of them `qdrnt-adapt` adds one line to the
+config file, which includes the theme, and writes that file if there is none. If you have
+colours or a theme in it, it stays as it is. Kwi, kitty, Ghostty, WezTerm and foot are as
+see-through as the title bar and ask KWin for the blur. Alacritty is solid, because KWin 6.8
+has no blur for it. Vim and Neovim only get the colour scheme, as their configs are programs.
 
 **Apps without a theme of ours:**
 
