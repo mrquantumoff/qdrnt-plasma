@@ -35,6 +35,13 @@ def write(path: pathlib.Path, text: str, partial: pathlib.Path | None = None) ->
     return True
 
 
+def css_block(selector: str, values: dict[str, P.Color | str], important: bool = False) -> str:
+    """One CSS rule: colours or plain CSS values."""
+    end = " !important;" if important else ";"
+    lines = (f"  {k}: {v if isinstance(v, str) else P.css(v)}{end}" for k, v in values.items())
+    return "\n".join([selector + " {", *lines, "}", ""])
+
+
 def rgb(c: P.Color) -> str:
     """r,g,b as in KDE's files."""
     return ",".join(str(round(v * 255)) for v in c[:3])
