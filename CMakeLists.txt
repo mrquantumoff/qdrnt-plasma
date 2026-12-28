@@ -64,6 +64,17 @@ install(FILES ${QDRNT_APPS} DESTINATION ${QDRNT_LIBDIR}/qdrnt_apps)
 configure_file(adapt/systemd/qdrnt-adapt.service.in ${CMAKE_CURRENT_BINARY_DIR}/qdrnt-adapt.service @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/qdrnt-adapt.service DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
 
+# The GTK theme. It is Breeze's with rules on top, so that has to be next to it (breeze-gtk).
+set(QDRNT_GTK ${CMAKE_CURRENT_BINARY_DIR}/gtk/qdrnt-glass)
+file(GLOB QDRNT_GTK_ASSETS CONFIGURE_DEPENDS gtk/assets/*.svg)
+add_custom_command(
+    OUTPUT ${QDRNT_GTK}/gtk-4.0/gtk.css
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/gtk/build-gtk-theme.py ${QDRNT_GTK}
+    DEPENDS gtk/build-gtk-theme.py ${QDRNT_GTK_ASSETS}
+    COMMENT "Generating the qdrnt Glass GTK theme")
+add_custom_target(qdrnt-gtk ALL DEPENDS ${QDRNT_GTK}/gtk-4.0/gtk.css)
+install(DIRECTORY ${QDRNT_GTK} DESTINATION ${KDE_INSTALL_DATADIR}/themes)
+
 # the Plasma style, generated at the default glass opacity
 set(QDRNT_DESKTOPTHEME ${CMAKE_CURRENT_BINARY_DIR}/desktoptheme/qdrnt-glass)
 add_custom_command(
