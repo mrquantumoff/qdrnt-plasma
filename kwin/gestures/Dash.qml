@@ -6,7 +6,7 @@ import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.kwin as KWinComponents
 
-// The dock of the overview: the pinned apps, and the others that run. It takes the place
+// The dock of the overview: its launcher, the pinned apps, and the others that run. It takes the place
 // of the panel at the bottom and does what that does.
 Pane {
     id: dash
@@ -30,11 +30,13 @@ Pane {
         }
     }
 
+    readonly property string launcherIcon: qdrntApps?.launcherIcon() ?? ""
+    readonly property var launcher: launcherIcon ? [{id: "", name: i18nd("kcmkwinscreenedges", "Application Launcher"), icon: launcherIcon}] : []
     readonly property var pinned: qdrntApps?.pinned() ?? []
     // the windows of the apps, by the app's id; the last one is on top
     property var windows: ({})
     readonly property var others: Object.keys(windows).filter(id => !pinned.some(app => app.id === id)).map(id => qdrntApps.find(id))
-    readonly property int count: pinned.length + others.length
+    readonly property int count: launcher.length + pinned.length + others.length
     readonly property real padding: 8
     readonly property real cell: Math.min(height * 1.2, (maximumWidth - 2 * padding) / Math.max(1, count))
     readonly property real iconSize: Math.round(Math.min(height * 0.72, cell * 0.72))
@@ -52,6 +54,11 @@ Pane {
     }
 
     function open(app) {
+        if (!app.id) {
+            qdrntApps.openLauncher();
+            done();
+            return;
+        }
         const own = windows[app.id];
         if (own) {
             KWinComponents.Workspace.activeWindow = own[own.length - 1];
@@ -88,7 +95,7 @@ Pane {
     }
 
     Repeater {
-        model: dash.pinned.concat(dash.others)
+        model: dash.launcher.concat(dash.pinned, dash.others)
 
         AppTile {
             required property var modelData
@@ -112,6 +119,7 @@ Pane {
                 const share = d < 1 ? Math.sin(d * Math.PI / 2) : d < 4.5 ? Math.pow(Math.cos((d - 1) * Math.PI / 7), 2) : 0;
                 return Math.sign(distance) * Math.max(0, needed) * share * dash.cell * presence.value;
             }
+            movable: app.id !== ""
             running: app.id in dash.windows
             focused: running && dash.windows[app.id].includes(KWinComponents.Workspace.activeWindow)
             stage: dash.overview

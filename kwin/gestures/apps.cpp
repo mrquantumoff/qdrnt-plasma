@@ -16,14 +16,19 @@
 #include <KService>
 #include <KServiceAction>
 
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QSet>
+#include <QTimer>
 #include <QUrl>
 
 #include <algorithm>
 #include <chrono>
 #include <optional>
+#include <utility>
 
 namespace Qdrnt
 {
@@ -101,6 +106,57 @@ QVariantList Apps::pinned() const
         }
     }
     return pinned;
+}
+
+QString Apps::launcherIcon() const
+{
+    const KConfig plasma(QStringLiteral("plasma-org.kde.plasma.desktop-appletsrc"), KConfig::SimpleConfig);
+    const KConfigGroup containments(&plasma, QStringLiteral("Containments"));
+    for (const QString &containment : containments.groupList()) {
+        const KConfigGroup applets = containments.group(containment).group(QStringLiteral("Applets"));
+        QString icon;
+        bool isDock = false;
+        for (const QString &name : applets.groupList()) {
+            const KConfigGroup applet = applets.group(name);
+            const QString plugin = applet.readEntry("plugin");
+            if (plugin == QLatin1String("org.kde.plasma.icontasks") || plugin == QLatin1String("org.kde.plasma.taskmanager")) {
+                isDock = true;
+            } else if (plugin == QLatin1String("org.kde.plasma.kickoff") || plugin == QLatin1String("org.kde.plasma.kicker")
+                       || plugin == QLatin1String("org.kde.plasma.kickerdash")) {
+                const KConfigGroup general = applet.group(QStringLiteral("Configuration")).group(QStringLiteral("General"));
+                if (general.readEntry("useCustomButtonImage", false)) {
+                    icon = general.readEntry("customButtonImage");
+                }
+                if (icon.isEmpty()) {
+                    icon = general.readEntry("icon", QStringLiteral("start-here-kde-symbolic"));
+                }
+            }
+        }
+        if (isDock && !icon.isEmpty()) {
+            return icon;
+        }
+    }
+    return QString();
+}
+
+void Apps::openLauncher()
+{
+    m_launcherWanted = true;
+}
+
+void Apps::overviewClosed()
+{
+    if (!std::exchange(m_launcherWanted, false)) {
+        return;
+    }
+    // Plasma gets the keyboard back from the overview now, and would take that for a click
+    // outside of a menu that is already open
+    QTimer::singleShot(150ms, this, [] {
+        QDBusConnection::sessionBus().asyncCall(QDBusMessage::createMethodCall(QStringLiteral("org.kde.plasmashell"),
+                                                                               QStringLiteral("/PlasmaShell"),
+                                                                               QStringLiteral("org.kde.PlasmaShell"),
+                                                                               QStringLiteral("activateLauncherMenu")));
+    });
 }
 
 QVariant Apps::find(const QString &desktopFileName) const

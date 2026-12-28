@@ -28,6 +28,11 @@ public:
 
     //* those pinned to Plasma's task managers, in their order
     Q_INVOKABLE QVariantList pinned() const;
+    //* the icon of the application launcher in the dock, the panel with a task manager; empty if it has none
+    Q_INVOKABLE QString launcherIcon() const;
+    //* opens the application launcher once the overview is gone, which would cover it
+    Q_INVOKABLE void openLauncher();
+    void overviewClosed();
     //* the app of a window, by the window's desktopFileName; null if there is none
     Q_INVOKABLE QVariant find(const QString &desktopFileName) const;
     Q_INVOKABLE void launch(const QString &id);
@@ -48,5 +53,6 @@ private:
         QElapsedTimer since;
     };
     std::vector<Awaited> m_awaited;
+    bool m_launcherWanted = false;
 };
 }

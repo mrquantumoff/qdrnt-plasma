@@ -123,7 +123,8 @@ is and keeps its speed.
   the side goes there. Typing searches with KRunner,
   and the results take their place. At the bottom the dock stays where it is, with
   its magnification. An app dragged from it to a desktop, small or large, or to the plus
-  opens a window there.
+  opens a window there. The application launcher comes first in that dock, with the icon
+  it has in the panel. A click on it closes the overview and opens the launcher's menu.
 - **In the dock**, icons grow towards the pointer (to twice their size, and only in a
   panel at the bottom of the screen; System Settings → Application Style → configure
   *Qdrnt* → *Dock* has a slider for it), and the dot under a running app stretches into
@@ -178,7 +179,8 @@ plasma-apply-lookandfeel -a org.qdrnt.glass.desktop
 ```
 
 This keeps your panels. For the top bar and dock in the screenshot, add `--resetLayout`
-to the last command. It replaces your whole desktop layout, widgets included.
+to the last command. It replaces your whole desktop layout, widgets included. The dock starts with the
+application launcher.
 
 The first package, `kwin-effects-qdrnt`, has the theme's KWin effects, which are on by
 default; the theme depends on it. It also has

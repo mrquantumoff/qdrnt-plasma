@@ -16,6 +16,8 @@ Item {
     property real magnification: 1
     // how far the icon steps aside for its neighbours
     property real push: 0
+    // whether it can be taken to a desktop
+    property bool movable: true
     property bool running: false
     property bool focused: false
     readonly property bool hovered: area.containsMouse
@@ -75,7 +77,7 @@ Item {
         hoverEnabled: true
         // a drag ends with a click too if it comes back here
         property bool moved: false
-        drag.target: ghost
+        drag.target: tile.movable ? ghost : null
         drag.threshold: 8
         drag.smoothed: false
         drag.onActiveChanged: if (drag.active) moved = true
