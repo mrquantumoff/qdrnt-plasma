@@ -218,6 +218,8 @@ def _mail(t: dict[str, P.Color]) -> dict[str, P.Color | str]:
         "--selected-item-text-color": t["on-accent"],
         "--button-border-radius": PILL,
         "--border-radius-medium": "8px",
+        "--spaces-bg-color": window,
+        "--spaces-bg-image": "none",
         "--search-bar-background": t["matte-control"],
         "--search-bar-focus-background": t["matte-control"],
         "--search-bar-border-color": "transparent",
