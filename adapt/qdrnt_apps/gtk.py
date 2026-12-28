@@ -35,11 +35,13 @@ BLACK = P.from_hex(0x000000)
 # pill's: a large picture button must not become an ellipse.
 RULES = """
 :root {
-    --window-radius: 22px;
     --accent-color: @accent_color; --destructive-color: @destructive_color; --success-color: @success_color;
     --warning-color: @warning_color; --error-color: @error_color;
     --active-toggle-bg-color: @qdrnt_toggle; --active-toggle-fg-color: @window_fg_color;
     --overview-bg-color: @sidebar_bg_color; --overview-fg-color: @window_fg_color; }
+/* a window that is maximized or tiled keeps the 0 it has */
+:root:not(.maximized):not(.fullscreen):not(.solid-csd):not(.tiled):not(.tiled-top):not(.tiled-right):not(.tiled-bottom):not(.tiled-left) {
+    --window-radius: 22px; }
 
 /* buttons and entries */
 button, splitbutton, entry, spinbutton, menubutton.suggested-action, menubutton.opaque, popover.menu modelbutton,

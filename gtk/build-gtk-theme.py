@@ -267,11 +267,10 @@ infobar button.close:hover { background: alpha(@q_text, 0.1); }
 
 GTK3 = """
 /* ---- GTK 3 only */
-.background.csd:not(tooltip) { border-radius: 0 0 22px 22px; }
-.background.csd > .titlebar, headerbar.titlebar { border-radius: 22px 22px 0 0; }
-decoration { border-radius: 22px; }
-window.ssd decoration, window.maximized decoration, window.fullscreen decoration, window.tiled decoration { border-radius: 0; }
-window.maximized, window.fullscreen, window.tiled, window.maximized > .titlebar, window.fullscreen > .titlebar, window.tiled > .titlebar { border-radius: 0; }
+window, decoration, .background.csd > .titlebar { border-radius: 0; }
+.background.csdFLOATING:not(.popup):not(tooltip) { border-radius: 0 0 22px 22px; }
+.background.csdFLOATING > .titlebar { border-radius: 22px 22px 0 0; }
+.backgroundFLOATING:not(.popup):not(tooltip) decoration { border-radius: 22px; }
 
 TITLEBUTTONS
 checkbutton label, radiobutton label { padding: 0 4px 0 6px; }
@@ -306,8 +305,8 @@ GTK4 = """
 /* ---- GTK 4 only */
 /* gtk.py's rules are for libadwaita, but every GTK 4 app has them. This is for those. */
 :root { --qdrnt-spin: 9999px; }
-window.csd { border-radius: 22px; }
-window.csd.maximized, window.csd.fullscreen, window.csd.tiled, window.solid-csd, window.ssd { border-radius: 0; }
+window { border-radius: 0; }
+window.csdFLOATING { border-radius: 22px; }
 
 windowcontrols { border-spacing: 0; }
 
@@ -383,6 +382,12 @@ button.titlebutton.maximize { background-image: -gtk-recolor(url("../assets/up-s
 """
 
 
+# A window with corners of its own. Any other is square, and so is its content: GTK puts black
+# where a rounded one has none.
+FLOATING = "".join(f":not(.{state})" for state in (
+    "maximized", "fullscreen", "solid-csd", "ssd", "tiled", "tiled-top", "tiled-right", "tiled-bottom", "tiled-left"))
+
+
 def controls() -> str:
     """The same for GTK 4, where the header bar stretches the buttons. So the circle is a picture
     of its own, behind the glyph. A file of its own too: adapt/qdrnt_apps/gtk.py gives it to
@@ -406,7 +411,7 @@ def controls() -> str:
 def weigh(css: str) -> str:
     """Append :not(#q) to each selector."""
     css = re.sub(r"/\*.*?\*/\n?", "", css, flags=re.S)
-    css = css.replace("TITLEBUTTONS", TITLEBUTTONS)
+    css = css.replace("TITLEBUTTONS", TITLEBUTTONS).replace("FLOATING", FLOATING)
 
     def rule(m: re.Match) -> str:
         selectors = re.split(r",\s*", m[1].strip())
