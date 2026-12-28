@@ -75,8 +75,7 @@ function capture(box) {
     capturing = false;
 
     // ends with the next frame
-    box.waiting = true;
-    animate({window: w, type: Effect.Saturation, duration: 1, frozenTime: 1, to: 1, keepAlive: false});
+    box.waiting = animate({window: w, type: Effect.Saturation, duration: 1, frozenTime: 1, to: 1, keepAlive: false});
 }
 
 function clear(box) {
@@ -84,6 +83,11 @@ function clear(box) {
         const animations = box.animations;
         box.animations = null;
         cancel(animations);
+    }
+    if (box.waiting) {
+        const animation = box.waiting;
+        box.waiting = null;
+        cancel(animation);
     }
 }
 
@@ -136,7 +140,7 @@ function captureOutline(w) {
     if (box && box.animations && effects.isEffectLoaded(Corners)) {
         renew(box);
         box.outline = Date.now() + 300;
-        endIn(w, 300);
+        endIn(300);
     }
 }
 
@@ -223,21 +227,20 @@ function updateSoon() {
     }
 }
 
-// Scripts have no timers here, only animations: animationEnded comes for this window after ms. KWin
-// looks after them a bit too early, so the second one makes it look again.
-function endIn(w, ms) {
-    for (const delay of [ms, ms * 1.1 + 50]) {
-        animate({window: w, type: Effect.Saturation, duration: 1, frozenTime: 1, delay: delay, to: 1, keepAlive: false});
+// Scripts have no timers here, only animations: animationEnded comes for the returned window after
+// ms. It is one that is visible anyway, as KWin draws it that long. KWin looks after them a bit too
+// early, so the second one makes it look again.
+function endIn(ms) {
+    const order = effects.stackingOrder;
+    const carrier = order.find(w => w.desktopWindow && w.visible) ?? order.find(w => w.visible);
+    for (const delay of carrier ? [ms, ms * 1.1 + 50] : []) {
+        animate({window: carrier, type: Effect.Saturation, duration: 1, frozenTime: 1, delay: delay, to: 1, keepAlive: false});
     }
+    return carrier;
 }
 
 function updateIn(ms) {
-    const order = effects.stackingOrder;
-    const carrier = order.find(w => w.desktopWindow && w.visible) ?? order.find(w => w.visible);
-    if (!timer && carrier) {
-        timer = carrier;
-        endIn(carrier, ms);
-    }
+    timer = timer ?? endIn(ms);
 }
 
 // ---- what KWin tells
@@ -251,7 +254,7 @@ function added(w) {
     if (w.desktopWindow || w.lockScreen || w.outline || w.dndIcon) {
         return;
     }
-    const box = {window: w, animations: null, waiting: false, stale: false, redrawn: false, outline: 0, size: ""};
+    const box = {window: w, animations: null, waiting: null, stale: false, redrawn: false, outline: 0, size: ""};
     boxes.set(w, box);
     // A window that has drawn something while there was no blur asks for it anew the next time it
     // does. Until then its box stays.
@@ -273,13 +276,15 @@ function added(w) {
 }
 
 effect.animationEnded.connect(w => {
-    const box = boxes.get(w);
-    if (box && box.outline && Date.now() >= box.outline) {
-        box.outline = 0;
-        renew(box);
+    for (const other of boxes.values()) {
+        if (other.outline && Date.now() >= other.outline) {
+            other.outline = 0;
+            renew(other);
+        }
     }
+    const box = boxes.get(w);
     if (box && box.waiting) {
-        box.waiting = false;
+        box.waiting = null;
         later(() => retake(box));
     }
     if (w === timer) {
