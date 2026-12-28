@@ -25,6 +25,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `decoration/` | Window decoration (KDecoration3, forked from Breeze): Breeze-style buttons on the right, 22 px corners that the content follows |
 | `kwin/veil/` | KWin effect: softens what lies around the surface you are using |
 | `kwin/motion/` | KWin effect: windows, popups, menus and tooltips grow out of what opened them and return to it |
+| `matte/` | KWin effect: draws glass solid in games and when there is no blur. A script, so it runs in every version of KWin |
 | `kwin/gestures/` | KWin effect: desktops and the overview follow the fingers and keep their speed |
 | `kwin-settings/` | *Quadrant Effects*, the page for these effects in System Settings |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
@@ -125,6 +126,27 @@ Menus and dialogs have no veil of their own unless you turn it on.
 It is subtle on purpose. System Settings → Window Management → *Quadrant Effects*
 has that, and sliders for the blur, the colour that is left and how far it reaches. Without
 blur it only takes colour away. Tokamak's own values are 2 px, 88 % and 200 px.
+
+## Reduce transparency
+
+Glass needs blur, and blur needs the graphics card. *Reduce transparency*, at the top of
+System Settings → *Quadrant Effects*, makes windows, panels, popups and menus solid, in the
+colours they already have, and unloads the blur and the veil meanwhile.
+
+- *In games and when blur is not available* (the default): while a game has a window that
+  isn't minimised, and for five seconds after the last one is gone. Also after an update of
+  KWin, until Better Blur DX is rebuilt for it. If KWin's own blur stands in, nothing changes.
+- *Always*
+- *Off*
+
+Games are recognised by their window: Steam's Proton games, gamescope, Minecraft, the usual
+names of Unreal, Source and Unity programs, and any Wine program in fullscreen. For others,
+give *Reduce Transparency* a key under Shortcuts → KWin. It has none by default, and switches
+to the opposite of what is on the screen.
+
+A fullscreen game is left alone, and so is everything it covers. Of other programs in
+fullscreen, only terminals, Dolphin, Kate and Zed become solid, so that videos lose nothing.
+Previews in the overview and the task switcher still show glass.
 
 ## Motion
 

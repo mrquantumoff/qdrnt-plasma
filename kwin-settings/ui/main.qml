@@ -16,7 +16,7 @@ KCMUtils.SimpleKCM {
         position: Kirigami.InlineMessage.Position.Header
         type: Kirigami.MessageType.Warning
         visible: !kcm.supported
-        text: i18n("KWin cannot run these effects at the moment. After an update they are rebuilt first: log out and in again in a few minutes.")
+        text: i18n("KWin cannot run the veil, motion and gestures at the moment. After an update they are rebuilt first: log out and in again in a few minutes.")
     }
 
     // a slider with its value next to it
@@ -69,6 +69,27 @@ KCMUtils.SimpleKCM {
     }
 
     Kirigami.FormLayout {
+        QQC2.ComboBox {
+            Kirigami.FormData.label: i18n("Reduce transparency:")
+            model: [i18nc("@item:inlistbox reduce transparency", "Off"), i18nc("@item:inlistbox reduce transparency", "In games and when blur is not available"), i18nc("@item:inlistbox reduce transparency", "Always")]
+            currentIndex: kcm.settings.reduceTransparency
+            onActivated: index => kcm.settings.reduceTransparency = index
+            Accessible.name: Kirigami.FormData.label
+
+            KCMUtils.SettingStateBinding {
+                configObject: kcm.settings
+                settingName: "reduceTransparency"
+            }
+        }
+
+        Hint {
+            text: i18n("Windows, panels and menus are solid, and the blur and the veil take no graphics power. You can set a key for it under Shortcuts → KWin.")
+        }
+
+        Item {
+            Kirigami.FormData.isSection: true
+        }
+
         QQC2.CheckBox {
             Kirigami.FormData.label: i18n("Veil:")
             text: i18n("Soften what surrounds the window in use")

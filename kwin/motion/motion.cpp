@@ -709,6 +709,7 @@ std::shared_ptr<Snapshot> MotionEffect::capture(EffectWindow *w)
 
 void MotionEffect::prePaintScreen(ScreenPrePaintData &data)
 {
+    m_painting = true;
     // one clock for all outputs: the second one to paint the same moment steps by nothing
     const auto now = data.view->nextPresentationTimestamp();
     if (now > m_last) {
@@ -770,7 +771,8 @@ bool MotionEffect::paintWindow(const RenderTarget &renderTarget, const RenderVie
 
 bool MotionEffect::drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
 {
-    if (m_capturing) {
+    // Outside of a frame, somebody takes a picture of the window: as it is, not where it is on its way.
+    if (m_capturing || !m_painting) {
         return effects->drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
     }
     if (const auto it = m_animations.find(w); it != m_animations.end()) {
@@ -895,6 +897,7 @@ void MotionEffect::apply(EffectWindow *w, int, WindowPaintData &data, WindowQuad
 
 void MotionEffect::postPaintScreen()
 {
+    m_painting = false;
     QList<EffectWindow *> done;
     for (const auto &[w, animation] : m_animations) {
         if (animation.gone) {

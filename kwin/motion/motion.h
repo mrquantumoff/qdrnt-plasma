@@ -122,6 +122,7 @@ private:
     std::map<EffectWindow *, std::shared_ptr<Snapshot>> m_resizing;
     QTimer m_dropResizing;
     bool m_capturing = false;
+    bool m_painting = false;
     std::chrono::nanoseconds m_last{0};
 
     std::unique_ptr<GLShader> m_shader;
