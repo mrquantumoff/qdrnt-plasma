@@ -180,7 +180,7 @@ def tokens(hue: float, sat: float, mean_lum: float, light: bool = False) -> dict
             "raised": (*dark[:3], 0.06),
             "control": (*dark[:3], 0.10),
             "text": hsla(hue, 0.2, 0.11),
-            "muted": hsla(hue, 0.14, 0.27),
+            "muted": hsla(hue, 0.14, 0.25),  # 4.5:1 on frost over black
             "focus": hsla(vivid, accent_sat, focus_l),
         }
     return shared | DARK_SEMANTIC | {
