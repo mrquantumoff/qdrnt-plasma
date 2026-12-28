@@ -1,4 +1,4 @@
-"""The qdrnt Glass colour theme for KDE's text editors: Kate, KWrite, KDevelop and what else
+"""The qdrnt Glass colour themes for KDE's text editors: Kate, KWrite, KDevelop and what else
 uses KSyntaxHighlighting.
 
 They pick a theme by themselves: the one whose background and selection are the colour
@@ -9,7 +9,7 @@ import shutil
 
 import qdrnt_palette as P
 
-from .common import DATA, HOME, NAME, hexa, opaque, syntax, write
+from .common import DATA, HOME, NAME, hexa, opaque, syntax, variants, write
 
 PROGRAMS = ("kate", "kwrite", "kdevelop")
 
@@ -39,7 +39,7 @@ def theme(t: dict[str, P.Color], hue: float) -> dict:
         "RegionMarker": {"background-color": hexa(on(blue, 0.12))},
     }
     return {
-        "metadata": {"name": NAME, "revision": 1, "copyright": ["qdrnt"],
+        "metadata": {"name": f"{NAME} {'Light' if P.is_light(t) else 'Dark'}", "revision": 1, "copyright": ["qdrnt"],
                      "license": "SPDX-License-Identifier: GPL-3.0-or-later"},
         "text-styles": {name: {"text-color": hexa(c), "selected-text-color": hexa(t["on-accent"]), **more.get(name, {})}
                         for name, c in styles.items()},
@@ -77,10 +77,12 @@ def theme(t: dict[str, P.Color], hue: float) -> dict:
 
 
 def apply(t: dict[str, P.Color], hue: float) -> None:
-    """An editor reads its themes when it starts. One that is open finds none with the new
-    colours after a wallpaper change, and shows Breeze's until then."""
+    """An editor reads its themes when it starts. One that is open goes from the dark theme to
+    the light one with the desktop, but finds none for a new wallpaper, and shows Breeze's
+    until it starts again."""
     places = [DATA] if any(map(shutil.which, PROGRAMS)) else []
     places += [folder / "data" for name in PROGRAMS if (folder := HOME / ".var/app" / f"org.kde.{name}").is_dir()]
     for data in places:
-        write(data / "org.kde.syntax-highlighting" / "themes" / "qdrnt-glass.theme",
-              json.dumps(theme(t, hue), indent=2) + "\n")
+        for name, tokens in variants(t, hue).items():
+            write(data / "org.kde.syntax-highlighting" / "themes" / f"qdrnt-glass-{name}.theme",
+                  json.dumps(theme(tokens, hue), indent=2) + "\n")

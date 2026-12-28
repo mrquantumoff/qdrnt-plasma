@@ -29,7 +29,9 @@ def opaque(t: dict[str, P.Color], token: str) -> P.Color:
 def variants(t: dict[str, P.Color], hue: float) -> dict[str, dict[str, P.Color]]:
     """The dark and the light palette of this wallpaper, for an app that goes from one to
     the other by itself."""
-    saturation = colorsys.rgb_to_hls(*t["accent"][:3])[2]
+    accent, neutral = (colorsys.rgb_to_hls(*t[name][:3])[2] for name in ("accent", "base"))
+    # the accent has 0.6 or more, whatever the wallpaper; below that the neutrals have it
+    saturation = accent if accent > 0.601 else neutral / 0.55
     return {name: t if light == P.is_light(t) else P.tokens(hue, saturation, 0, light=light)
             for name, light in (("dark", False), ("light", True))}
 

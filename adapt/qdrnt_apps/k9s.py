@@ -1,4 +1,5 @@
-"""The qdrnt Glass skin for k9s, on the terminal's own background."""
+"""The qdrnt Glass skin for k9s. It has a background of its own: k9s only follows a skin's file
+with `reactive: true`, and would else keep its white text on a terminal that has become light."""
 import json
 import re
 
@@ -12,7 +13,8 @@ def skin(t: dict[str, P.Color]) -> dict:
     green, amber, red, blue, violet = (hexa(t[name]) for name in ("positive", "neutral", "negative", "blue", "violet"))
     line, bar, choice = hexa(opaque(t, "control")), hexa(opaque(t, "raised")), hexa(selected(t))
     accent, on_accent = hexa(t["accent"]), hexa(t["on-accent"])
-    plain = {"fgColor": text, "bgColor": "default"}
+    window = hexa(opaque(t, "window"))
+    plain = {"fgColor": text, "bgColor": window}
     return {"k9s": {
         "body": plain | {"logoColor": focus},
         "prompt": plain | {"suggestColor": muted},
@@ -29,9 +31,10 @@ def skin(t: dict[str, P.Color]) -> dict:
             "title": plain | {"highlightColor": focus, "counterColor": violet, "filterColor": green},
         },
         "views": {
-            "charts": {"bgColor": "default", "defaultDialColors": [green, red], "defaultChartColors": [green, red]},
-            "table": plain | {"cursorFgColor": text, "cursorBgColor": choice, "markColor": amber,
-                              "header": {"fgColor": muted, "bgColor": "default", "sorterColor": focus}},
+            "charts": {"bgColor": window, "defaultDialColors": [green, red], "defaultChartColors": [green, red]},
+            # the current row lies on the colour of its status
+            "table": plain | {"cursorFgColor": hexa(t["base"]), "cursorBgColor": choice, "markColor": amber,
+                              "header": {"fgColor": muted, "bgColor": window, "sorterColor": focus}},
             "xray": plain | {"cursorColor": choice, "cursorTextColor": text, "graphicColor": focus},
             "yaml": {"keyColor": focus, "colonColor": muted, "valueColor": text},
             "logs": plain | {"indicator": plain | {"toggleOnColor": green, "toggleOffColor": muted}},
@@ -49,7 +52,6 @@ def _choose(text: str) -> str | None:
 
 
 def apply(t: dict[str, P.Color], hue: float) -> None:
-    """k9s watches the skin it uses."""
     for app, folder in folders("k9s", "k9s"):
         write(folder / "skins" / "qdrnt-glass.yaml", json.dumps(skin(t), indent=2) + "\n")  # JSON is YAML
         if not running("k9s"):  # it writes its config itself
