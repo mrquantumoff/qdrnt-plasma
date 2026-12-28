@@ -113,6 +113,11 @@ turn and moves on; the green fades in 320 ms and a ring goes 12 px out from it. 
 comes in from the side on the spring of the whole screen, from 80 % of its size. The panel at the bottom and the dock of the overview take each other's place
 within half the way, without moving.
 
+The task switcher (`tabbox/`) comes in place, like a window without an origin: a key opens it, not
+the pointer. Its ring goes to the selected window on the spring of things inside windows, and
+across the pane from the last window to the first. A window that is closed there shrinks to
+94 % and fades; after 90 ms the others and the pane start to close the gap.
+
 In the overview only the active window has its veil. It stays around the window's
 picture and goes with the horizontal progress, `1 - 2x`, as the panels do: gone
 halfway, and on the way back it returns from there. When the desktop slides, the
