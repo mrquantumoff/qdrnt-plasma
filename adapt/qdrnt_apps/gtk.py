@@ -11,6 +11,7 @@ import again, so that has both palettes, and a running app has the right one at 
 """
 import colorsys
 import json
+import os
 import pathlib
 import subprocess
 import time
@@ -193,8 +194,9 @@ def _gtk_config(method: str, *args: str) -> str | None:
 
 def installed() -> bool:
     """The theme imports Breeze's, from the same folder."""
+    folders = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
     return any((root / "themes" / THEME).is_dir() and (root / "themes" / FALLBACK_THEME).is_dir()
-               for root in (DATA, pathlib.Path("/usr/share")))
+               for root in (DATA, *map(pathlib.Path, folders.split(":"))))
 
 
 def in_use() -> bool:
