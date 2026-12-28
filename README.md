@@ -60,8 +60,8 @@ colour, it falls back to Quadrant blue.
 Popups, panels, title bars, toolbars and many windows are *frost*, after Tokamak's
 material of that name: a 27 px blur, saturation 215 %, contrast 128 %,
 brightness 96 %, and a 75 % tint of the wallpaper's hue on top. The style draws the
-tint, KWin does the rest. For these numbers, use the Better Blur DX effect instead
-of KWin's own Blur, with this in the `[Effect-better-blur-dx]` group of
+tint, KWin does the rest. For these numbers, turn on the Better Blur DX effect instead
+of KWin's own Blur (it comes with `kwin-effects-qdrnt`), with this in the `[Effect-better-blur-dx]` group of
 `~/.config/kwinrc` (strength 9 is 27 px on a screen at 100 %; use 10 from 150 %):
 
 ```ini
@@ -180,8 +180,11 @@ plasma-apply-lookandfeel -a org.qdrnt.glass.desktop
 This keeps your panels. For the top bar and dock in the screenshot, add `--resetLayout`
 to the last command. It replaces your whole desktop layout, widgets included.
 
-The first package, `kwin-effects-qdrnt`, has the KWin effects, which are on by
-default; the theme depends on it. Log out and in to load them. While they run, they keep KWin's own
+The first package, `kwin-effects-qdrnt`, has the theme's KWin effects, which are on by
+default; the theme depends on it. It also has
+[Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx) and
+[Rounded Corners](https://github.com/matinlotfali/KDE-Rounded-Corners), which are off until
+you turn them on in System Settings → *Desktop Effects*, and replaces their own packages. Log out and in to load them. While they run, they keep KWin's own
 animations of the same windows and *Dialog Parent* unloaded, so there is nothing to
 turn off. They are back when you turn ours off (*Dialog Parent* after the next
 login). Do turn off effects from the store that animate windows or popups.
@@ -191,7 +194,8 @@ the rebuilds below, on its own.
 
 Other distributions: build with CMake (Qt 6.11 or newer with its private headers,
 KF6 6.30 or newer, KDecoration3, extra-cmake-modules and Python 3; for the effects also
-KWin's and Vulkan's headers; at runtime Python 3, `vips`,
+KWin's and Vulkan's headers, and Better Blur DX and Rounded Corners from their own
+repositories if you want them; at runtime Python 3, `vips`,
 the Papirus icon theme and the Inter font).
 
 ```sh
@@ -227,6 +231,7 @@ GPL-3.0. The project's own code is GPL-3.0-or-later (`LICENSE`). The style and
 decoration are forked from KDE Breeze, and the overview (`kwin/gestures/Overview.qml`)
 from KWin. They keep their original copyright notices and SPDX headers (GPL-2.0-or-later, MIT, or
 GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL); their texts are
-in `LICENSES/`. The logo on the splash screen is from
+in `LICENSES/`. Better Blur DX (GPL-3.0-or-later) and Rounded Corners (GPL-3.0-only) are
+only packaged with the effects, not part of this source. The logo on the splash screen is from
 [Quadrant](https://github.com/QuadrantMC/quadrant) (MPL-2.0). All of these are
 compatible with distributing the whole under GPL-3.0.

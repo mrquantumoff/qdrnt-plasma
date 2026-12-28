@@ -131,7 +131,7 @@ palette changed.
   theme only has to mark a region as translucent and request blur. This works
   today.
 - **Refraction (bent light at the edges):** not possible from a `QStyle`. It
-  needs a KWin effect. Better Blur DX (`kwin-effects-better-blur-dx`, already
+  needs a KWin effect. Better Blur DX (part of `kwin-effects-qdrnt`, already
   installed) is the candidate. Whether it can do refraction on 6.8 needs to be
   checked. Without it, the rim highlight and a soft inner shadow give most of
   the impression.

@@ -3,31 +3,72 @@
 # release of its own: 1.60804 is for KWin 6.8.4. The [qdrnt] repo has them prebuilt.
 # qdrnt-plasma ships this directory as /usr/share/qdrnt/kwin-effects, and
 # qdrnt-settings builds from there while the repo is behind KWin.
+# Better Blur DX and Rounded Corners are built from their upstreams and packaged with
+# ours. To update one, change its version here and raise pkgver, which is what gets a new
+# build published.
 pkgname=kwin-effects-qdrnt
-pkgver=0.12.3 # always qdrnt-plasma's
+pkgver=0.13.0 # always qdrnt-plasma's
 _kwin="$(sed -n 's/^#define KWIN_PLUGIN_VERSION_STRING "\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' /usr/include/kwin/config-kwin.h 2>/dev/null)"
 _kwin="${_kwin:-0.0.0}"
 pkgrel=1.$(printf '%d%02d%02d' ${_kwin//./ })
-pkgdesc="Veil, motion and touchpad gestures of the qdrnt Glass theme, for KWin"
+pkgdesc="KWin effects of the qdrnt Glass theme: veil, motion, touchpad gestures, Better Blur DX and Rounded Corners"
 arch=(x86_64)
 url="https://github.com/mrquantumoff/qdrnt-plasma"
-license=(GPL-3.0-or-later GPL-2.0-or-later)
+license=(GPL-3.0-or-later GPL-2.0-or-later GPL-3.0-only)
 # No version for kwin: it would block every KWin update until this is rebuilt.
 # KWin ignores effects of another version.
-depends=(kwin kconfig kcoreaddons kdecoration kio kservice qt6-base qt6-declarative)
-makedepends=(cmake extra-cmake-modules ninja qt6-shadertools vulkan-headers)
+depends=(kwin kcmutils kconfig kcoreaddons kdecoration ki18n kio kservice
+         kwidgetsaddons libepoxy libxcb qt6-base qt6-declarative)
+makedepends=(cmake extra-cmake-modules ninja qt6-shadertools qt6-tools vulkan-headers)
+provides=(kwin-effects-better-blur-dx kwin-effect-rounded-corners)
+conflicts=(kwin-effects-better-blur-dx kwin-effect-rounded-corners)
+replaces=(kwin-effects-better-blur-dx kwin-effect-rounded-corners kwin-effect-rounded-corners-git)
+_blur=2.6.0
+_corners=b7828e82eb0b2b6f960ad049ea9ba7650e9b8dd2 # 37 commits after 0.11.0
+source=("better-blur-dx-$_blur.tar.gz::https://github.com/xarblu/kwin-effects-better-blur-dx/archive/refs/tags/v$_blur.tar.gz"
+        "rounded-corners-$_corners.tar.gz::https://github.com/matinlotfali/KDE-Rounded-Corners/archive/$_corners.tar.gz")
+sha256sums=(ab205ef7ca700cfe8cdb8201934b59a9d734ddf3a98afc5cdf65b153538fe497
+            12da04479d5328d6b3f82bb087eaf7cd0c7679e01d873cb6282c7f7f0c3545f9)
 
 _src() { echo "$startdir"; }
 
-build() {
-  cmake -B build -S "$(_src)" -G Ninja \
+prepare() {
+  # Like Better Blur, off until it is turned on: its own defaults don't suit the theme.
+  sed -i 's/"EnabledByDefault": true/"EnabledByDefault": false/' "KDE-Rounded-Corners-$_corners/src/metadata.json"
+  grep -q '"EnabledByDefault": false' "KDE-Rounded-Corners-$_corners/src/metadata.json"
+}
+
+_build() { # _build <build directory> <source>
+  cmake -B "$1" -S "$2" -G Ninja \
     -DCMAKE_INSTALL_PREFIX=/usr \
-    -DCMAKE_BUILD_TYPE=Release
-  cmake --build build
+    -DCMAKE_BUILD_TYPE=Release &&
+    cmake --build "$1"
+}
+
+build() {
+  _build build "$(_src)"
+
+  # These can take days to catch up with a new KWin. The theme's own effects don't wait for them.
+  rm -f better-blur-dx.built rounded-corners.built
+  if _build build-better-blur-dx "kwin-effects-better-blur-dx-$_blur"; then
+    touch better-blur-dx.built
+  fi
+  if _build build-rounded-corners "KDE-Rounded-Corners-$_corners"; then
+    touch rounded-corners.built
+  fi
 }
 
 package() {
   # Qt loads no plugin made for a newer minor version
   depends+=("qt6-base>=$(pacman -Q qt6-base | grep -oE '[0-9]+\.[0-9]+' | head -n1)")
   DESTDIR="$pkgdir" cmake --install build
+
+  local effect
+  for effect in better-blur-dx rounded-corners; do
+    if [[ -e "$effect.built" ]]; then
+      DESTDIR="$pkgdir" cmake --install "build-$effect"
+    else
+      echo "::warning::$pkgname goes without $effect, which does not build for KWin $_kwin" >&2
+    fi
+  done
 }
