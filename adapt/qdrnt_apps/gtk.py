@@ -46,10 +46,17 @@ button, splitbutton, entry, spinbutton, menubutton.suggested-action, menubutton.
 popover.menu listview > row, popover.menu list > row, menubar > item, tabbar tab, toggle-group { border-radius: 17px; }
 button.circular, button.pill, menubutton.circular, menubutton.pill, menubutton.pill > button { border-radius: 9999px; }
 toggle-group > toggle { border-radius: 14px; }
-button.text-button:not(.link) { font-weight: 800; }
-calendar > header > button, columnview > header > button, treeview.view > header > button, bottom-sheet > sheet > stack > button,
-spinbutton > button, entry.flat, spinbutton.flat, treeview entry, treeview spinbutton { border-radius: 0; }
-spinbutton:not(.vertical) > button:last-child:dir(ltr), spinbutton:not(.vertical) > button:first-child:dir(rtl) { border-radius: 0 17px 17px 0; }
+button.text-button:not(.link):not(.flat) { font-weight: 800; }
+stackswitcher { background-color: alpha(@window_fg_color, 0.07); border-radius: 17px; }
+stackswitcher > button.text-button { background: transparent; font-weight: normal; box-shadow: none; }
+stackswitcher > button.text-button:hover { background: alpha(@window_fg_color, 0.05); }
+stackswitcher > button.text-button:checked { background: @qdrnt_toggle; }
+columnview > header > button, treeview.view > header > button, bottom-sheet > sheet > stack > button,
+entry.flat, spinbutton.flat, treeview entry, treeview spinbutton { border-radius: 0; }
+/* the GTK theme has round ones */
+spinbutton > button { border-radius: var(--qdrnt-spin, 0); }
+spinbutton:not(.vertical) > button:last-child:dir(ltr), spinbutton:not(.vertical) > button:first-child:dir(rtl) {
+    border-radius: var(--qdrnt-spin, 0 17px 17px 0); }
 spinbutton.vertical > button:first-child { border-radius: 17px 17px 0 0; }
 spinbutton.vertical > button:last-child { border-radius: 0 0 17px 17px; }
 row.spin spinbutton > button.image-button:nth-child(n) { border-radius: 9999px; }
@@ -72,6 +79,12 @@ list.boxed-list > row:last-child.expander:checked list.nested, list.boxed-list >
 list.boxed-list-separate > row.expander:not(:checked) row.header, list.boxed-list-separate > row.expander:checked list.nested,
 list.boxed-list-separate > row.expander:checked list.nested > row:last-child { border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
 flowbox > flowboxchild, gridview > child { border-radius: 12px; }
+scrolledwindow.frame { border-radius: 14px; padding: 3px; background-color: @view_bg_color; }
+notebook.frame { border-radius: 16px; }
+notebook > stack { border-radius: 15px; }
+notebook > header > tabs > tab { border-radius: 9999px; margin: 4px 2px; min-height: 24px; }
+notebook > header > tabs > tab, notebook > header > tabs > tab:hover, notebook > header > tabs > tab:checked { box-shadow: none; }
+notebook > header > tabs > tab:checked { background-color: @qdrnt_toggle; }
 .sidebar-pane { margin: 6px; border-radius: 16px; box-shadow: inset 0 0 0 1px @qdrnt_rim; }
 .navigation-sidebar > row { border-radius: 14px; }
 .navigation-sidebar > row.activatable:hover, popover.menu modelbutton:hover, popover.menu modelbutton:selected,
@@ -83,7 +96,7 @@ popover.menu listview > row:hover, popover.menu list > row:hover {
 /* menus and dialogs */
 popover > contents { border-radius: 20px; box-shadow: 0 0 0 1px @qdrnt_rim, 0 4px 16px rgba(0, 0, 0, 0.25); }
 .solid-csd popover > contents { border-radius: 0; }
-tooltip { border-radius: 12px; }
+tooltip.background { border-radius: 12px; background-color: @popover_bg_color; color: @popover_fg_color; border: 1px solid @qdrnt_rim; box-shadow: none; }
 floating-sheet > sheet, dialog-host > dialog.alert sheet, window.messagedialog.csd:not(.solid-csd), window.dialog-window.alert.csd:not(.solid-csd) {
     border-radius: 22px; }
 dialog-host > dialog.alert sheet .body-scrolled-window > viewport { border-radius: 22px 22px 0 0; }
@@ -95,6 +108,8 @@ progressbar.horizontal > trough > progress:dir(rtl) { background-image: linear-g
 progressbar.vertical > trough > progress { background-image: linear-gradient(to top, #10b981, #fbbf24 55%, #ea580c); }
 """
 
+GLYPHS = ("close", "down", "up", "restore")
+
 
 def _linked() -> str:
     """Buttons and entries side by side share one outline, which only its ends round."""
@@ -102,7 +117,7 @@ def _linked() -> str:
         return ", ".join([f"{place} > button{{}}", f"{place} > entry{{}}", f"{place} > spinbutton{{}}"]
                          + [f"{place} > {box}{{}} > button" for box in ("menubutton", "dropdown", "combobox", "colorbutton", "fontbutton", "tabbutton")]
                          + [f"{place} > combobox{{}} > box > button.combo"])
-    row, column = each(".linked:not(.vertical)"), each(".linked.vertical")
+    row, column = each(".linked:not(.vertical):not(stackswitcher)"), each(".linked.vertical")
     return "\n".join(f"{selectors.replace('{}', state)} {{ {'; '.join(f'border-{corner}-radius: 0' for corner in corners)}; }}"
                      for selectors, state, corners in (
                          (row, ":not(:first-child):dir(ltr)", ("top-left", "bottom-left")),
@@ -158,13 +173,13 @@ def both(t: dict[str, P.Color], hue: float) -> dict[str, dict[str, P.Color]]:
     return {"light": t, "dark": other} if light else {"light": other, "dark": t}
 
 
-def stylesheet(t: dict[str, P.Color], hue: float) -> str:
+def stylesheet(t: dict[str, P.Color], hue: float, controls: str = "") -> str:
     """qdrnt.css. The first palette is for a GTK older than 4.20, which has no @media."""
     def block(palette: dict[str, P.Color]) -> str:
         return "".join(f"@define-color {name} {P.css(c)};\n" for name, c in colours(palette).items())
     return ("/* qdrnt Glass for libadwaita, written by qdrnt-adapt on every wallpaper change */\n" + block(t)
             + "".join(f"@media (prefers-color-scheme: {mode}) {{\n{block(palette)}}}\n" for mode, palette in both(t, hue).items())
-            + RULES.replace("LINKED", _linked()))
+            + RULES.replace("LINKED", _linked()) + controls)
 
 
 def import_line(there: bool) -> None:
@@ -192,11 +207,11 @@ def _gtk_config(method: str, *args: str) -> str | None:
     return data[0] if data else ""
 
 
-def installed() -> bool:
-    """The theme imports Breeze's, from the same folder."""
+def installed() -> pathlib.Path | None:
+    """Where the theme is. It imports Breeze's, from the same folder."""
     folders = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
-    return any((root / "themes" / THEME).is_dir() and (root / "themes" / FALLBACK_THEME).is_dir()
-               for root in (DATA, *map(pathlib.Path, folders.split(":"))))
+    themes = (root / "themes" for root in (DATA, *map(pathlib.Path, folders.split(":"))))
+    return next((folder / THEME for folder in themes if (folder / THEME).is_dir() and (folder / FALLBACK_THEME).is_dir()), None)
 
 
 def in_use() -> bool:
@@ -208,15 +223,22 @@ def in_use() -> bool:
 
 def apply(t: dict[str, P.Color], hue: float) -> None:
     """Give GTK apps the look, or take it from them if the user went back to another."""
-    theme = _gtk_config("gtkTheme")
+    theme, folder, ours = _gtk_config("gtkTheme"), CONFIG / "gtk-4.0", installed()
+    glyphs = {glyph: folder / f"qdrnt-{glyph}-symbolic.svg" for glyph in GLYPHS}
     if in_use():
-        write(CONFIG / "gtk-4.0" / "qdrnt.css", stylesheet(t, hue))
+        controls = ""
+        if ours:  # the title bar's buttons are the theme's, copied because a Flatpak app does not see it
+            for glyph, file in glyphs.items():
+                write(file, (ours / "assets" / f"{glyph}-symbolic.svg").read_text())
+            controls = (ours / "gtk-4.0" / "controls.css").read_text().replace("../assets/", "qdrnt-")
+        write(folder / "qdrnt.css", stylesheet(t, hue, controls))
         import_line(True)
-        if theme is not None and installed() and first_time("gtk") and theme in ("", FALLBACK_THEME):
+        if theme is not None and ours and first_time("gtk") and theme in ("", FALLBACK_THEME):
             _gtk_config("setGtkTheme", "s", THEME)
         return
     import_line(False)
-    (CONFIG / "gtk-4.0" / "qdrnt.css").unlink(missing_ok=True)
+    for file in (folder / "qdrnt.css", *glyphs.values()):
+        file.unlink(missing_ok=True)
     if theme == THEME:
         _gtk_config("setGtkTheme", "s", FALLBACK_THEME)
         (STATE / "gtk").unlink(missing_ok=True)

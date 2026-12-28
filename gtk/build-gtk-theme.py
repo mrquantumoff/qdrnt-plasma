@@ -265,13 +265,13 @@ infobar button.close:hover { background: alpha(@q_text, 0.1); }
 
 GTK3 = """
 /* ---- GTK 3 only */
-.background.csd { border-radius: 0 0 22px 22px; }
+.background.csd:not(tooltip) { border-radius: 0 0 22px 22px; }
 .background.csd > .titlebar, headerbar.titlebar { border-radius: 22px 22px 0 0; }
-window decoration { border-radius: 22px; }
+decoration { border-radius: 22px; }
 window.ssd decoration, window.maximized decoration, window.fullscreen decoration, window.tiled decoration { border-radius: 0; }
 window.maximized, window.fullscreen, window.tiled, window.maximized > .titlebar, window.fullscreen > .titlebar, window.tiled > .titlebar { border-radius: 0; }
 
-TITLEBUTTONS[button.titlebutton]
+TITLEBUTTONS
 checkbutton label, radiobutton label { padding: 0 4px 0 6px; }
 
 button:focus, scale:focus slider, switch:focus, row:focus, tab:focus { outline-color: @q_focus; -gtk-outline-radius: 9999px; }
@@ -296,18 +296,18 @@ popover > list, popover > box, popover.background > frame { background: transpar
 
 tooltip { padding: 0; }
 tooltip.background { background: @tooltip_background_breeze; border: 1px solid @q_rim; border-radius: 12px; box-shadow: none; }
-tooltip decoration { border-radius: 12px; }
+tooltip decoration { border-radius: 12px; box-shadow: none; }
 tooltip * { color: @tooltip_text_breeze; background: transparent; }
 """
 
 GTK4 = """
 /* ---- GTK 4 only */
+/* gtk.py's rules are for libadwaita, but every GTK 4 app has them. This is for those. */
+:root { --qdrnt-spin: 9999px; }
 window.csd { border-radius: 22px; }
 window.csd.maximized, window.csd.fullscreen, window.csd.tiled, window.solid-csd, window.ssd { border-radius: 0; }
 
 windowcontrols { border-spacing: 0; }
-/* .titlebutton is gone, so #w outweighs the buttons of a header bar */
-TITLEBUTTONS[windowcontrols > button:not(#w)]
 
 button:focus-visible, dropdown > button:focus-visible, menubutton > button:focus-visible { outline: 2px solid @q_focus; outline-offset: -2px; }
 switch:focus-visible { outline-color: @q_focus; }
@@ -335,6 +335,7 @@ popover.background { background: transparent; box-shadow: none; border: none; }
 popover > contents { padding: 6px; border: 1px solid @q_rim; border-radius: 20px; background: @q_window; color: @q_text; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
 popover > arrow { background: @q_window; border: 1px solid @q_rim; }
 popover listview, popover list { background: transparent; }
+popover listview > row > box { border-spacing: 8px; }
 popover listview > row { min-height: 22px; padding: 4px 10px; }
 popover listview > row:selected, popover listview > row:hover { background: alpha(@q_accent, 0.14); color: @q_text; box-shadow: inset 0 0 0 1.5px @q_accent; }
 popover listview > row:selected:not(:hover) { background: transparent; box-shadow: none; }
@@ -349,7 +350,11 @@ modelbutton arrow.left { -gtk-icon-source: -gtk-recolor(url("../assets/left-symb
 
 tooltip, tooltip.background { padding: 6px 10px; border: 1px solid @q_rim; border-radius: 12px; background: @tooltip_background_breeze; color: @tooltip_text_breeze; box-shadow: none; }
 
+window.dialog.message .dialog-action-area { margin: 0 12px 12px 12px; border-spacing: 8px; }
+
 calendar > header { border: none; }
+calendar > header > button { background: transparent; }
+calendar > header > button:hover { background: alpha(@q_text, 0.08); }
 calendar > grid > label { border-radius: 9999px; }
 calendar > grid > label.today { box-shadow: inset 0 0 0 1.5px @q_accent; }
 calendar > grid > label.day-number:selected { background: @q_accent; color: @q_on_accent; }
@@ -359,27 +364,46 @@ calendar > grid > label.day-number:selected { background: @q_accent; color: @q_o
 # The decoration's buttons: a circle under the pointer, red for close. The glyph is a background,
 # as in Breeze, since the image inside takes its icon from the icon theme.
 TITLEBUTTONS = """
-SEL {
+button.titlebutton {
     min-width: 22px; min-height: 22px; padding: 0; margin: 0 3px; border: none; border-radius: 9999px; box-shadow: none;
     color: @theme_titlebar_foreground_breeze; background-color: transparent; background-position: center;
     background-repeat: no-repeat; background-size: 18px 18px; }
-SEL image { color: transparent; background: none; }
-SEL:hover { background-color: alpha(currentColor, 0.15); }
-SEL:active { background-color: alpha(currentColor, 0.3); }
-SEL.close { background-image: -gtk-recolor(url("../assets/close-symbolic.svg")); }
-SEL.close:hover { background-color: @q_close; color: white; }
-SEL.close:active { background-color: mix(@q_close, black, 0.2); color: white; }
-SEL.minimize { background-image: -gtk-recolor(url("../assets/down-symbolic.svg")); }
-SEL.maximize { background-image: -gtk-recolor(url("../assets/up-symbolic.svg")); }
-.maximized SEL.maximize { background-image: -gtk-recolor(url("../assets/restore-symbolic.svg")); }
+button.titlebutton image { color: transparent; background: none; }
+button.titlebutton:hover { background-color: alpha(currentColor, 0.15); }
+button.titlebutton:active { background-color: alpha(currentColor, 0.3); }
+button.titlebutton.close { background-image: -gtk-recolor(url("../assets/close-symbolic.svg")); }
+button.titlebutton.close:hover { background-color: @q_close; color: white; }
+button.titlebutton.close:active { background-color: mix(@q_close, black, 0.2); color: white; }
+button.titlebutton.minimize { background-image: -gtk-recolor(url("../assets/down-symbolic.svg")); }
+button.titlebutton.maximize { background-image: -gtk-recolor(url("../assets/up-symbolic.svg")); }
+.maximized button.titlebutton.maximize { background-image: -gtk-recolor(url("../assets/restore-symbolic.svg")); }
 """
+
+
+def controls() -> str:
+    """The same for GTK 4, where the header bar stretches the buttons. So the circle is a picture
+    of its own, behind the glyph. A file of its own too: adapt/qdrnt_apps/gtk.py gives it to
+    libadwaita. #q and #w are only there for their weight, like :not(#q) in the rest."""
+    base = "windowcontrols > button:not(#q):not(#w)"
+    rules = [f"""{base} {{
+    min-width: 22px; min-height: 22px; padding: 0; margin: 0 3px; background-color: transparent; background-position: center;
+    background-repeat: no-repeat; background-size: 18px 18px, 22px 22px; }}
+{base} > image, {base}:hover > image, {base}:active > image {{ background: none; box-shadow: none; color: transparent; }}
+{base}.close:hover, {base}.close:active {{ color: white; }}"""]
+    for button, glyph in ((f"{base}.close", "close"), (f"{base}.minimize", "down"), (f"{base}.maximize", "up"),
+                          (f".maximized {base}.maximize", "restore")):
+        hover, pressed = ("#da4453", "mix(#da4453, black, 0.2)") if glyph == "close" else ("alpha(currentColor, 0.15)", "alpha(currentColor, 0.3)")
+        picture = f'-gtk-recolor(url("../assets/{glyph}-symbolic.svg"))'
+        rules.append(f"{button} {{ background-image: {picture}; }}")
+        rules += [f"{button}:{state} {{ background-image: {picture}, radial-gradient(farthest-side, {circle} 96%, transparent); }}"
+                  for state, circle in (("hover", hover), ("active", pressed))]
+    return "/* The buttons of the title bar, as our decoration has them */\n" + "\n".join(rules) + "\n"
 
 
 def weigh(css: str) -> str:
     """Append :not(#q) to each selector."""
     css = re.sub(r"/\*.*?\*/\n?", "", css, flags=re.S)
-
-    css = re.sub(r"TITLEBUTTONS\[(.*?)\]", lambda m: TITLEBUTTONS.replace("SEL", m[1]), css)
+    css = css.replace("TITLEBUTTONS", TITLEBUTTONS)
 
     def rule(m: re.Match) -> str:
         selectors = re.split(r",\s*", m[1].strip())
@@ -394,7 +418,9 @@ def main() -> None:
         (out / version).mkdir(parents=True, exist_ok=True)
         (out / version / "qdrnt.css").write_text(HEAD + COLOURS + weigh((SHARED + own).replace("EXPANDER", expander)))
         for file, breeze in (("gtk.css", "Breeze"), ("gtk-dark.css", "Breeze-Dark")):
-            (out / version / file).write_text(f'@import url("../../{breeze}/{version}/gtk.css");\n@import url("qdrnt.css");\n')
+            (out / version / file).write_text(f'@import url("../../{breeze}/{version}/gtk.css");\n@import url("qdrnt.css");\n'
+                                              + ('@import url("controls.css");\n' if version == "gtk-4.0" else ""))
+    (out / "gtk-4.0" / "controls.css").write_text(controls())
 
 
 if __name__ == "__main__":
