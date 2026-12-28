@@ -1,6 +1,6 @@
 # qdrnt-plasma
 
-**qdrnt Glass**: a dark KDE Plasma 6 theme that takes its colours from your
+**qdrnt Glass**: a dark or light KDE Plasma 6 theme that takes its colours from your
 wallpaper. It has Quadrant's pill shapes, its emerald for buttons that add
 something, red for what deletes, and its emerald-to-orange gradient in progress
 bars. All of that is on subtle frosted glass, with the materials and the motion of
@@ -28,7 +28,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin/gestures/` | KWin effect: desktops and the overview follow the fingers and keep their speed |
 | `kwin-settings/` | *Quadrant Effects*, the page for these effects in System Settings |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
-| `lookandfeel/` | Global theme *qdrnt Glass*, with [Inter](https://rsms.me/inter/) as the font, an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
+| `lookandfeel/` | Global themes *qdrnt Glass* and *qdrnt Glass Light*, with [Inter](https://rsms.me/inter/) as the font, an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
 | `tabbox/` | Task switcher for Alt+Tab: live windows on one pane of the theme's glass |
 | `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Zed theme, a Quadrant theme and a Konsole colour scheme from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout; the one for the KWin effects is in `kwin/` |
@@ -41,13 +41,15 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
 
 1. picks the wallpaper's dominant hue from a chroma-weighted hue histogram;
-2. writes a full KDE colour scheme: dark neutrals of that hue, an accent at
-   `hsl(h, 60–85 %, 48 %)`, fixed emerald/red semantic colours;
+2. writes a full KDE colour scheme: dark or [light](#light) neutrals of that hue, an accent
+   at `hsl(h, 60–85 %, 48 %)`, fixed emerald/red semantic colours. On a green or red
+   wallpaper the accent's hue moves aside, so that it can't be taken for *create* or
+   *delete*;
 3. sets the frost opacity, 75 %, for menus, popups, panels, title bars and windows.
    This also resets the *Menu* slider on the style's *Transparency* page; to keep your
    own value, put `Manual=true` in the `[Adaptive]` group of `~/.config/qdrntrc`;
-4. points the `Papirus-qdrnt` icon theme's folders at the nearest Papirus
-   colour;
+4. points the `Papirus-qdrnt` icon theme's folders at the Papirus colour nearest to the
+   accent, and its other icons at Papirus' dark or light ones;
 5. writes a *qdrnt Glass* theme for [Zed](https://zed.dev), if Zed is installed;
 6. writes a *qdrnt Glass* colour scheme for Konsole, if Konsole is installed;
 7. writes a *qdrnt Glass* theme for [Quadrant](https://usequadrant.dev), if you have started it once.
@@ -55,6 +57,29 @@ changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
 The style, decoration and Plasma style all draw from the colour scheme, so
 everything follows. Without a wallpaper image, or with one that has almost no
 colour, it falls back to Quadrant blue.
+
+## Light
+
+*qdrnt Glass Light* is the same theme with light glass. Choose it in System Settings →
+Global Theme, or with
+
+```sh
+plasma-apply-lookandfeel -a org.qdrnt.glass.light.desktop
+```
+
+To have it by day and the dark one by night, turn on *Switch to Dark Mode at Night* on the
+same page, with *qdrnt Glass Light* as the light theme and *qdrnt Glass* as the dark one.
+`qdrnt-adapt` follows within about three seconds, with the colours of the wallpaper.
+`Appearance=light` or `Appearance=dark` in the `[Adaptive]` group of `~/.config/qdrntrc`
+overrules the global theme.
+
+Zed's theme follows at once. Quadrant reads its themes when it starts or when you open its
+settings, and Konsole windows that are already open keep their colours until you restart
+Konsole.
+
+The outline from KDE Rounded Corners ends in a dark grey, which would be a black line around
+a light window. If its colours are the ones from qdrnt Linux's settings, `qdrnt-adapt` changes
+them with the theme. It leaves your own colours alone.
 
 ## Frost
 

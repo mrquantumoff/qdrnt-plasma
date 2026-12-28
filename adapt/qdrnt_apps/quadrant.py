@@ -21,6 +21,7 @@ OPACITY_KEY = "backgroundOpacity"
 # Not in the file: it came to Quadrant with everything in `_look`, and as part of an error
 # message it is sure to be in the program as it is spelled.
 LOOK_KEY = "backgroundGradient"
+WHITE = (1.0, 1.0, 1.0, 1.0)
 READABLE = 4.6  # WCAG asks 4.5 of text; the rest is for rounding to hex
 
 
@@ -28,25 +29,21 @@ def _hex(c: P.Color) -> str:
     return "#" + "".join(f"{round(v * 255):02x}" for v in (c if c[3] < 1 else c[:3]))
 
 
-def _contrast(a: P.Color, b: P.Color) -> float:
-    light, dark = sorted((P.luminance(a[:3]), P.luminance(b[:3])), reverse=True)
-    return (light + 0.05) / (dark + 0.05)
-
-
 def _fill(accent: P.Color, label: P.Color) -> tuple[P.Color, P.Color]:
     """The accent and its hover. Quadrant has one label colour for the accent, emerald and
     red, which is light, so a bright accent gets darker until that can be read on it."""
     hue, light, sat = colorsys.rgb_to_hls(*accent[:3])
-    while _contrast(P.hsla(hue, sat, light), label) < READABLE:
+    while P.contrast(P.hsla(hue, sat, light), label) < READABLE:
         light -= 0.01
     return P.hsla(hue, sat, light), P.hsla(hue, sat, light * 0.84)
 
 
 def _label(color: P.Color, *fills: P.Color) -> P.Color:
-    """`color`, made lighter until it can be read on each of `fills`."""
+    """`color`, made lighter, or darker on light fills, until it can be read on each of `fills`."""
     hue, light, sat = colorsys.rgb_to_hls(*color[:3])
-    while light < 1 and min(_contrast(P.hsla(hue, sat, light), fill) for fill in fills) < READABLE:
-        light = min(light + 0.01, 1)
+    step = -0.01 if P.luminance(fills[0][:3]) > 0.4 else 0.01
+    while 0 < light < 1 and min(P.contrast(P.hsla(hue, sat, light), fill) for fill in fills) < READABLE:
+        light = min(max(light + step, 0), 1)
     return P.hsla(hue, sat, light)
 
 
@@ -65,8 +62,8 @@ def _look(t: dict[str, P.Color], page: P.Color) -> dict[str, P.Color]:
 
     panel, card, card_hover, control = on_page(0.045), on_page(0.085), on_page(0.115), on_page(0.16)
     backs = (panel, card, card_hover)
-    action, action_hover, done = tint(primary, 0.45), tint(primary, 0.62), tint(P.POSITIVE, 0.16)
-    positive, positive_hover = _fill(P.POSITIVE, text)
+    action, action_hover, done = tint(primary, 0.45), tint(primary, 0.62), tint(t["positive"], 0.16)
+    positive, positive_hover = _fill(t["positive"], text)
     return {
         "surface": panel,
         "card": card,
@@ -83,10 +80,10 @@ def _look(t: dict[str, P.Color], page: P.Color) -> dict[str, P.Color]:
         "railButton": (*white, 0.0),
         "railButtonActive": (*primary[:3], 0.45),
         "railModpacks": positive,
-        "railCurrentModpack": _fill(P.BLUE, text)[0],
-        "railSearch": _fill(P.CYAN, text)[0],
-        "railInstalledContent": _fill(P.VIOLET, text)[0],
-        "railAccount": _fill(P.NEUTRAL, text)[0],
+        "railCurrentModpack": _fill(t["blue"], text)[0],
+        "railSearch": _fill(t["cyan"], text)[0],
+        "railInstalledContent": _fill(t["violet"], text)[0],
+        "railAccount": _fill(t["neutral"], text)[0],
         "railSettings": on_page(0.2),
         "textMuted": _label(t["muted"], *backs),
         "textSubtle": _label(P.over((*text[:3], 0.55), page), *backs),
@@ -98,17 +95,64 @@ def _look(t: dict[str, P.Color], page: P.Color) -> dict[str, P.Color]:
         "positiveHover": positive_hover,
         "onPositive": text,
         "positiveDone": done,
-        "onPositiveDone": _label(P.POSITIVE, done),
+        "onPositiveDone": _label(t["positive"], done),
         "onDanger": text,
-        "caution": _fill(P.NEUTRAL, text)[0],
+        "caution": _fill(t["neutral"], text)[0],
         "onSearch": text,
     }
 
 
-def theme(t: dict[str, P.Color], hue: float, frosted: bool, looks: bool) -> dict:
-    """The theme file's contents. `t` is `qdrnt_palette.tokens()` for `hue`; `frosted` and
-    `looks` say whether every Quadrant that reads it has OPACITY_KEY and LOOK_KEY."""
-    page = P.over(t["window"], t["base"])
+def _light(t: dict[str, P.Color], page: P.Color, looks: bool) -> dict[str, P.Color]:
+    """What the wallpaper decides in light. The rest, such as the pills, the warnings and the
+    reds, is Quadrant's own light theme, which this one builds on."""
+    text = t["text"]
+    primary, primary_hover = _fill(t["accent"], WHITE)
+
+    def on_page(a: float) -> P.Color:
+        return P.over((*WHITE[:3], a), page)
+
+    panel, card, card_hover = on_page(0.45), on_page(0.85), on_page(0.7)
+    backs = (panel, card, card_hover, page)
+    control, control_hover = (P.over(P.ink(t, a), card) for a in (0.10, 0.18))
+    colors = {
+        "page": page,
+        "surface": panel,
+        "control": control,
+        "controlHover": control_hover,
+        "cardHover": card_hover,
+        "text": text,
+        "textBright": text,
+        "textBadge": _label(P.over((*text[:3], 0.9), page), control),
+        "textSoft": P.over((*text[:3], 0.8), page),
+        "textMuted": _label(t["muted"], *backs),
+        "textSubtle": _label(P.over((*text[:3], 0.55), page), *backs),
+        "textDisabled": P.over((*text[:3], 0.38), page),
+        "primary": primary,
+        "primaryHover": primary_hover,
+        "search": primary,
+        "searchHover": primary_hover,
+        "switchOn": primary,
+        "switchOnHover": primary_hover,
+        "spinnerRing": control,
+        "spinnerArc": t["focus"],
+    }
+    if looks:
+        action, action_hover = (P.over((*primary[:3], a), card) for a in (0.16, 0.26))
+        colors |= {
+            "card": card,
+            "neutral": control,
+            "neutralHover": control_hover,
+            "disabled": P.over(P.ink(t, 0.05), card),
+            "railButtonActive": (*primary[:3], 0.22),
+            "railSettings": control_hover,
+            "action": action,
+            "actionHover": action_hover,
+            "onAction": _label(primary, action, action_hover),
+        }
+    return colors
+
+
+def _dark(t: dict[str, P.Color], hue: float, page: P.Color, looks: bool) -> dict[str, P.Color]:
     text = t["text"]
     primary, primary_hover = _fill(t["accent"], text)
     neutral_sat = colorsys.rgb_to_hls(*t["base"][:3])[2]
@@ -120,7 +164,7 @@ def theme(t: dict[str, P.Color], hue: float, frosted: bool, looks: bool) -> dict
     def faint(a: float) -> P.Color:
         return P.over((*text[:3], a), page)
 
-    colors = {
+    return {
         "page": page,
         "surface": white(0.06),
         "control": white(0.13),
@@ -146,18 +190,25 @@ def theme(t: dict[str, P.Color], hue: float, frosted: bool, looks: bool) -> dict
         "backdrop": (*dark[:3], 0.15),
         "scrim": (*page[:3], 0.5),
         "scrimHover": (*page[:3], 0.7),
-    }
-    shapes = {}
-    if looks:
-        colors |= _look(t, page)
-        shapes = {"dividerWidth": 1}
+    } | (_look(t, page) if looks else {})
+
+
+def theme(t: dict[str, P.Color], hue: float, frosted: bool, looks: bool) -> dict:
+    """The theme file's contents. `t` is `qdrnt_palette.tokens()` for `hue`; `frosted` and
+    `looks` say whether every Quadrant that reads it has OPACITY_KEY and LOOK_KEY."""
+    page = P.over(t["window"], t["base"])
+    if P.is_light(t):
+        mode, colors = {"mode": "light", "extends": "light"}, _light(t, page, looks)
+    else:
+        mode, colors = {"mode": "dark"}, _dark(t, hue, page, looks)
+    shapes = {"dividerWidth": 1} if looks else {}
     frost = {}
     if frosted:
-        # the page is the window's tint now, and what is behind it darkens it
+        # the page is the window's tint now, and what is behind it shows through
         colors["page"] = (*t["window"][:3], 1.0)
         # Linux has one blur, which all of Quadrant's materials turn on
         frost = {OPACITY_KEY: t["window"][3], "backgroundBlur": "acrylic"}
-    return {"name": NAME, "mode": "dark", **frost, **shapes, "colors": {k: _hex(c) for k, c in colors.items()}}
+    return {"name": NAME, **mode, **frost, **shapes, "colors": {k: _hex(c) for k, c in colors.items()}}
 
 
 APP_ID = "dev.mrquantumoff.mcmodpackmanager"
