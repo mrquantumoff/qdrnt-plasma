@@ -32,7 +32,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `lookandfeel/` | Global themes *qdrnt Glass* and *qdrnt Glass Light*, with [Inter](https://rsms.me/inter/) as the font, an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
 | `gtk/` | GTK theme, generated: Breeze's with the theme's pills, cards, menus and title buttons on top, for GTK 3 and for GTK 4 without libadwaita |
 | `tabbox/` | Task switcher for Alt+Tab: live windows on one pane of the theme's glass |
-| `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Konsole colour scheme, a style sheet for libadwaita and themes for Zed, Quadrant and the apps [listed below](#apps) from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
+| `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Konsole colour scheme, a style sheet for libadwaita and themes for Zed, Quadrant, the apps [listed below](#apps) and [terminals, editors and command line tools](#terminals-editors-and-command-line-tools) from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout; the one for the KWin effects is in `kwin/` |
 | `docs/` | [The rules of motion and veil](docs/motion.md), the design concept and the generator for its mockup |
 | `tools/` | Breeze importer, offscreen style gallery |
@@ -105,8 +105,8 @@ NoiseStrength=0
 RefractionStrength=0
 ```
 
-Whole windows are frosted in Qt Widgets apps, such as Dolphin and Kate, and in Zed and
-Konsole. Kirigami, GTK and most Electron windows are solid, and only their title bar is
+Whole windows are frosted in Qt Widgets apps, such as Dolphin and Kate, and in Zed, Konsole,
+Kwi, kitty, Ghostty, foot and WezTerm. Kirigami, GTK and most Electron windows are solid, and only their title bar is
 frosted, if KWin draws it. Zen and Cider are frosted by name, through `WindowClasses` of
 Better Blur DX. Some apps that render video or GL, such as Krita, Kdenlive,
 OBS and VLC, are excluded by name. The list is `FrostedWindowsExclude` in the `[Style]`
@@ -271,14 +271,6 @@ yourself. What you choose afterwards stays. If you install an app later, run
 | Telegram | open the file once, see below | at once |
 | Cider 4 | pick it once, see below | at once, with the file watcher on |
 | Spotify with [Spicetify](https://spicetify.app) | apply it, see below | after `spicetify refresh` |
-| Kwi, Alacritty, kitty, Ghostty, WezTerm | nothing | at once |
-| foot | nothing | in new windows |
-| Kate, KWrite, KDevelop | nothing | at the next start |
-| Helix, btop, cava | nothing | at once, in a terminal that follows too |
-| micro, k9s | nothing | micro has the terminal's colours; k9s at the next start |
-| Vim, Neovim | `colorscheme qdrnt-glass` in your config | at once |
-| mpv, fuzzel, rofi | nothing | at the next start |
-| qt5ct, qt6ct | nothing | at the next start of an app |
 
 If a theme that should come on by itself does not, the app was probably open, or you had
 picked a theme in it before. Pick *qdrnt Glass* in the app's own theme settings then.
@@ -312,12 +304,6 @@ with the desktop (`window.autoDetectColorScheme`). If you uninstall the extensio
 
 **Obsidian.** Themes belong to a vault, so each vault gets it.
 
-**Terminals and what runs in them.** For most of them `qdrnt-adapt` adds one line to the
-config file, which includes the theme, and writes that file if there is none. If you have
-colours or a theme in it, it stays as it is. Kwi, kitty, Ghostty, WezTerm and foot are as
-see-through as the title bar and ask KWin for the blur. Alacritty is solid, because KWin 6.8
-has no blur for it. Vim and Neovim only get the colour scheme, as their configs are programs.
-
 **Apps without a theme of ours:**
 
 - qBittorrent, Prism Launcher and LibreOffice, installed as packages, draw with the Qt style and
@@ -327,6 +313,36 @@ has no blur for it. Vim and Neovim only get the colour scheme, as their configs 
 - Steam can only be themed by patching it with a mod such as Millennium.
 - JetBrains IDEs take themes only as plugins from an archive.
 - Signal has no themes.
+
+## Terminals, editors and command line tools
+
+The same goes for these as for the [apps above](#apps): `qdrnt-adapt` writes a *qdrnt Glass* theme if the program is there, and turns it on once, with one line in its config, if you have no theme there. To go back, take the line out.
+
+| App | What you do | New colours come |
+|---|---|---|
+| Kwi, kitty, Ghostty, WezTerm | nothing | at once |
+| Alacritty | nothing | at once; it is solid, see below |
+| foot | nothing | in new windows |
+| btop, Helix, cava | nothing | at once |
+| micro | nothing | at once, with the terminal's colours |
+| Kate, KWrite, KDevelop | nothing | at the next start |
+| Vim, Neovim | `:colorscheme qdrnt-glass`, with `termguicolors` | at once, in Vim with the next key |
+| k9s | nothing | at the next start, or at once with `reactive: true` |
+| mpv | nothing | at the next start |
+| fuzzel, rofi | nothing | at the next start |
+| qt5ct, qt6ct | nothing | at the next start of an app |
+
+The terminals are frosted like the title bar and have the same 16 colours as Konsole's, dark or light. btop, Helix, micro, Vim and cava draw on the terminal's background. Inside Konsole, foot or tmux, an open btop, Helix or Vim keeps its colours, because the terminal around it does too.
+
+**Alacritty** is solid. Version 0.17 asks for blur in a way that KWin 6.8 no longer knows, and without blur the text of the window behind would show through.
+
+**Kate** picks the theme by itself while its colour theme is the automatic one. An open window changes between dark and light with the desktop, but after a new wallpaper it shows Breeze's colours until you start it again.
+
+**WezTerm and Neovim** have programs as their config. If you have a `wezterm.lua`, add `require("qdrnt-glass").apply(config)` to it yourself. In Neovim or Vim, put `set termguicolors` and `colorscheme qdrnt-glass` in your config.
+
+**mpv** has dark controls in a light theme too, because they lie on the video.
+
+**No theme needed:** fzf, lazygit, yazi, tmux and starship use the terminal's colours. bat and delta choose a dark or a light theme by the terminal's background. For Zellij, set `theme "ansi"`, and in opencode pick the theme *system*; both then use the terminal's colours. MangoHud has nowhere to put a theme but your own config, so it is left alone.
 
 ## Install (Arch / CachyOS)
 
