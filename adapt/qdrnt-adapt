@@ -13,12 +13,14 @@ Applying means:
      plasma-apply-colorscheme (apps, GTK through breeze-gtk, Plasma itself);
   2. the glass/frosted opacities in ~/.config/qdrntrc, which the style and
      the window decoration read;
-  3. a small icon theme, "Papirus qdrnt", that inherits Papirus-Dark and
-     points the folder icons at the Papirus colour nearest the accent;
+  3. a small icon theme, "Papirus qdrnt", that inherits Papirus-Dark or
+     Papirus-Light and points the folder icons at the Papirus colour nearest
+     the accent;
   4. a "qdrnt Glass" theme for each app in qdrnt_apps/ that is installed.
 
-It is dark or light with the global theme: "qdrnt Glass Light" makes it light. The key
-Appearance=dark or light in the [Adaptive] group of ~/.config/qdrntrc overrules that.
+It is dark or light with the global theme: "qdrnt Glass Light" makes it light, and Plasma
+can switch between the two at sunrise and sunset. The key Appearance=dark or light in the
+[Adaptive] group of ~/.config/qdrntrc overrules that.
 """
 import argparse
 import configparser
@@ -41,13 +43,17 @@ for candidate in (HERE, HERE.parent / "lib" / "qdrnt-plasma", pathlib.Path("/usr
 import qdrnt_palette as P  # noqa: E402
 import qdrnt_apps  # noqa: E402
 import qdrnt_apps.konsole  # noqa: E402
+from qdrnt_apps.common import write  # noqa: E402
 
 HOME = pathlib.Path.home()
 CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
 DATA = pathlib.Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share"))
 APPLETSRC = CONFIG / "plasma-org.kde.plasma.desktop-appletsrc"
 WAYWALLEN_LOGS = HOME / ".var/app/org.waywallen.waywallen/.local/state/waywallen/logs/daemon"
-SCHEME_NAMES = ("QdrntGlass", "QdrntGlassAlt")  # alternated: Plasma won't re-apply the current name
+# For dark and light. The first is the one its global theme names, so it always has the current
+# colours, for when Plasma applies that theme. The second is only there while it is in use:
+# Plasma won't re-apply the current name, so new colours alternate between the two.
+SCHEME_NAMES = {False: ("QdrntGlass", "QdrntGlassAlt"), True: ("QdrntGlassLight", "QdrntGlassLightAlt")}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".jxl", ".bmp"}
 
 
@@ -179,7 +185,7 @@ def scheme(t: dict[str, P.Color], name: str) -> str:
         lines.append(f"[{header}]")
         lines += [f"{k}={v}" for k, v in values.items()] + [""]
     lines += [
-        "[General]", f"ColorScheme={name}", "Name=qdrnt Glass", "shadeSortColumn=true", "",
+        "[General]", f"ColorScheme={name}", f"Name=qdrnt Glass{' Light' if P.is_light(t) else ''}", "shadeSortColumn=true", "",
         "[KDE]", "contrast=4", "",
         "[WM]",
         f"activeBackground={rgb(window)}", f"activeBlend={rgb(t['text'])}", f"activeForeground={rgb(t['text'])}",
@@ -199,23 +205,34 @@ def current_scheme() -> str:
     return _kread("kdeglobals", "General", "ColorScheme")
 
 
-def apply_scheme(t: dict[str, P.Color]) -> str:
-    name = SCHEME_NAMES[1] if current_scheme() == SCHEME_NAMES[0] else SCHEME_NAMES[0]
+def apply_scheme(t: dict[str, P.Color], other: dict[str, P.Color]) -> str:
+    """Switch to the scheme of `t`. `other` is the palette of the other appearance, for the
+    scheme that Plasma applies with the other global theme."""
     folder = DATA / "color-schemes"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{name}.colors").write_text(scheme(t, name))
-    # plasma-apply-colorscheme can report success and not switch (seen after a
-    # global theme change); check, and try again once
-    for _ in range(2):
-        subprocess.run(["plasma-apply-colorscheme", name], check=False, capture_output=True)
-        if current_scheme() == name:
-            break
-        time.sleep(1)
-    else:
-        print(f"qdrnt-adapt: could not switch to {name}", file=sys.stderr)
-    for other in SCHEME_NAMES:  # keep one entry in System Settings
-        if other != name:
-            (folder / f"{other}.colors").unlink(missing_ok=True)
+    main, alt = SCHEME_NAMES[P.is_light(t)]
+    for palette in (t, other):
+        name = SCHEME_NAMES[P.is_light(palette)][0]
+        write(folder / f"{name}.colors", scheme(palette, name))
+    current = current_scheme()
+    # Plasma may have applied it with the global theme just now
+    done = current == main and all(_kread("kdeglobals", group, "BackgroundNormal") == rgb(color) for group, color in (
+        ("Colors:Window", P.over(t["window"], t["base"])), ("Colors:Selection", t["accent"])))
+    name = alt if current == main and not done else main
+    if name == alt:
+        write(folder / f"{alt}.colors", scheme(t, alt))
+    if not done:
+        # plasma-apply-colorscheme can report success and not switch (seen after a
+        # global theme change); check, and try again once
+        for _ in range(2):
+            subprocess.run(["plasma-apply-colorscheme", name], check=False, capture_output=True)
+            if current_scheme() == name:
+                break
+            time.sleep(1)
+        else:
+            print(f"qdrnt-adapt: could not switch to {name}", file=sys.stderr)
+    for _, spare in SCHEME_NAMES.values():  # as few entries in System Settings as possible
+        if spare != name:
+            (folder / f"{spare}.colors").unlink(missing_ok=True)
     return name
 
 
@@ -249,12 +266,13 @@ def write_style_config(t: dict[str, P.Color]) -> None:
 
 # ---------------------------------------------------------------- icons
 
-def apply_icons(folder: str) -> None:
-    """`Papirus qdrnt`: inherits Papirus-Dark, with folder icons pointed at one colour.
+def apply_icons(folder: str, light: bool) -> None:
+    """`Papirus qdrnt`: inherits Papirus-Dark or Papirus-Light, with folder icons pointed at one colour.
 
     papirus-folders does the same but rewrites /usr/share/icons as root; this
     stays in the user's data folder."""
-    base = next((p for p in (DATA / "icons" / "Papirus-Dark", pathlib.Path("/usr/share/icons/Papirus-Dark")) if p.exists()), None)
+    parent, fallback = ("Papirus-Light", "breeze") if light else ("Papirus-Dark", "breeze-dark")
+    base = next((p for p in (DATA / "icons" / parent, pathlib.Path("/usr/share/icons") / parent) if p.exists()), None)
     if base is None:
         return
     theme = DATA / "icons" / "Papirus-qdrnt"
@@ -292,8 +310,8 @@ def apply_icons(folder: str) -> None:
     index = configparser.ConfigParser(interpolation=None)
     index.optionxform = str
     index.read(base / "index.theme")
-    lines = ["[Icon Theme]", "Name=Papirus qdrnt", "Comment=Papirus-Dark with folders in the qdrnt accent colour",
-             "Inherits=Papirus-Dark,breeze-dark,hicolor", f"Directories={','.join(dirs)}"]
+    lines = ["[Icon Theme]", "Name=Papirus qdrnt", f"Comment={parent} with folders in the qdrnt accent colour",
+             f"Inherits={parent},{fallback},hicolor", f"Directories={','.join(dirs)}"]
     # KDE recolours symbolic icons only if the *active* theme says so; without
     # this Papirus' dark-grey symbolic icons stay dark on a dark scheme
     head = index["Icon Theme"] if "Icon Theme" in index else {}
@@ -365,28 +383,28 @@ def apply_plasma_theme(glass: float) -> None:
         subprocess.run(["plasma-apply-desktoptheme", PLASMA_THEME], check=False, capture_output=True)
 
 
-LIGHT_THEME = "org.qdrnt.glass.light.desktop"
+GLOBAL_THEMES = {"org.qdrnt.glass.desktop": False, "org.qdrnt.glass.light.desktop": True}
 
 
-def wants_light() -> bool:
+def wants_light(otherwise: bool = False) -> bool:
     """The user's own choice, or else what the global theme is. Plasma can switch that at
-    sunset and sunrise."""
+    sunset and sunrise. `otherwise` is for a global theme that isn't ours."""
     chosen = _kread("qdrntrc", "Adaptive", "Appearance")
     if chosen in ("light", "dark"):
         return chosen == "light"
-    return _kread("kdeglobals", "KDE", "LookAndFeelPackage") == LIGHT_THEME
+    return GLOBAL_THEMES.get(_kread("kdeglobals", "KDE", "LookAndFeelPackage"), otherwise)
 
 
-def palette_for(image: pathlib.Path | None, light: bool):
+def palette_for(image: pathlib.Path | None, light: bool = False):
     found = P.dominant(P.sample(image)) if image else (P.FALLBACK_HUE, P.FALLBACK_SAT, 0.08)
     return P.tokens(*found, light=light), found
 
 
 def run_once(args, image: pathlib.Path | None, light: bool) -> None:
     t, (hue, sat, lum) = palette_for(image, light)
-    folder = P.folder_color(hue, sat)
+    folder = P.folder_color(P.accent_hue(hue), sat)
     if args.scheme_only:
-        print(scheme(t, SCHEME_NAMES[0]))
+        print(scheme(t, SCHEME_NAMES[light][0]))
         return
     if args.konsole_only:
         print(qdrnt_apps.konsole.scheme(t))
@@ -396,8 +414,8 @@ def run_once(args, image: pathlib.Path | None, light: bool) -> None:
     if args.print:
         return
     write_style_config(t)
-    name = apply_scheme(t)
-    apply_icons(folder)
+    name = apply_scheme(t, P.tokens(hue, sat, lum, light=not light))
+    apply_icons(folder, light)
     apply_plasma_theme(t["glass"][3])
     qdrnt_apps.apply_all(t, hue)
     print(f"applied colour scheme {name}")
@@ -433,8 +451,10 @@ def main() -> None:
             last_mtimes = mtimes
             settings = plasma_wallpaper()
             image = settings and wallpaper_image(settings)
-            light = wants_light() if args.light is None else args.light
-            if settings is not None and applied != (image, light):
+            light = args.light if args.light is not None else wants_light(applied is not None and applied[1])
+            # the other global theme can be applied while [Adaptive] Appearance says to stay
+            astray = applied is not None and current_scheme() in SCHEME_NAMES[not light]
+            if settings is not None and (applied != (image, light) or astray):
                 try:
                     run_once(args, image, light)
                 except Exception as e:  # keep watching; one bad image shouldn't stop the service
