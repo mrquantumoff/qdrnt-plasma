@@ -29,6 +29,7 @@ const Wine = /\.exe( |$)/i;
 
 const GameGrace = 5000; // a game that comes back from another window or restarts
 const StartGrace = 3000; // KWin is still loading effects
+const BlurGrace = 200; // apps have heard that there is a blur again
 
 // Windows outlive a reload of this script, so they also know what it has unloaded.
 const UnloadedRole = 0x716d;
@@ -39,6 +40,7 @@ const started = Date.now();
 let mode = effect.readConfig("Mode", Mode.Automatic);
 let toggled; // what the shortcut asks for, until the mode wants the same
 let solid = false;
+let released = 0; // when it was last in force
 let lastGame = -Infinity;
 let unloaded = [];
 let locked = false;
@@ -101,7 +103,7 @@ function refresh() {
         if (!box || w.deleted) {
             continue; // a window that closes keeps what it has
         }
-        const wanted = solid && shown(w) && !w.fullScreen && !isGame(w) && !gameAbove.includes(w.screen);
+        const wanted = (solid || box.redrawn && box.animations) && shown(w) && !w.fullScreen && !isGame(w) && !gameAbove.includes(w.screen);
         if (!wanted) {
             clear(box);
         } else if (!box.animations) {
@@ -154,11 +156,14 @@ function due() {
 }
 
 function update() {
-    const wanted = due();
+    const wanted = due(), last = solid;
     if (toggled === wanted) {
         toggled = undefined;
     }
     solid = toggled ?? wanted;
+    if (last && !solid) {
+        released = Date.now();
+    }
 
     if (solid) {
         // a blur that is loaded but doesn't work stays, to be noticed when it does
@@ -231,14 +236,24 @@ function added(w) {
     if (w.desktopWindow || w.lockScreen || w.outline || w.dndIcon) {
         return;
     }
-    const box = {window: w, animations: null, waiting: false, stale: false, outline: 0, size: ""};
+    const box = {window: w, animations: null, waiting: false, stale: false, redrawn: false, outline: 0, size: ""};
     boxes.set(w, box);
     const changed = () => {
         if (box.animations) {
             capture(box);
         }
     };
-    w.windowDamaged.connect(changed);
+    // A window that has drawn something while there was no blur asks for it anew the next time it
+    // does. Until then its box stays.
+    w.windowDamaged.connect(() => {
+        if (solid) {
+            box.redrawn = true;
+        } else if (box.redrawn && Date.now() > released + BlurGrace) {
+            box.redrawn = false;
+            clear(box);
+        }
+        changed();
+    });
     w.windowDecorationChanged.connect(changed);
     w.windowExpandedGeometryChanged.connect(() => {
         if (box.size !== [w.width, w.height].join()) {
