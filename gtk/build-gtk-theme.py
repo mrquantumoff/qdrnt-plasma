@@ -42,11 +42,13 @@ SHARED = """
 /* ---- windows */
 .background { background-color: @q_window; color: @q_text; }
 separator { background: @q_faint; min-width: 1px; min-height: 1px; }
+paned > separator { background-color: transparent; background-image: image(@q_faint); }
 
 /* title bar, toolbar and window are one surface */
 headerbar, .titlebar:not(headerbar) {
     min-height: 44px; padding: 0 8px; background: @theme_titlebar_background_breeze;
     color: @theme_titlebar_foreground_breeze; border: none; box-shadow: none; }
+headerbar button label { font-weight: inherit; }
 headerbar .title { font-weight: normal; font-size: 1em; }
 headerbar .subtitle { font-size: smaller; color: alpha(currentColor, 0.7); }
 toolbar, .toolbar, .inline-toolbar, searchbar > revealer > box, actionbar > revealer > box {
@@ -78,13 +80,14 @@ button.suggested-action:disabled { background: alpha(@q_create, 0.35); color: al
 button.destructive-action:hover { background: @q_destroy; color: white; }
 button.destructive-action:active { background: mix(@q_destroy, black, 0.2); color: white; }
 
-button.flat, headerbar button:not(.text-button):not(.suggested-action):not(.destructive-action), .toolbar button, toolbar button {
-    background: transparent; font-weight: normal; }
-button.flat:hover, headerbar button:not(.text-button):not(.suggested-action):not(.destructive-action):hover, .toolbar button:hover, toolbar button:hover {
+button.flat, headerbar button.image-button:not(.text-button):not(.suggested-action):not(.titlebutton), .toolbar button, toolbar button {
+    background: transparent; }
+button.flat { font-weight: normal; }
+button.flat:hover, headerbar button.image-button:not(.text-button):not(.suggested-action):not(.titlebutton):hover, .toolbar button:hover, toolbar button:hover {
     background: alpha(currentColor, 0.08); }
-button.flat:checked, headerbar button:not(.text-button):not(.suggested-action):not(.destructive-action):checked, .toolbar button:checked, toolbar button:checked {
+button.flat:checked, headerbar button.image-button:not(.text-button):not(.suggested-action):not(.titlebutton):checked, .toolbar button:checked, toolbar button:checked {
     background: alpha(currentColor, 0.12); }
-button.flat:active, headerbar button:not(.text-button):not(.suggested-action):not(.destructive-action):active, .toolbar button:active, toolbar button:active {
+button.flat:active, headerbar button.image-button:not(.text-button):not(.suggested-action):not(.titlebutton):active, .toolbar button:active, toolbar button:active {
     background: alpha(currentColor, 0.18); }
 button.flat:disabled, .toolbar button:disabled, toolbar button:disabled { background: transparent; }
 
@@ -124,12 +127,15 @@ spinbutton:not(.vertical) > button:active { background: alpha(@q_text, 0.18); }
 spinbutton:not(.vertical) > button:disabled { background: transparent; }
 textview, textview text { background-color: @q_view; color: @theme_text_color_breeze; }
 
-combobox arrow, dropdown arrow, menubutton arrow.down, expander:checked, treeview.view.expander:checked, button.arrow-button arrow {
+combobox arrow, dropdown arrow, menubutton arrow.down, button.arrow-button arrow {
     -gtk-icon-source: -gtk-recolor(url("../assets/down-symbolic.svg")); min-width: 16px; min-height: 16px; }
+combobox > box > button.combo:only-child arrow { min-width: 16px; margin: 0 0 0 4px; }
 menubutton arrow.up { -gtk-icon-source: -gtk-recolor(url("../assets/up-symbolic.svg")); }
-menubutton arrow.right, expander, treeview.view.expander { -gtk-icon-source: -gtk-recolor(url("../assets/right-symbolic.svg")); }
-menubutton arrow.left, expander:dir(rtl), treeview.view.expander:dir(rtl) { -gtk-icon-source: -gtk-recolor(url("../assets/left-symbolic.svg")); }
-expander:checked:dir(rtl), treeview.view.expander:checked:dir(rtl) { -gtk-icon-source: -gtk-recolor(url("../assets/down-symbolic.svg")); }
+menubutton arrow.right { -gtk-icon-source: -gtk-recolor(url("../assets/right-symbolic.svg")); }
+menubutton arrow.left { -gtk-icon-source: -gtk-recolor(url("../assets/left-symbolic.svg")); }
+EXPANDER, treeview.view.expander { -gtk-icon-source: -gtk-recolor(url("../assets/right-symbolic.svg")); color: inherit; }
+EXPANDER:dir(rtl), treeview.view.expander:dir(rtl) { -gtk-icon-source: -gtk-recolor(url("../assets/left-symbolic.svg")); }
+EXPANDER:checked, treeview.view.expander:checked { -gtk-icon-source: -gtk-recolor(url("../assets/down-symbolic.svg")); }
 
 /* ---- on and off */
 check, radio {
@@ -160,6 +166,8 @@ switch:disabled > slider { background: alpha(@q_knob, 0.5); box-shadow: none; }
 scale trough, progressbar trough {
     min-width: 6px; min-height: 6px; border: none; border-radius: 9999px; background: alpha(@q_text, 0.15); box-shadow: none; }
 scale trough { outline: none; }
+progressbar.horizontal trough { min-width: 150px; }
+progressbar.vertical trough { min-height: 80px; }
 scale highlight { border: none; border-radius: 9999px; background: @q_accent; margin: 0; }
 scale fill { border: none; border-radius: 9999px; background: alpha(@q_text, 0.15); }
 scale slider, scale slider:hover, scale slider:active, scale slider:disabled {
@@ -193,9 +201,8 @@ scrollbar.horizontal:hover slider { min-width: 28px; }
 scrollbar slider:hover, scrollbar slider:active { background: @theme_button_decoration_focus_breeze; }
 
 /* ---- cards and lists */
-frame > label { font-weight: 600; }
 .view, iconview, treeview.view { background-color: @q_view; color: @theme_text_color_breeze; }
-row { padding: 4px 8px; border: none; border-radius: 14px; outline: 2px solid transparent; outline-offset: -2px; transition: background-color 120ms linear; }
+row { padding: 4px 8px; border: none; background: transparent; color: inherit; border-radius: 14px; outline: 2px solid transparent; outline-offset: -2px; transition: background-color 120ms linear; }
 row.activatable:hover, listview > row:hover, .sidebar row:hover, .navigation-sidebar > row:hover {
     background: alpha(@q_accent, 0.12); color: @q_text; box-shadow: inset 0 0 0 1.5px alpha(@q_accent, 0.7); }
 row:selected, row.activatable:selected, row.activatable:selected:hover, listview > row:selected, .sidebar row:selected, .navigation-sidebar > row:selected {
@@ -208,13 +215,13 @@ treeview.view header button, columnview > header > button, treeview.view > heade
     border-radius: 0; padding: 4px 8px; background: transparent; color: alpha(@q_text, 0.7); font-weight: 600; }
 treeview.view header button:hover, columnview > header > button:hover { background: alpha(@q_text, 0.08); color: @q_text; }
 
-/* tabs are a segmented control over a card */
-notebook { background: transparent; border: none; }
+/* tabs are pills over a card */
+notebook, notebook.frame { background: transparent; border: none; box-shadow: none; }
 notebook > header { background: transparent; border: none; box-shadow: none; padding: 0; margin: 0 0 6px 0; }
 notebook > header.bottom { margin: 6px 0 0 0; }
 notebook > header.left { margin: 0 6px 0 0; }
 notebook > header.right { margin: 0 0 0 6px; }
-notebook > header > tabs { margin: 0; padding: 2px; border-radius: 17px; background: alpha(@q_text, 0.07); }
+notebook > header > tabs { margin: 0; padding: 0; border: none; background: transparent; }
 notebook > header tab {
     min-height: 24px; min-width: 24px; margin: 0; padding: 2px 14px; border: none; border-radius: 9999px; background: transparent;
     box-shadow: none; color: @q_text; outline: 2px solid transparent; outline-offset: -2px; transition: background-color 120ms linear; }
@@ -228,7 +235,7 @@ notebook > stack { background: @q_card; border: none; border-radius: 16px; paddi
 .sidebar { background-color: alpha(@q_text, 0.04); border: 1px solid alpha(@q_text, 0.08); border-radius: 16px; margin: 6px; padding: 4px; }
 .sidebar .sidebar { background: transparent; border: none; margin: 0; padding: 0; }
 .sidebar list, .sidebar .view, .sidebar listview, .sidebar treeview.view, .sidebar .background, .sidebar viewport { background-color: transparent; }
-.sidebar separator { background: transparent; }
+.sidebar separator, .sidebar + separator { background: transparent; }
 
 /* ---- menus */
 menuitem, modelbutton.flat, modelbutton {
@@ -245,6 +252,7 @@ accelerator { color: alpha(currentColor, 0.6); }
 
 /* ---- the rest */
 calendar { border: none; border-radius: 16px; background: @q_card; padding: 6px; }
+infobar { border: none; background: transparent; }
 infobar > revealer > box { border: none; border-radius: 16px; margin: 6px; padding: 6px 12px; color: @q_text; box-shadow: none; }
 infobar.info > revealer > box, infobar.question > revealer > box { background: alpha(@q_accent, 0.2); }
 infobar.warning > revealer > box { background: alpha(@warning_color_breeze, 0.18); }
@@ -263,11 +271,8 @@ window decoration { border-radius: 22px; }
 window.ssd decoration, window.maximized decoration, window.fullscreen decoration, window.tiled decoration { border-radius: 0; }
 window.maximized, window.fullscreen, window.tiled, window.maximized > .titlebar, window.fullscreen > .titlebar, window.tiled > .titlebar { border-radius: 0; }
 
-button.titlebutton { min-width: 22px; min-height: 22px; padding: 0; margin: 0 2px; background: transparent; }
-button.titlebutton:hover { background: alpha(currentColor, 0.15); }
-button.titlebutton.close:hover { background: @q_close; color: white; }
-button.titlebutton.close:active { background: mix(@q_close, black, 0.2); color: white; }
-button.titlebutton.close, infobar button.close, tab button.close { -gtk-icon-source: -gtk-recolor(url("../assets/close-symbolic.svg")); }
+TITLEBUTTONS[button.titlebutton]
+checkbutton label, radiobutton label { padding: 0 4px 0 6px; }
 
 button:focus, scale:focus slider, switch:focus, row:focus, tab:focus { outline-color: @q_focus; -gtk-outline-radius: 9999px; }
 row:focus { -gtk-outline-radius: 14px; }
@@ -283,6 +288,7 @@ scrolledwindow.frame, scrolledwindow.frame:hover, scrolledwindow.frame:backdrop 
 menu, .menu, .context-menu { padding: 6px; border: 1px solid @q_rim; border-radius: 20px; background: @q_window; color: @q_text; }
 window.popup, .csd menu, .csd .menu { border-radius: 20px; }
 window.popup decoration, menu decoration { border-radius: 20px; }
+menuitem check, menuitem radio { margin-right: 6px; }
 menuitem arrow { min-width: 16px; min-height: 16px; -gtk-icon-source: -gtk-recolor(url("../assets/right-symbolic.svg")); }
 menuitem arrow:dir(rtl) { -gtk-icon-source: -gtk-recolor(url("../assets/left-symbolic.svg")); }
 popover.background { padding: 6px; border: 1px solid @q_rim; border-radius: 20px; background: @q_window; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
@@ -300,15 +306,8 @@ window.csd { border-radius: 22px; }
 window.csd.maximized, window.csd.fullscreen, window.csd.tiled, window.solid-csd, window.ssd { border-radius: 0; }
 
 windowcontrols { border-spacing: 0; }
-windowcontrols > button, headerbar windowcontrols > button:not(.text-button):not(.suggested-action):not(.destructive-action) {
-    min-width: 22px; min-height: 22px; padding: 0; margin: 0 3px; border-radius: 9999px; background: transparent; }
-windowcontrols > button:hover, headerbar windowcontrols > button:not(.text-button):not(.suggested-action):not(.destructive-action):hover { background: alpha(currentColor, 0.15); }
-windowcontrols > button.close:hover, headerbar windowcontrols > button.close:not(.text-button):not(.suggested-action):not(.destructive-action):hover { background: @q_close; color: white; }
-windowcontrols > button > image, windowcontrols > button:hover > image { background: none; box-shadow: none; padding: 0; }
-windowcontrols > button.close > image { -gtk-icon-source: -gtk-recolor(url("../assets/close-symbolic.svg")); }
-windowcontrols > button.minimize > image { -gtk-icon-source: -gtk-recolor(url("../assets/down-symbolic.svg")); }
-windowcontrols > button.maximize > image { -gtk-icon-source: -gtk-recolor(url("../assets/up-symbolic.svg")); }
-.maximized windowcontrols > button.maximize > image { -gtk-icon-source: -gtk-recolor(url("../assets/restore-symbolic.svg")); }
+/* .titlebutton is gone, so #w outweighs the buttons of a header bar */
+TITLEBUTTONS[windowcontrols > button:not(#w)]
 
 button:focus-visible, dropdown > button:focus-visible, menubutton > button:focus-visible { outline: 2px solid @q_focus; outline-offset: -2px; }
 switch:focus-visible { outline-color: @q_focus; }
@@ -340,7 +339,11 @@ popover listview > row { min-height: 22px; padding: 4px 10px; }
 popover listview > row:selected, popover listview > row:hover { background: alpha(@q_accent, 0.14); color: @q_text; box-shadow: inset 0 0 0 1.5px @q_accent; }
 popover listview > row:selected:not(:hover) { background: transparent; box-shadow: none; }
 popover.menu label.title { font-weight: 600; color: alpha(@q_text, 0.6); }
-popover.menu check, popover.menu radio { margin-right: 4px; }
+scale.horizontal > value.top { margin-bottom: 8px; }
+scale.horizontal > value.bottom { margin-top: 8px; }
+entry > image.left, entry.search > image:first-child { margin-right: 6px; }
+entry > image.right { margin-left: 6px; }
+popover.menu check, popover.menu radio { margin-right: 6px; }
 modelbutton arrow.right { -gtk-icon-source: -gtk-recolor(url("../assets/right-symbolic.svg")); }
 modelbutton arrow.left { -gtk-icon-source: -gtk-recolor(url("../assets/left-symbolic.svg")); }
 
@@ -353,9 +356,30 @@ calendar > grid > label.day-number:selected { background: @q_accent; color: @q_o
 """
 
 
+# The decoration's buttons: a circle under the pointer, red for close. The glyph is a background,
+# as in Breeze, since the image inside takes its icon from the icon theme.
+TITLEBUTTONS = """
+SEL {
+    min-width: 22px; min-height: 22px; padding: 0; margin: 0 3px; border: none; border-radius: 9999px; box-shadow: none;
+    color: @theme_titlebar_foreground_breeze; background-color: transparent; background-position: center;
+    background-repeat: no-repeat; background-size: 18px 18px; }
+SEL image { color: transparent; background: none; }
+SEL:hover { background-color: alpha(currentColor, 0.15); }
+SEL:active { background-color: alpha(currentColor, 0.3); }
+SEL.close { background-image: -gtk-recolor(url("../assets/close-symbolic.svg")); }
+SEL.close:hover { background-color: @q_close; color: white; }
+SEL.close:active { background-color: mix(@q_close, black, 0.2); color: white; }
+SEL.minimize { background-image: -gtk-recolor(url("../assets/down-symbolic.svg")); }
+SEL.maximize { background-image: -gtk-recolor(url("../assets/up-symbolic.svg")); }
+.maximized SEL.maximize { background-image: -gtk-recolor(url("../assets/restore-symbolic.svg")); }
+"""
+
+
 def weigh(css: str) -> str:
     """Append :not(#q) to each selector."""
     css = re.sub(r"/\*.*?\*/\n?", "", css, flags=re.S)
+
+    css = re.sub(r"TITLEBUTTONS\[(.*?)\]", lambda m: TITLEBUTTONS.replace("SEL", m[1]), css)
 
     def rule(m: re.Match) -> str:
         selectors = re.split(r",\s*", m[1].strip())
@@ -366,9 +390,9 @@ def weigh(css: str) -> str:
 def main() -> None:
     out = pathlib.Path(sys.argv[1])
     shutil.copytree(HERE / "assets", out / "assets", dirs_exist_ok=True)
-    for version, own in (("gtk-3.0", GTK3), ("gtk-4.0", GTK4)):
+    for version, own, expander in (("gtk-3.0", GTK3, "expander arrow"), ("gtk-4.0", GTK4, "expander")):
         (out / version).mkdir(parents=True, exist_ok=True)
-        (out / version / "qdrnt.css").write_text(HEAD + COLOURS + weigh(SHARED + own))
+        (out / version / "qdrnt.css").write_text(HEAD + COLOURS + weigh((SHARED + own).replace("EXPANDER", expander)))
         for file, breeze in (("gtk.css", "Breeze"), ("gtk-dark.css", "Breeze-Dark")):
             (out / version / file).write_text(f'@import url("../../{breeze}/{version}/gtk.css");\n@import url("qdrnt.css");\n')
 
