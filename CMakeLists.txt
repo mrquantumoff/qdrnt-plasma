@@ -91,6 +91,32 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlass.colorscheme DESTINATION ${K
 install(DIRECTORY lookandfeel/org.qdrnt.glass.desktop DESTINATION ${KDE_INSTALL_DATADIR}/plasma/look-and-feel)
 install(DIRECTORY tabbox/qdrnt-glass DESTINATION ${KDE_INSTALL_DATADIR}/kwin/tabbox)
 
+# qdrnt Glass Light: the dark global theme with another name, colour scheme and previews. Plasma
+# tells light from dark by the scheme's window colour, for its switch at sunrise and sunset.
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlassLight.colors
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/adapt/qdrnt-adapt --fallback --light --scheme-only > ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlassLight.colors
+    DEPENDS adapt/qdrnt-adapt adapt/qdrnt_palette.py ${QDRNT_APPS}
+    COMMENT "Generating the fallback qdrnt Glass Light colour scheme")
+add_custom_target(qdrnt-data-light ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlassLight.colors)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/QdrntGlassLight.colors DESTINATION ${KDE_INSTALL_DATADIR}/color-schemes)
+
+set(QDRNT_DARK lookandfeel/org.qdrnt.glass.desktop)
+set(QDRNT_LIGHT ${CMAKE_CURRENT_BINARY_DIR}/lookandfeel/org.qdrnt.glass.light.desktop)
+foreach(file metadata.json contents/defaults)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${QDRNT_DARK}/${file})
+    file(READ ${QDRNT_DARK}/${file} text)
+    string(REPLACE "\"Id\": \"org.qdrnt.glass.desktop\"" "\"Id\": \"org.qdrnt.glass.light.desktop\"" text "${text}")
+    string(REPLACE "[KSplash]\nTheme=org.qdrnt.glass.desktop" "[KSplash]\nTheme=org.qdrnt.glass.light.desktop" text "${text}")
+    string(REPLACE "\"qdrnt Glass\"" "\"qdrnt Glass Light\"" text "${text}")
+    string(REPLACE "ColorScheme=QdrntGlass" "ColorScheme=QdrntGlassLight" text "${text}")
+    file(GENERATE OUTPUT ${QDRNT_LIGHT}/${file} CONTENT "${text}")
+endforeach()
+install(DIRECTORY ${QDRNT_LIGHT} ${CMAKE_CURRENT_SOURCE_DIR}/lookandfeel/org.qdrnt.glass.light.desktop
+    DESTINATION ${KDE_INSTALL_DATADIR}/plasma/look-and-feel)
+install(DIRECTORY ${QDRNT_DARK}/contents DESTINATION ${KDE_INSTALL_DATADIR}/plasma/look-and-feel/org.qdrnt.glass.light.desktop
+    PATTERN defaults EXCLUDE PATTERN previews EXCLUDE)
+
 # The icon theme for users qdrnt-adapt has not run for, such as the login screen's, which would
 # have no icons at all without it. KDE needs a theme to have a folder: this one is empty, and
 # isn't in qdrnt-adapt's copies, so it doesn't affect them.
