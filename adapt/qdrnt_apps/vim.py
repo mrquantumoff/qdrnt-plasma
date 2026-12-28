@@ -16,7 +16,7 @@ def theme(t: dict[str, P.Color], hue: float, nvim: bool) -> str:
     code = syntax(t, hue)
     base, text, muted = t["base"], t["text"], t["muted"]
     popup, bar, raised = opaque(t, "glass"), opaque(t, "control"), opaque(t, "raised")
-    faint = P.over((*muted[:3], 0.7), t["surface"])
+    faint = P.over((*muted[:3], 0.75), t["surface"])
     line = P.over(P.ink(t, 0.2), opaque(t, "window"))
     choice, match = selected(t), selected(t, 0.3)
     accent, added, changed, removed = (P.over((*t[name][:3], 0.2), opaque(t, "window"))

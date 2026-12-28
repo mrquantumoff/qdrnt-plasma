@@ -29,7 +29,7 @@ def theme(t: dict[str, P.Color]) -> str:
     lines = ["# qdrnt Glass, written by qdrnt-adapt for the current wallpaper",
              f"background-opacity = {window[3]:.2f}", f"background-blur = {'true' if window[3] < 1 else 'false'}",
              "faint-opacity = 0.8", "window-theme = ghostty",
-             "app-notifications = no-config-reload  # or each new wallpaper shows one"]
+             "# or each new wallpaper shows one", "app-notifications = no-config-reload"]
     lines += [f"{name} = {hexa(c, alpha=False)}" for name, c in colors.items()]
     lines += [f"palette = {i + 8 * bright}={hexa(shade[bright])}" for bright in (0, 1) for i, shade in enumerate(shades)]
     return "\n".join(lines) + "\n"

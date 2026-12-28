@@ -181,6 +181,6 @@ def syntax(t: dict[str, P.Color], hue: float) -> dict[str, P.Color]:
     }
 
 
-def selected(t: dict[str, P.Color], strength: float = 0.45) -> P.Color:
+def selected(t: dict[str, P.Color], strength: float = 0.4) -> P.Color:
     """What selected text or the current row lies on, for what cannot be translucent."""
     return P.over((*t["accent"][:3], strength), opaque(t, "window"))

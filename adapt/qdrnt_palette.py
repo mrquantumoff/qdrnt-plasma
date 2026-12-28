@@ -213,7 +213,7 @@ def ansi(t: dict[str, Color]) -> dict[str, tuple[Color, Color, Color]]:
     """The eight terminal colours in ANSI order, each as (normal, bright, dim). Bright black
     is what programs write comments and hints in, so it and the dim ones keep 3:1."""
     surface = t["surface"]
-    grey, dim = (0.55, 0.8) if is_light(t) else (0.3, 0.7)
+    grey, dim = (0.57, 0.8) if is_light(t) else (0.33, 0.75)
     normal = {
         "black": t["matte-control"], "red": t["negative"], "green": t["positive"], "yellow": t["neutral"],
         "blue": t["blue"], "magenta": t["violet"], "cyan": t["cyan"], "white": over((*t["text"][:3], 0.85), surface),

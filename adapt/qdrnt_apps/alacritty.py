@@ -1,4 +1,5 @@
-"""The qdrnt Glass theme for Alacritty: a file its config imports."""
+"""The qdrnt Glass theme for Alacritty: a file its config imports. It is matte: Alacritty 0.17
+asks for blur in a way that KWin 6.8 has dropped, and text behind it would show through."""
 import json
 import pathlib
 import shutil
@@ -15,10 +16,10 @@ CONFIGS = (CONFIG / "alacritty/alacritty.toml", CONFIG / "alacritty.toml", HOME 
 
 
 def theme(t: dict[str, P.Color]) -> str:
-    window, text, base = t["window"], t["text"], t["base"]
+    text, base = t["text"], t["base"]
     shades = P.ansi(t)
     tables = {
-        "colors.primary": {"background": window, "foreground": text, "bright_foreground": text,
+        "colors.primary": {"background": opaque(t, "window"), "foreground": text, "bright_foreground": text,
                            "dim_foreground": t["muted"]},
         "colors.cursor": {"text": base, "cursor": t["focus"]},
         "colors.vi_mode_cursor": {"text": base, "cursor": t["neutral"]},
@@ -32,8 +33,7 @@ def theme(t: dict[str, P.Color]) -> str:
         **{f"colors.{shade}": {name: colors[i] for name, colors in shades.items()}
            for i, shade in enumerate(("normal", "bright", "dim"))},
     }
-    lines = ["# qdrnt Glass, written by qdrnt-adapt for the current wallpaper", "",
-             "[window]", f"opacity = {window[3]:.2f}", f"blur = {'true' if window[3] < 1 else 'false'}", ""]
+    lines = ["# qdrnt Glass, written by qdrnt-adapt for the current wallpaper", ""]
     for table, colors in tables.items():
         lines += [f"[{table}]", *(f'{name} = "{hexa(c, alpha=False)}"' for name, c in colors.items()), ""]
     return "\n".join(lines)
