@@ -383,6 +383,23 @@ def apply_plasma_theme(glass: float) -> None:
         subprocess.run(["plasma-apply-desktoptheme", PLASMA_THEME], check=False, capture_output=True)
 
 
+# The lower end of the rim that Rounded Corners draws around windows, as qdrnt-settings has it,
+# and for light windows, on which that is a black line.
+RIM = {"OutlineColor2": ("62,68,74", "208,212,220"), "InactiveOutlineColor2": ("46,51,56", "208,212,220")}
+
+
+def apply_rim(light: bool) -> None:
+    """Swap the rim's colour, but only one of the above for the other: any other is the user's."""
+    changed = False
+    for key, colors in RIM.items():
+        if _kread("kwinrc", "Round-Corners", key) == colors[not light]:
+            subprocess.run(["kwriteconfig6", "--file", "kwinrc", "--group", "Round-Corners", "--key", key, colors[light]], check=False)
+            changed = True
+    if changed:
+        subprocess.run(["dbus-send", "--session", "--type=method_call", "--dest=org.kde.KWin", "/Effects",
+                        "org.kde.kwin.Effects.reconfigureEffect", "string:kwin4_effect_shapecorners"], check=False, capture_output=True)
+
+
 GLOBAL_THEMES = {"org.qdrnt.glass.desktop": False, "org.qdrnt.glass.light.desktop": True}
 
 
@@ -417,6 +434,7 @@ def run_once(args, image: pathlib.Path | None, light: bool) -> None:
     name = apply_scheme(t, P.tokens(hue, sat, lum, light=not light))
     apply_icons(folder, light)
     apply_plasma_theme(t["glass"][3])
+    apply_rim(light)
     qdrnt_apps.apply_all(t, hue)
     print(f"applied colour scheme {name}")
 
