@@ -29,8 +29,9 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin-settings/` | *Quadrant Effects*, the page for these effects in System Settings |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
 | `lookandfeel/` | Global themes *qdrnt Glass* and *qdrnt Glass Light*, with [Inter](https://rsms.me/inter/) as the font, an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
+| `gtk/` | GTK theme, generated: Breeze's with the theme's pills, cards, menus and title buttons on top, for GTK 3 and for GTK 4 without libadwaita |
 | `tabbox/` | Task switcher for Alt+Tab: live windows on one pane of the theme's glass |
-| `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Zed theme, a Quadrant theme and a Konsole colour scheme from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
+| `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Zed theme, a Quadrant theme, a Konsole colour scheme and a style sheet for libadwaita from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout; the one for the KWin effects is in `kwin/` |
 | `docs/` | [The rules of motion and veil](docs/motion.md), the design concept and the generator for its mockup |
 | `tools/` | Breeze importer, offscreen style gallery |
@@ -52,7 +53,9 @@ changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
    accent, and its other icons at Papirus' dark or light ones;
 5. writes a *qdrnt Glass* theme for [Zed](https://zed.dev), if Zed is installed;
 6. writes a *qdrnt Glass* colour scheme for Konsole, if Konsole is installed;
-7. writes a *qdrnt Glass* theme for [Quadrant](https://usequadrant.dev), if you have started it once.
+7. writes a *qdrnt Glass* theme for [Quadrant](https://usequadrant.dev), if you have started it once;
+8. writes a style sheet for libadwaita apps, and turns on the *qdrnt Glass* GTK theme for all
+   other [GTK](#gtk) apps, once.
 
 The style, decoration and Plasma style all draw from the colour scheme, so
 everything follows. Without a wallpaper image, or with one that has almost no
@@ -199,6 +202,32 @@ Pick *qdrnt Glass* once, under Settings → Edit Current Profile → Appearance.
 The terminal is frosted like the title bar, and has the same 16
 colours as Zed's. Konsole reads the file when it starts, so after a wallpaper
 change, windows that are already open keep their colours.
+
+## GTK
+
+GTK apps have the same buttons, fields, lists, menus and title buttons as the rest of the
+desktop, light or dark. Their windows are solid, in the colour that a title bar has without
+its transparency, because GTK can't blur what is behind it. This needs `breeze-gtk` and
+`kde-gtk-config`.
+
+- **GTK 3, and GTK 4 without libadwaita**, use the GTK theme `qdrnt-glass`. `qdrnt-adapt`
+  turns it on once, and only if the GTK theme was Breeze. To use another, pick it in System
+  Settings → Colors & Themes → Application Style → *Configure GNOME/GTK Application Style*.
+- **libadwaita** ignores themes. `qdrnt-adapt` writes `~/.config/gtk-4.0/qdrnt.css` for it and
+  adds one line to `gtk.css` that imports it. Your own rules in `gtk.css` stay, and win.
+
+Running GTK 3 apps follow the wallpaper at once. GTK 4 apps get the new colours when you start
+them again; those with libadwaita do follow a change between light and dark.
+
+Flatpak apps don't see these files. For those with GTK 4:
+
+```sh
+flatpak override --user --filesystem=xdg-config/gtk-4.0:ro
+```
+
+If you go back to another application style, `qdrnt-adapt` takes all of this away again. If you
+disable `qdrnt-adapt` first, delete the line `@import 'qdrnt.css';` from
+`~/.config/gtk-4.0/gtk.css` and pick the *Breeze* GTK theme.
 
 ## Install (Arch / CachyOS)
 

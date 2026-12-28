@@ -13,6 +13,8 @@ license=(GPL-3.0-or-later GPL-2.0-or-later MIT)
 depends=("qt6-base>=${_qt%.*}" qt6-declarative qt6-svg kdecoration frameworkintegration kcmutils kcolorscheme
          kconfig kcoreaddons kguiaddons ki18n kiconthemes kirigami kwindowsystem
          python libvips papirus-icon-theme inter-font)
+optdepends=('breeze-gtk: the GTK theme is built on it'
+            'kde-gtk-config: colours and the theme for GTK apps')
 makedepends=(cmake extra-cmake-modules ninja)
 conflicts=(breeze-qdrnt)
 

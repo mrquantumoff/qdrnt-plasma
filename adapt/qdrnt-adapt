@@ -42,6 +42,7 @@ for candidate in (HERE, HERE.parent / "lib" / "qdrnt-plasma", pathlib.Path("/usr
         break
 import qdrnt_palette as P  # noqa: E402
 import qdrnt_apps  # noqa: E402
+import qdrnt_apps.gtk  # noqa: E402
 import qdrnt_apps.konsole  # noqa: E402
 from qdrnt_apps.common import write  # noqa: E402
 
@@ -461,7 +462,7 @@ def main() -> None:
             light = not args.fallback and wants_light()
         run_once(args, image, light)
         return
-    settings, applied, last_mtimes = None, None, None
+    settings, applied, last_mtimes, styled = None, None, None, None
     while True:
         # Only ask Plasma when its config or waywallen's log changed, and for the next slide
         mtimes = tuple((str(f), f.stat().st_mtime_ns) for f in watched_files() if f.exists())
@@ -478,6 +479,13 @@ def main() -> None:
                 except Exception as e:  # keep watching; one bad image shouldn't stop the service
                     print(f"qdrnt-adapt: {e}", file=sys.stderr, flush=True)
                 applied = (image, light)
+            # GTK's part goes and comes with the application style, without waiting for a wallpaper
+            if styled != (styled := qdrnt_apps.gtk.in_use()) and applied is not None:
+                try:
+                    t, (hue, _, _) = palette_for(*applied)
+                    qdrnt_apps.gtk.apply(t, hue)
+                except Exception as e:
+                    print(f"qdrnt-adapt: gtk: {e!r}", file=sys.stderr, flush=True)
         time.sleep(3)
 
 
