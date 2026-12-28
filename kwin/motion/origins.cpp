@@ -150,7 +150,7 @@ static bool isSwitcher(const EffectWindow *w)
 std::optional<RectF> Origins::find(EffectWindow *w)
 {
     if (isSwitcher(w)) {
-        return {};
+        return RectF(w->frameGeometry().center(), QSizeF(0, 0));
     }
     // KWin's own windows, such as a window's menu, belong to no client
     const bool ofClient = w->isWaylandClient() || w->isX11Client();
