@@ -57,3 +57,15 @@ def first_time(app: str) -> bool:
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.touch()
     return True
+
+
+def running(*names: str) -> bool:
+    """Whether a program with one of these names runs, so has its settings in memory and
+    would write them over ours."""
+    for comm in pathlib.Path("/proc").glob("[0-9]*/comm"):
+        try:
+            if comm.read_text().strip() in names:  # cut to 15 characters
+                return True
+        except OSError:  # it ended meanwhile
+            continue
+    return False
