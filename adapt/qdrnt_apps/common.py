@@ -79,33 +79,50 @@ def folders(folder: str, program: str, flatpak: str | None = None) -> list[tuple
     return found
 
 
-def running(program: str, sig: signal.Signals | None = None) -> list[int]:
-    """The user's processes of exactly this program. With `sig`, only those that handle that
-    signal: it would end one that doesn't, such as an older version."""
+def _process(pid: int) -> tuple[str, dict[str, str]]:
+    """The name of the program it runs, and its status."""
+    proc = pathlib.Path("/proc", str(pid))
+    exe = os.readlink(proc / "exe").removesuffix(" (deleted)")  # updated while it runs
+    status = (line.partition(":\t") for line in (proc / "status").read_text().splitlines())
+    return pathlib.PurePath(exe).name, {key: value for key, _, value in status}
+
+
+def running(program: str) -> list[int]:
+    """The user's processes of exactly this program."""
     pids = []
     for proc in pathlib.Path("/proc").glob("[0-9]*"):
         try:
-            if proc.stat().st_uid != os.getuid():
-                continue
-            exe = os.readlink(proc / "exe").removesuffix(" (deleted)")  # updated while it runs
-            if pathlib.PurePath(exe).name != program:
-                continue
-            if sig:
-                caught = next(line for line in (proc / "status").read_text().splitlines() if line.startswith("SigCgt:"))
-                if not int(caught.split()[1], 16) >> (sig - 1) & 1:
-                    continue
+            if proc.stat().st_uid == os.getuid() and _process(int(proc.name))[0] == program:
+                pids.append(int(proc.name))
         except OSError:  # it has ended, or isn't ours to look at
-            continue
-        pids.append(int(proc.name))
+            pass
     return pids
 
 
-def reload(program: str, sig: signal.Signals) -> None:
-    """Make the running ones read their theme again, for a program with a signal for that."""
-    for pid in running(program, sig):
+# The terminals whose open windows follow the wallpaper
+FOLLOWING = {"kwi", "alacritty", "kitty", "ghostty", "wezterm-gui", "zed-editor"}
+
+
+def _in_following_terminal(pid: int) -> bool:
+    while pid > 1:
+        name, status = _process(pid)
+        if name in FOLLOWING:
+            return True
+        pid = int(status["PPid"])
+    return False
+
+
+def reload(program: str, sig: signal.Signals, on_terminal: bool = False) -> None:
+    """Make the running ones read their theme again, for a program with a signal for that.
+    `on_terminal` is for those that use the terminal's background: in Konsole, which keeps
+    its colours, a change to light would leave them dark on dark."""
+    for pid in running(program):
         try:
-            os.kill(pid, sig)
-        except ProcessLookupError:
+            # the signal would end one that doesn't handle it, such as an older version
+            handled = int(_process(pid)[1]["SigCgt"], 16) >> (sig - 1) & 1
+            if handled and not (on_terminal and not _in_following_terminal(pid)):
+                os.kill(pid, sig)
+        except OSError:
             pass
 
 
