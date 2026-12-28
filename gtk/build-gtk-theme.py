@@ -41,6 +41,8 @@ COLOURS = """
 SHARED = """
 /* ---- windows */
 .background { background-color: @q_window; color: @q_text; }
+/* Breeze paints every label of an inactive window grey, on whatever it is */
+label:backdrop:not(:disabled):not(.error):not(.warning):not(.success):not(.accent) { color: inherit; }
 separator { background: @q_faint; min-width: 1px; min-height: 1px; }
 paned > separator { background-color: transparent; background-image: image(@q_faint); }
 
@@ -332,13 +334,14 @@ expander-widget > box > title { padding: 4px; border-radius: 9999px; }
 expander-widget > box > title:hover { background: alpha(@q_text, 0.08); }
 
 popover.background { background: transparent; box-shadow: none; border: none; }
-popover > contents { padding: 6px; border: 1px solid @q_rim; border-radius: 20px; background: @q_window; color: @q_text; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
+popover > contents { padding: 6px; border: none; border-radius: 20px; background: @q_window; color: @q_text; box-shadow: 0 0 0 1px @q_rim, 0 4px 16px rgba(0, 0, 0, 0.25); }
 popover > arrow { background: @q_window; border: 1px solid @q_rim; }
-popover listview, popover list { background: transparent; }
+/* #p is for its weight again, over lists outside of a menu */
+popover listview:not(#p), popover list:not(#p) { background: transparent; }
 popover listview > row > box { border-spacing: 8px; }
 popover listview > row { min-height: 22px; padding: 4px 10px; }
-popover listview > row:selected, popover listview > row:hover { background: alpha(@q_accent, 0.14); color: @q_text; box-shadow: inset 0 0 0 1.5px @q_accent; }
-popover listview > row:selected:not(:hover) { background: transparent; box-shadow: none; }
+popover listview > row:hover:not(#p) { background: alpha(@q_accent, 0.14); color: @q_text; box-shadow: inset 0 0 0 1.5px @q_accent; }
+popover listview > row:selected:not(:hover):not(#p) { background: transparent; color: @q_text; box-shadow: none; }
 popover.menu label.title { font-weight: 600; color: alpha(@q_text, 0.6); }
 scale.horizontal > value.top { margin-bottom: 8px; }
 scale.horizontal > value.bottom { margin-top: 8px; }
