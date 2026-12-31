@@ -13,7 +13,7 @@ import re
 
 import qdrnt_palette as P
 
-from .common import CONFIG, HOME, css_block, first_time, opaque, write
+from .common import CONFIG, HOME, css_block, each, first_time, opaque, write
 
 SHEET = "qdrnt-glass.css"
 IMPORT = f'@import "{SHEET}";'
@@ -252,7 +252,7 @@ SHEETS = {
 
 def _profiles(root: pathlib.Path) -> list[pathlib.Path]:
     """The profiles that were used at least once."""
-    ini = configparser.ConfigParser(interpolation=None)
+    ini = configparser.ConfigParser(interpolation=None, strict=False)
     ini.read(root / "profiles.ini")
     found = (root / ini[s]["Path"] for s in ini.sections() if "Path" in ini[s])  # an absolute one stays that
     return [p for p in found if (p / "prefs.js").is_file()]
@@ -284,8 +284,10 @@ def _turn_on(profile: pathlib.Path) -> None:
 def apply(t: dict[str, P.Color], hue: float) -> None:
     """The apps read their stylesheets when they start, so a running one keeps its colours."""
     for sheet, roots in SHEETS.items():
-        for root in roots:
+        def app(root: pathlib.Path) -> None:
             for profile in _profiles(root):
                 write(profile / "chrome" / SHEET, sheet(t))
                 if first_time(f"mozilla-{profile.name}"):
                     _turn_on(profile)
+
+        each("mozilla", roots, app)

@@ -25,6 +25,7 @@ can switch between the two at sunrise and sunset. The key Appearance=dark or lig
 import argparse
 import configparser
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -60,10 +61,13 @@ IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".jxl", ".bmp"}
 
 # ---------------------------------------------------------------- wallpaper
 
-def _image_from_package(path: pathlib.Path) -> pathlib.Path | None:
-    """A Plasma wallpaper package: the largest image in contents/images."""
-    images = [f for f in (path / "contents" / "images").glob("*") if f.suffix.lower() in IMAGE_EXT]
-    if not images:
+def _image_from_package(path: pathlib.Path, dark: bool) -> pathlib.Path | None:
+    """A Plasma wallpaper package: its largest image, of those for dark colours if it has them."""
+    for folder in ("images_dark", "images") if dark else ("images",):
+        images = [f for f in (path / "contents" / folder).glob("*") if f.suffix.lower() in IMAGE_EXT]
+        if images:
+            break
+    else:
         return None
 
     def pixels(f):
@@ -85,7 +89,10 @@ def _waywallen_wallpaper() -> pathlib.Path | None:
         folder = item if item.is_dir() else item.parent
         project = folder / "project.json"
         if project.exists():
-            preview = json.loads(project.read_text(errors="replace")).get("preview")
+            try:  # some start with a byte order mark
+                preview = json.loads(project.read_text(encoding="utf-8-sig", errors="replace")).get("preview")
+            except (ValueError, AttributeError):
+                preview = None
             if preview and (folder / preview).exists():
                 return folder / preview
         images = [f for f in folder.glob("*") if f.suffix.lower() in IMAGE_EXT]
@@ -107,15 +114,31 @@ def plasma_wallpaper() -> dict[str, str] | None:
     return {k: v["data"] for k, v in json.loads(reply.stdout)["data"][0].items() if v["type"] == "s"} or None
 
 
-def wallpaper_image(settings: dict[str, str]) -> pathlib.Path | None:
-    if settings.get("wallpaperPlugin") == "org.waywallen.kde":
+def _installed_wallpaper(name: str) -> pathlib.Path | None:
+    data = (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    found = (pathlib.Path(folder) / "wallpapers" / name for folder in (DATA, *data))
+    return next((path for path in found if path.exists()), None)
+
+
+def wallpaper_image(settings: dict[str, str], light: bool) -> pathlib.Path | None:
+    plugin = settings.get("wallpaperPlugin")
+    if plugin == "org.waywallen.kde":
         return _waywallen_wallpaper()
     image = settings.get("Image")
     if not image:
-        return None
-    path = pathlib.Path(urllib.parse.unquote(urllib.parse.urlparse(image).path) if image.startswith("file:") else image)
-    if path.is_dir():
-        path = _image_from_package(path)
+        if plugin != "org.kde.image":
+            return None
+        image = "Next"  # Plasma's own, which it shows without saying so
+    if image.startswith("file:"):
+        url = urllib.parse.urlparse(image)
+        path, variant = pathlib.Path(urllib.parse.unquote(url.path)), url.fragment
+    elif "/" in image:
+        path, variant = pathlib.Path(image), ""
+    else:
+        path, variant = _installed_wallpaper(image), ""
+    if path and path.is_dir():
+        # Plasma shows the picture that suits the colour scheme, unless one was picked
+        path = _image_from_package(path, variant == "dark" or variant != "light" and not light)
     return path if path and path.exists() else None
 
 
@@ -158,7 +181,7 @@ def scheme(t: dict[str, P.Color], name: str) -> str:
             "ForegroundNeutral": rgb(t["neutral"]),
             "ForegroundNormal": rgb(fg),
             "ForegroundPositive": rgb(t["positive"]),
-            "ForegroundVisited": rgb(P.over(P.ink(t, 0.25), t["accent"])),
+            "ForegroundVisited": rgb(P.over((*t["muted"][:3], 0.4), t["focus"])),
         }
 
     groups = {
@@ -206,15 +229,18 @@ def current_scheme() -> str:
     return _kread("kdeglobals", "General", "ColorScheme")
 
 
-def apply_scheme(t: dict[str, P.Color], other: dict[str, P.Color]) -> str:
+def apply_scheme(t: dict[str, P.Color], other: dict[str, P.Color], force: bool) -> str:
     """Switch to the scheme of `t`. `other` is the palette of the other appearance, for the
-    scheme that Plasma applies with the other global theme."""
+    scheme that Plasma applies with the other global theme. Without `force`, a scheme that
+    isn't ours stays: the user went back to another theme, or picked other colours."""
     folder = DATA / "color-schemes"
     main, alt = SCHEME_NAMES[P.is_light(t)]
     for palette in (t, other):
         name = SCHEME_NAMES[P.is_light(palette)][0]
         write(folder / f"{name}.colors", scheme(palette, name))
     current = current_scheme()
+    if not force and current not in (name for names in SCHEME_NAMES.values() for name in names):
+        return current
     # Plasma may have applied it with the global theme just now
     done = current == main and all(_kread("kdeglobals", group, "BackgroundNormal") == rgb(color) for group, color in (
         ("Colors:Window", P.over(t["window"], t["base"])), ("Colors:Selection", t["accent"])))
@@ -239,13 +265,24 @@ def apply_scheme(t: dict[str, P.Color], other: dict[str, P.Color]) -> str:
 
 # ---------------------------------------------------------------- style config
 
+def read_config(path: pathlib.Path) -> configparser.ConfigParser:
+    """A KConfig file. As in KConfig, a group or key can be in it twice."""
+    cfg = configparser.ConfigParser(interpolation=None, strict=False)
+    cfg.optionxform = str
+    cfg.read(path)
+    return cfg
+
+
+def write_config(path: pathlib.Path, cfg: configparser.ConfigParser) -> None:
+    text = io.StringIO()
+    cfg.write(text, space_around_delimiters=False)
+    write(path, text.getvalue())
+
+
 def write_style_config(t: dict[str, P.Color]) -> None:
     """Opacities the style and decoration apply on top of the scheme colours."""
     path = CONFIG / "qdrntrc"
-    cfg = configparser.ConfigParser(interpolation=None)
-    cfg.optionxform = str
-    if path.exists():
-        cfg.read(path)
+    cfg = read_config(path)
     if "Adaptive" not in cfg:
         cfg["Adaptive"] = {}
     cfg["Adaptive"]["GlassOpacity"] = f"{t['glass'][3]:.3f}"
@@ -256,8 +293,7 @@ def write_style_config(t: dict[str, P.Color]) -> None:
     if cfg["Adaptive"].get("Manual", "false") != "true":
         cfg["Style"]["MenuOpacity"] = str(round(t["glass"][3] * 100))
         cfg["Style"]["WindowOpacity"] = str(round(t["window"][3] * 100))
-    with path.open("w") as f:
-        cfg.write(f, space_around_delimiters=False)
+    write_config(path, cfg)
     for obj, iface in (("/QdrntStyle", "org.kde.Qdrnt.Style"), ("/QdrntDecoration", "org.kde.Qdrnt.Style")):
         subprocess.run(["dbus-send", "--session", "--type=signal", obj, f"{iface}.reparseConfiguration"],
                        check=False, capture_output=True)
@@ -358,9 +394,7 @@ def apply_plasma_theme(glass: float) -> None:
     if _kread("plasmarc", "Theme", "name", "default") != PLASMA_THEME:
         return
     path = CONFIG / "qdrntrc"
-    cfg = configparser.ConfigParser(interpolation=None)
-    cfg.optionxform = str
-    cfg.read(path)
+    cfg = read_config(path)
     previous = float(cfg.get("Adaptive", "PlasmaGlass", fallback="-1"))
     generator = _theme_generator()
     if generator is None:
@@ -373,11 +407,11 @@ def apply_plasma_theme(glass: float) -> None:
     for stale in CACHE.glob(f"*{PLASMA_THEME}*"):
         if stale.is_file():
             stale.unlink(missing_ok=True)
+    cfg = read_config(path)  # again: that took a while
     cfg.setdefault("Adaptive", {})
     cfg["Adaptive"]["PlasmaGlass"] = f"{glass:.3f}"
     cfg["Adaptive"]["PlasmaGenerator"] = version
-    with path.open("w") as f:
-        cfg.write(f, space_around_delimiters=False)
+    write_config(path, cfg)
     # Plasma keeps the rendered SVGs; switching away and back makes it load the new ones
     if previous >= 0:
         subprocess.run(["plasma-apply-desktoptheme", "default"], check=False, capture_output=True)
@@ -432,12 +466,12 @@ def run_once(args, image: pathlib.Path | None, light: bool) -> None:
     if args.print:
         return
     write_style_config(t)
-    name = apply_scheme(t, P.tokens(hue, sat, lum, light=not light))
+    name = apply_scheme(t, P.tokens(hue, sat, lum, light=not light), force=not args.watch)
     apply_icons(folder, light)
     apply_plasma_theme(t["glass"][3])
     apply_rim(light)
     qdrnt_apps.apply_all(t, hue)
-    print(f"applied colour scheme {name}")
+    print(f"colour scheme: {name}")
 
 
 def main() -> None:
@@ -451,32 +485,34 @@ def main() -> None:
     parser.add_argument("--light", action=argparse.BooleanOptionalAction, help="light or dark, whatever the settings say")
     args = parser.parse_args()
     if not args.watch:
+        light = args.light
+        if light is None:
+            light = not args.fallback and wants_light()
         image = pathlib.Path(args.image) if args.image else None
         if not image and not args.fallback:
             settings = plasma_wallpaper()
             if settings is None:
                 sys.exit("qdrnt-adapt: Plasma does not answer; name an image, or use --fallback")
-            image = wallpaper_image(settings)
-        light = args.light
-        if light is None:
-            light = not args.fallback and wants_light()
+            image = wallpaper_image(settings, light)
         run_once(args, image, light)
         return
-    settings, applied, last_mtimes, styled = None, None, None, None
+    settings, applied, last_mtimes, styled, failed = None, None, None, None, False
     while True:
         # Only ask Plasma when its config or waywallen's log changed, and for the next slide
         mtimes = tuple((str(f), f.stat().st_mtime_ns) for f in watched_files() if f.exists())
         if settings is None or mtimes != last_mtimes or settings.get("wallpaperPlugin") == "org.kde.slideshow":
             last_mtimes = mtimes
             settings = plasma_wallpaper()
-            image = settings and wallpaper_image(settings)
             light = args.light if args.light is not None else wants_light(applied is not None and applied[1])
+            image = settings and wallpaper_image(settings, light)
             # the other global theme can be applied while [Adaptive] Appearance says to stay
             astray = applied is not None and current_scheme() in SCHEME_NAMES[not light]
-            if settings is not None and (applied != (image, light) or astray):
+            if settings is not None and (applied != (image, light) or astray or failed):
                 try:
                     run_once(args, image, light)
+                    failed = False
                 except Exception as e:  # keep watching; one bad image shouldn't stop the service
+                    failed = True  # until one of the files changes
                     print(f"qdrnt-adapt: {e}", file=sys.stderr, flush=True)
                 applied = (image, light)
             # GTK's part goes and comes with the application style, without waiting for a wallpaper

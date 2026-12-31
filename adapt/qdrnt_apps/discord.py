@@ -6,7 +6,7 @@ import pathlib
 
 import qdrnt_palette as P
 
-from .common import CONFIG, HOME, NAME, css_block, first_time, opaque, running, write
+from .common import CONFIG, HOME, NAME, css_block, each, first_time, opaque, running, write
 
 FILE = "qdrnt-glass.theme.css"
 FLATPAK = HOME / ".var/app"
@@ -186,9 +186,9 @@ def _turn_on(folder: pathlib.Path) -> None:
 
 def apply(t: dict[str, P.Color], hue: float) -> None:
     """The clients watch their folder, so a running one follows."""
-    for config in CONFIGS:
-        for name in (*VENCORD, "BetterDiscord"):
-            folder = config / name
-            if folder.is_dir():
-                write(folder / "themes" / FILE, theme(t))
-                _turn_on(folder)
+    def client(folder: pathlib.Path) -> None:
+        write(folder / "themes" / FILE, theme(t))
+        _turn_on(folder)
+
+    folders = (config / name for config in CONFIGS for name in (*VENCORD, "BetterDiscord"))
+    each("discord", (folder for folder in folders if folder.is_dir()), client)

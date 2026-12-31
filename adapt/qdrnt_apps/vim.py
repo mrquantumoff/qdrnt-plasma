@@ -9,7 +9,7 @@ import signal
 
 import qdrnt_palette as P
 
-from .common import CONFIG, DATA, HOME, hexa, opaque, reload, selected, syntax, write
+from .common import CONFIG, DATA, HOME, hexa, opaque, reload, selected, selected_code, syntax, write
 
 
 def theme(t: dict[str, P.Color], hue: float, nvim: bool) -> str:
@@ -18,7 +18,7 @@ def theme(t: dict[str, P.Color], hue: float, nvim: bool) -> str:
     popup, bar, raised = opaque(t, "glass"), opaque(t, "control"), opaque(t, "raised")
     faint = P.over((*muted[:3], 0.75), t["surface"])
     line = P.over(P.ink(t, 0.2), opaque(t, "window"))
-    choice, match = selected(t), selected(t, 0.3)
+    choice = selected(t)
     accent, added, changed, removed = (P.over((*t[name][:3], 0.2), opaque(t, "window"))
                                        for name in ("focus", "positive", "blue", "negative"))
     # group: text, background, attributes
@@ -48,8 +48,8 @@ def theme(t: dict[str, P.Color], hue: float, nvim: bool) -> str:
         "TabLineFill": (muted, raised, ""),
         "TabLineSel": (text, choice, "bold"),
         "WildMenu": (text, choice, ""),
-        "Visual": (None, choice, ""),
-        "Search": (None, match, ""),
+        "Visual": (None, selected_code(t, hue), ""),
+        "Search": (None, selected_code(t, hue, 0.3), ""),
         "IncSearch": (base, t["neutral"], ""),
         "CurSearch": (base, t["neutral"], ""),
         "MatchParen": (text, choice, "bold"),

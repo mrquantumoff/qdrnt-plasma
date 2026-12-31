@@ -5,7 +5,7 @@ import pathlib
 
 import qdrnt_palette as P
 
-from .common import CONFIG, HOME, css_block, first_time, opaque, running, write
+from .common import CONFIG, HOME, css_block, each, first_time, opaque, running, write
 
 FILE = "qdrnt-glass.css"
 FOLDERS = (CONFIG / "heroic", HOME / ".var/app/com.heroicgameslauncher.hgl/config/heroic")
@@ -134,7 +134,8 @@ def _themes(folder: pathlib.Path) -> pathlib.Path:
 
 
 def apply(t: dict[str, P.Color], hue: float) -> None:
-    for folder in FOLDERS:
-        if folder.is_dir():
-            write(_themes(folder) / FILE, theme(t))
-            _turn_on(folder)
+    def client(folder: pathlib.Path) -> None:
+        write(_themes(folder) / FILE, theme(t))
+        _turn_on(folder)
+
+    each("heroic", (folder for folder in FOLDERS if folder.is_dir()), client)

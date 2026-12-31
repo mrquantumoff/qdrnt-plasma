@@ -1,11 +1,12 @@
 """The qdrnt Glass theme for Obsidian, whose themes are in each vault: one stylesheet, dark
 and light, made of the variables that Obsidian documents for themes."""
+import hashlib
 import json
 import pathlib
 
 import qdrnt_palette as P
 
-from .common import CONFIG, HOME, NAME, css_block, first_time, opaque, running, variants, write
+from .common import CONFIG, HOME, NAME, STATE, css_block, each, first_time, opaque, running, variants, write
 
 SETTINGS = (CONFIG / "obsidian/obsidian.json", HOME / ".var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json")
 MANIFEST = {"name": NAME, "version": "1.0.0", "minAppVersion": "1.0.0", "author": "qdrnt"}
@@ -90,18 +91,22 @@ def theme(t: dict[str, P.Color], hue: float) -> str:
 def _turn_on(vault: pathlib.Path) -> None:
     chosen = vault / ".obsidian/appearance.json"
     config = json.loads(chosen.read_text()) if chosen.is_file() else {}
-    if not running("obsidian") and not config.get("cssTheme") and first_time(f"obsidian-{vault.name}"):
+    if (STATE / f"obsidian-{vault.name}").exists() and "cssTheme" in config:
+        return  # the mark before 1.0. Two vaults can have one name
+    mark = f"obsidian-{vault.name}-{hashlib.sha256(str(vault).encode()).hexdigest()[:8]}"
+    if not running("obsidian") and not config.get("cssTheme") and first_time(mark):
         write(chosen, json.dumps(config | {"cssTheme": NAME}, indent=2))
 
 
 def apply(t: dict[str, P.Color], hue: float) -> None:
+    def apply_vault(vault: dict) -> None:
+        path = pathlib.Path(vault["path"])
+        if (path / ".obsidian").is_dir():
+            folder = path / ".obsidian/themes" / NAME
+            write(folder / "manifest.json", json.dumps(MANIFEST, indent=2) + "\n")
+            write(folder / "theme.css", theme(t, hue))
+            _turn_on(path)
+
     for settings in SETTINGS:
-        if not settings.is_file():
-            continue
-        for vault in json.loads(settings.read_text()).get("vaults", {}).values():
-            path = pathlib.Path(vault["path"])
-            if (path / ".obsidian").is_dir():
-                folder = path / ".obsidian/themes" / NAME
-                write(folder / "manifest.json", json.dumps(MANIFEST, indent=2) + "\n")
-                write(folder / "theme.css", theme(t, hue))
-                _turn_on(path)
+        if settings.is_file():
+            each("obsidian", json.loads(settings.read_text()).get("vaults", {}).values(), apply_vault)

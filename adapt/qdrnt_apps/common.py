@@ -4,7 +4,8 @@ import os
 import pathlib
 import shutil
 import signal
-from collections.abc import Callable
+import sys
+from collections.abc import Callable, Iterable
 
 import qdrnt_palette as P
 
@@ -73,6 +74,15 @@ def first_time(app: str) -> bool:
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.touch()
     return True
+
+
+def each(app: str, items: Iterable, apply: Callable) -> None:
+    """For every profile, vault or client of the app. A damaged one doesn't stop the others."""
+    for item in items:
+        try:
+            apply(item)
+        except Exception as e:
+            print(f"qdrnt-adapt: {app}: {item}: {e!r}", file=sys.stderr, flush=True)
 
 
 def turn_on(app: str, path: pathlib.Path, edit: Callable[[str], str | None]) -> None:
@@ -186,3 +196,11 @@ def syntax(t: dict[str, P.Color], hue: float) -> dict[str, P.Color]:
 def selected(t: dict[str, P.Color], strength: float = 0.4) -> P.Color:
     """What selected text or the current row lies on, for what cannot be translucent."""
     return P.over((*t["accent"][:3], strength), opaque(t, "window"))
+
+
+def selected_code(t: dict[str, P.Color], hue: float, strength: float = 0.4) -> P.Color:
+    """The same under code that keeps its colours, so all of them have to be readable on it."""
+    colors = syntax(t, hue).values()
+    while strength > 0.15 and min(P.contrast(c, selected(t, strength)) for c in colors) < 3:
+        strength -= 0.02
+    return selected(t, strength)

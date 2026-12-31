@@ -5,7 +5,7 @@ import tomllib
 
 import qdrnt_palette as P
 
-from .common import folders, hexa, opaque, reload, selected, syntax, turn_on, write
+from .common import folders, hexa, opaque, reload, selected, selected_code, syntax, turn_on, write
 
 
 def theme(t: dict[str, P.Color], hue: float) -> str:
@@ -91,9 +91,9 @@ def theme(t: dict[str, P.Color], hue: float) -> str:
         "ui.menu": style(text, bar),
         "ui.menu.selected": style(text, selected(t)),
         "ui.menu.scroll": style(muted, raised),
-        "ui.selection": style(None, selected(t, 0.3)),
-        "ui.selection.primary": style(None, selected(t)),
-        "ui.highlight": style(None, selected(t, 0.3)),
+        "ui.selection": style(None, selected_code(t, hue, 0.3)),
+        "ui.selection.primary": style(None, selected_code(t, hue)),
+        "ui.highlight": style(None, selected_code(t, hue, 0.3)),
         "ui.picker.header": style(muted, None, "bold"),
         "warning": style(t["neutral"]),
         "error": style(t["negative"]),
