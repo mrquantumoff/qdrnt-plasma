@@ -24,7 +24,7 @@ Window buttons stay KDE: Breeze's layout and glyphs, on the right.
 | Emerald for create/confirm (`#10b981`), red only for destructive actions on hover or confirm | Accent colour drives selection, focus and the default action |
 | The brand gradient (emerald → amber → orange) for progress and the logo | A thin bright rim on the top edge of glass, like light catching it |
 | Inter | Large, matching corner radii: window → card → control step down evenly. Sidebars as an inset card |
-| The website's haze and block grid, as the fallback wallpaper | Floating sidebar and toolbar. A transparency slider (macOS 27) |
+| | Floating sidebar and toolbar. A transparency slider (macOS 27) |
 
 ## Principles
 
@@ -51,8 +51,7 @@ Window buttons stay KDE: Breeze's layout and glyphs, on the right.
 
 ## The palette algorithm
 
-[`adapt/qdrnt_palette.py`](../adapt/qdrnt_palette.py) is the reference. The style will implement the
-same steps.
+[`adapt/qdrnt_palette.py`](../adapt/qdrnt_palette.py) is the reference. `qdrnt-adapt` runs it.
 
 1. **Find the wallpaper's hue.** Shrink the wallpaper to about 64 px wide.
    Each pixel votes for its hue with a weight equal to its chroma, so greys,
@@ -94,22 +93,8 @@ Fixed tokens:
 
 ## How it adapts on a real desktop
 
-Plasma already does the first half. With *Accent colour from wallpaper* on
-(System Settings → Colours), the wallpaper plugin reports a colour and Plasma
-writes it to `kdeglobals` as the accent. Every app is then notified that the
-palette changed.
-
-- **The style and decoration** read only that accent colour, and derive every
-  other token from its hue as above. A wallpaper change repaints every app
-  with no restart.
-- **The colour scheme** turns on Plasma's *tint all colours with accent*
-  option, so GTK apps and Plasma itself follow too.
-- **Live wallpapers** (your waywallen setup) may not report a colour to
-  Plasma. If not, a small helper, `qdrnt-accent`, samples the current frame
-  with this same algorithm and sets it with
-  `plasma-apply-colorscheme --accent-color`.
-- **Papirus folders** follow with `papirus-folders -C <colour>`, which the
-  same helper can run. This needs `papirus-folders` from the AUR.
+`qdrnt-adapt` writes a colour scheme from the wallpaper, and everything else
+follows that. See [How the colours adapt](../README.md#how-the-colours-adapt).
 
 ## Parts
 
@@ -117,18 +102,16 @@ palette changed.
 |---|---|---|
 | **Application style** (`style/`) | Pill buttons. Translucent pill text fields. Glass menus, combo popups and tooltips with a rim. Frosted window chrome and cards with matte fields and editors. Thin overlay scrollbars. Sidebars (`QListView` in a dock/side panel) as an inset card, slightly lighter than the window | Breeze fork. Breeze already supports translucent menus with KWin blur. Frosted windows need the style to mark the window as translucent and request blur behind it, as the Lightly and Darkly forks of Breeze do, while painting editors and fields opaque |
 | **Window decoration** (`decoration/`) | Frosted like the window, no visible edge between titlebar and toolbar. Breeze-style buttons on the right: plain minimise (chevron down), maximise (chevron up) and close (×) glyphs. A circle appears on hover, red for close | KDecoration3 fork of Breeze's decoration |
-| **Colour schemes** (`colors/`) | `qdrnt Glass Dark` (main) and `qdrnt Glass Light`, both with accent tinting on | `.colors` files. GTK follows through kde-gtk-config |
+| **Colour schemes** (`common/`, `adapt/`) | `qdrnt Glass` and `qdrnt Glass Light`, rewritten for each wallpaper | `.colors` files. GTK follows through kde-gtk-config |
 | **GTK** (`gtk/`, `adapt/qdrnt_apps/gtk.py`) | Pills, cards of 16 px, menus of 20 px with a rim, windows of 22 px (square when maximized or tiled, where Rounded Corners does the rest), emerald for `suggested-action`, red for `destructive-action` only under the pointer, progress in the brand gradient, sidebars as inset cards. Solid, in the title bar's tint over the base. In libadwaita a radius is 17 px and not a full pill, because the user's CSS overrules an app's own and a large picture button must not become an ellipse | A theme over Breeze's that names only the colours of `colors.css`, so it is right with any scheme; for libadwaita named colours for light and dark in one file, imported from `gtk.css` |
 | **Plasma style** (`desktoptheme/`) | Floating panel and a separate dock, both glass with a rim. Pill-shaped task indicators. Applets in glass cards | SVGs + `metadata.json`, blur on via `contrast`/`blur` hints. Colours come from the scheme, so it follows the accent |
-| **Global theme** (`look-and-feel/`) | Ties the parts together and sets Papirus-Dark icons, Inter, accent-from-wallpaper, and the fallback wallpaper | Look-and-feel package |
+| **Global theme** (`lookandfeel/`) | Ties the parts together and sets the Papirus icons and Inter | Look-and-feel package |
 | **Task switcher** (`tabbox/`) | One pane of frost in the middle of the screen, live windows in rows, one ring in the accent that travels | KWin window switcher package, QML only, so it needs no rebuild for a new KWin. The Plasma style draws the pane: the blur, the tint, the rim and the shadow |
 | **Reduce transparency** (`matte/`) | Glass becomes solid in its own colour; shadows and round corners stay | Scripted KWin effect, so it needs no rebuild for a new KWin. The shader divides a pixel by its alpha, which gives the tint without what is behind it, so it follows light, dark and adapted colours without a setting. It works on a picture of the window, retaken when the window draws, at most once a frame. Blur, Better Blur DX and the veil are unloaded through KWin and loaded again; the switches in kwinrc stay as they are |
-| **Fallback wallpaper** | Dark base with the website's green and orange haze, dither noise, and the faint block grid | Generated SVG/PNG at standard sizes |
-| **Zed theme** (`adapt/qdrnt_zed.py`) | The whole window frosted, the editor and terminal too, unlike editors elsewhere in the theme. Matte menus and popups. Keywords in the wallpaper's hue; functions sky, strings emerald, types amber and constants pink, with violet replacing whichever is nearest to that hue, unless violet is nearer still | Theme file written by `qdrnt-adapt`; Zed asks KWin for the blur |
+| **Zed theme** (`adapt/qdrnt_apps/zed.py`) | The whole window frosted, the editor and terminal too, unlike editors elsewhere in the theme. Matte menus and popups. Keywords in the wallpaper's hue; functions sky, strings emerald, types amber and constants pink, with violet replacing whichever is nearest to that hue, unless violet is nearer still | Theme file written by `qdrnt-adapt`; Zed asks KWin for the blur |
 | **Konsole colour scheme** (`adapt/qdrnt-adapt`) | The terminal frosted like the title bar, with the same 16 colours as Zed's terminal | Colour scheme file written by `qdrnt-adapt`; Konsole asks KWin for the blur |
 | **Themes for other apps** (`adapt/qdrnt_apps/`) | The tokens under each app's own names, its layout left alone. Zen and Cider are frosted, the others solid, in the tokens as they look over the window. Fills are `accent` with `on-accent`; text, links and icons are `focus`, because a dark `accent` can't be read. Pill buttons, menus of 16 px and dialogs of 20 px where the app allows it | One module for each app, writing files only. A theme is turned on at most once and only without a choice of the user's (`first_time()`), and not while an app runs that would write its settings over ours (`running()`). An app that goes from dark to light by itself gets both palettes (`variants()`) |
 | **Themes for terminals and their programs** (`adapt/qdrnt_apps/`) | Terminals are the window's frost with `ansi()`'s 16 colours: bright black, in which programs write comments, and the dim colours keep 3:1. Programs in them have no background of their own, or none at all but the terminal's 16 colours if they can't load a theme again (micro). Matte where there is no blur to ask for: Alacritty, fuzzel, rofi. mpv is always dark, because it lies on a video. Code is coloured as in Zed (`syntax()`) | A theme file and one line that turns it on (`turn_on()`). Running ones follow by watching the file or by the signal they document (`reload()`), sent only to a process whose `/proc/PID/exe` is that program and that handles the signal. Programs on the terminal's background only get it inside a terminal that follows too, or they would end up dark on dark |
-| **Helper** (`accent/`) | Nothing visible: keeps the accent and folder colour in step with live wallpapers | Small daemon, only if the wallpaper plugin doesn't report a colour |
 
 ## The liquid glass effect on KDE
 
@@ -143,13 +126,6 @@ palette changed.
 - **Transparency slider:** the style scales the `glass` alpha by a setting in
   its KCM, like macOS 27's slider. 0 % makes menus and popups solid too, which
   is also what happens when blur is off.
-
-Blur is currently disabled in your KWin config (`blurEnabled=false`). The
-theme will need it on, or Better Blur DX.
-
-## To install
-
-- `papirus-folders` (AUR), for folder colours that follow the wallpaper.
 
 ## Open questions
 

@@ -60,7 +60,9 @@ changes (an image, a slideshow, or a waywallen / Wallpaper Engine scene), it:
 9. writes a *qdrnt Glass* theme for each [app below](#apps) that is installed.
 
 The style, decoration and Plasma style all draw from the colour scheme, so
-everything follows. Without a wallpaper image, or with one that has almost no
+everything follows. In dark mode, a wallpaper package's dark picture counts. If you pick
+another colour scheme, it is left alone until you pick a *qdrnt Glass* one again. Without a
+wallpaper image, or with one that has almost no
 colour, it falls back to Quadrant blue.
 
 ## Light
