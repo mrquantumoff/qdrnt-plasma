@@ -32,6 +32,7 @@
 
 #include <KColorUtils>
 #include <KIconLoader>
+#include <KWindowEffects>
 #include <kguiaddons_version.h>
 
 #include <QApplication>
@@ -426,7 +427,7 @@ void Style::polish(QWidget *widget)
         addEventFilter(itemView->viewport());
 
         // qdrnt: the frame paints the list's card, which is see-through in a frosted window
-        if (itemView->frameShape() == QFrame::StyledPanel && itemView->styleSheet().isEmpty()) {
+        if (itemView->frameShape() == QFrame::StyledPanel && itemView->frameShadow() != QFrame::Plain && itemView->styleSheet().isEmpty()) {
             itemView->viewport()->setAutoFillBackground(false);
         }
 
@@ -719,9 +720,24 @@ void Style::polishScrollArea(QAbstractScrollArea *scrollArea)
     }
 }
 
+static const char frostedProperty[] = "_qdrnt_frosted";
+
 //_______________________________________________________________
 void Style::unpolish(QWidget *widget)
 {
+    // the next style doesn't paint a window background that Qt never asks for
+    if (widget->property(frostedProperty).toBool()) {
+        widget->removeEventFilter(this);
+        widget->setProperty(frostedProperty, QVariant());
+        widget->setAttribute(Qt::WA_TranslucentBackground, false);
+        // set along with the one above, but not cleared with it
+        widget->setAttribute(Qt::WA_NoSystemBackground, false);
+        if (auto window = widget->windowHandle()) {
+            KWindowEffects::enableBlurBehind(window, false);
+        }
+        widget->update();
+    }
+
     // register widget to animations
     _animations->unregisterWidget(widget);
     _frameShadowFactory->unregisterWidget(widget);
@@ -2517,12 +2533,6 @@ void Style::loadGlobalAnimationSettings()
     } else {
         StyleConfigData::setAnimationsEnabled(false);
     }
-
-#if QDRNT_HAVE_QTQUICK && __has_include("qdrntcontentmotion.h")
-    if (_contentMotion) {
-        _contentMotion->setSpeed(StyleConfigData::animationsEnabled() ? StyleConfigData::animationsDuration() / 100.0 : 0);
-    }
-#endif
 }
 
 //_____________________________________________________________________
@@ -2590,6 +2600,11 @@ void Style::loadConfiguration()
     _helper->loadConfig();
 
     loadGlobalAnimationSettings();
+#if QDRNT_HAVE_QTQUICK && __has_include("qdrntcontentmotion.h")
+    if (_contentMotion) {
+        _contentMotion->setSpeed(StyleConfigData::animationsEnabled() ? StyleConfigData::animationsDuration() / 100.0 : 0);
+    }
+#endif
 
 #if QDRNT_HAVE_QTQUICK
     if (_taskIndicators) {
@@ -4487,7 +4502,15 @@ bool Style::drawPanelLineEditPrimitive(const QStyleOption *option, QPainter *pai
     // qdrnt: the editor inside a combo box or a spin box sits on that box's pill
     const auto parent = widget ? widget->parentWidget() : nullptr;
     const auto comboBox = qobject_cast<const QComboBox *>(parent);
-    return (comboBox && comboBox->hasFrame()) || qobject_cast<const QAbstractSpinBox *>(parent);
+    if (!(comboBox && comboBox->hasFrame()) && !qobject_cast<const QAbstractSpinBox *>(parent)) {
+        return false;
+    }
+    // unless it has a colour of its own, such as Kate's search field for found and not found
+    const auto base = option->palette.color(QPalette::Base);
+    if (base != parent->palette().color(option->palette.currentColorGroup(), QPalette::Base)) {
+        _helper->renderPill(painter, QRectF(option->rect), base, QColor(), 0);
+    }
+    return true;
 }
 
 //______________________________________________________________
@@ -8872,8 +8895,6 @@ QColor Style::scrollBarArrowColor(const QStyleOptionSlider *option, const SubCon
 }
 
 //____________________________________________________________________________________
-static const char frostedProperty[] = "_qdrnt_frosted";
-
 bool Style::isFrostedWindow(const QWidget *widget)
 {
     return widget && widget->isWindow() && widget->property(frostedProperty).toBool();
@@ -8928,7 +8949,11 @@ void Style::polishFrostedWindow(QWidget *widget)
     QWindow *created = nullptr;
     if (widget->testAttribute(Qt::WA_WState_Created) || widget->internalWinId()) {
         created = widget->windowHandle();
-        if (!created || _helper->isX11() || widget->isVisible() || created->isVisible()) {
+        if (!created) {
+            return;
+        }
+        // one that has it was frosted before: a style sheet or a change of the style polishes it again
+        if (!created->requestedFormat().hasAlpha() && (_helper->isX11() || widget->isVisible() || created->isVisible())) {
             return;
         }
     }

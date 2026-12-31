@@ -206,7 +206,10 @@ void Helper::renderInput(QPainter *painter, const QRectF &rect, const QPalette &
         renderPill(painter, rect, Qt::NoBrush, ring, ringWidth);
     } else {
         // a step above both the window and the matte cards, so fields read on either
-        renderPill(painter, rect, KColorUtils::mix(window, text, 0.11), ring, ringWidth);
+        // unless the app has set a colour
+        const QColor base = palette.color(group, QPalette::Base);
+        const bool own = base != QApplication::palette().color(group, QPalette::Base);
+        renderPill(painter, rect, own ? base : KColorUtils::mix(window, text, 0.11), ring, ringWidth);
     }
 }
 

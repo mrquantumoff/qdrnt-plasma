@@ -68,6 +68,8 @@ for src_dir, dst_name in PARTS.items():
                 strip_translations(target)
         else:
             shutil.copy2(f, target)
+            if target.suffix == ".themerc":
+                target.write_text(re.sub(r"^Name\[.*\n", "", target.read_text(), flags=re.M))
 
 (DST / "LICENSES").mkdir(exist_ok=True)
 for lic in (SRC / "LICENSES").iterdir():
