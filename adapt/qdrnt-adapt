@@ -240,6 +240,8 @@ def apply_scheme(t: dict[str, P.Color], other: dict[str, P.Color], force: bool) 
         write(folder / f"{name}.colors", scheme(palette, name))
     current = current_scheme()
     if not force and current not in (name for names in SCHEME_NAMES.values() for name in names):
+        for _, spare in SCHEME_NAMES.values():  # not kept up to date from here on
+            (folder / f"{spare}.colors").unlink(missing_ok=True)
         return current
     # Plasma may have applied it with the global theme just now
     done = current == main and all(_kread("kdeglobals", group, "BackgroundNormal") == rgb(color) for group, color in (
@@ -501,13 +503,14 @@ def main() -> None:
         # Only ask Plasma when its config or waywallen's log changed, and for the next slide
         mtimes = tuple((str(f), f.stat().st_mtime_ns) for f in watched_files() if f.exists())
         if settings is None or mtimes != last_mtimes or settings.get("wallpaperPlugin") == "org.kde.slideshow":
+            changed = mtimes != last_mtimes  # a slideshow comes here every time
             last_mtimes = mtimes
             settings = plasma_wallpaper()
             light = args.light if args.light is not None else wants_light(applied is not None and applied[1])
             image = settings and wallpaper_image(settings, light)
             # the other global theme can be applied while [Adaptive] Appearance says to stay
             astray = applied is not None and current_scheme() in SCHEME_NAMES[not light]
-            if settings is not None and (applied != (image, light) or astray or failed):
+            if settings is not None and (applied != (image, light) or astray or (failed and changed)):
                 try:
                     run_once(args, image, light)
                     failed = False
