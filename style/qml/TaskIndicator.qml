@@ -3,12 +3,14 @@
  */
 
 import QtQuick
+import QtQuick.Templates as T
 import org.kde.kirigami as Kirigami
 import org.kde.ksvg as KSvg
 
 // What a cell of the task manager does under qdrnt Glass: a dot under a running
-// app, which stretches into a pill when the app has focus, and an icon that grows
-// as the pointer comes near, with its neighbours.
+// app, which stretches into a pill when the app has focus and into a progress bar
+// while it downloads or copies, and an icon that grows as the pointer comes near,
+// with its neighbours.
 Item {
     id: root
 
@@ -27,7 +29,10 @@ Item {
     readonly property bool ours: bare.fromCurrentImageSet
 
     anchors.fill: parent
-    Component.onCompleted: ready = true
+    Component.onCompleted: {
+        ready = true;
+        follow();
+    }
 
     KSvg.FrameSvgItem {
         id: bare
@@ -48,11 +53,18 @@ Item {
 
     // from rest, so apps that are already running grow theirs too
     property bool ready: false
+    readonly property bool strong: status === "focus" || status === "attention"
     readonly property real length: {
-        if (!ready || status === "") {
+        if (!ready) {
             return 0;
         }
-        return status === "focus" || status === "attention" ? 18 : line.height;
+        if (loading) {
+            return Math.min(width - 8, Math.max(18, iconSize * (strong ? 0.9 : 0.65)));
+        }
+        if (status === "") {
+            return 0;
+        }
+        return strong ? 18 : line.height;
     }
 
     Item {
@@ -62,7 +74,7 @@ Item {
         readonly property color focusColor: Kirigami.Theme.focusColor
     }
 
-    Rectangle {
+    Item {
         id: line
 
         readonly property int edge: 3
@@ -73,24 +85,100 @@ Item {
         y: root.atTop ? edge : root.height - edge - height
         width: stretch.value
         height: 4
-        radius: height / 2
-        antialiasing: true
 
         Spring {
             id: stretch
             to: root.length
         }
 
-        color: root.status === "focus" ? view.focusColor
-            : root.status === "attention" ? Kirigami.Theme.negativeTextColor
-            : Kirigami.Theme.textColor
-        opacity: root.status === "focus" || root.status === "attention" ? 1 : root.status === "minimized" ? 0.35 : root.status === "" ? 0 : 0.7
-        Behavior on color {
-            ColorAnimation { duration: root.fade }
+        // the dot, the pill, or the track of a progress bar
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            antialiasing: true
+            color: root.status === "focus" ? view.focusColor
+                : root.status === "attention" ? Kirigami.Theme.negativeTextColor
+                : Kirigami.Theme.textColor
+            opacity: root.loading ? (root.strong ? 0.45 : 0.25)
+                : root.strong ? 1 : root.status === "minimized" ? 0.35 : root.status === "" ? 0 : 0.7
+            Behavior on color {
+                ColorAnimation { duration: root.fade }
+            }
+            Behavior on opacity {
+                NumberAnimation { duration: root.fade }
+            }
         }
-        Behavior on opacity {
-            NumberAnimation { duration: root.fade }
+
+        // what is done, from a dot at 0 %
+        Rectangle {
+            width: Math.min(line.width, height + (line.width - height) * done.value)
+            height: line.height
+            radius: height / 2
+            antialiasing: true
+            // red to the end for an app that asks for attention
+            color: Kirigami.Theme.negativeTextColor
+            gradient: root.status === "attention" ? null : brand
+            Gradient {
+                id: brand
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: root.brandAt(0) }
+                GradientStop { position: 0.5; color: root.brandAt(done.value / 2) }
+                GradientStop { position: 1; color: root.brandAt(done.value) }
+            }
+            transform: Scale {
+                origin.x: line.width / 2
+                xScale: Application.layoutDirection === Qt.RightToLeft ? -1 : 1
+            }
+
+            visible: opacity > 0
+            opacity: root.loading ? 1 : 0
+            Behavior on opacity {
+                NumberAnimation { duration: root.fade }
+            }
+            // the next one starts from 0 again
+            onOpacityChanged: if (opacity === 0) done.to = 0
+
+            Spring {
+                id: done
+            }
         }
+    }
+
+    // --- its progress
+
+    readonly property bool loading: cell.smartLauncherItem?.progressVisible ?? false
+    readonly property real progress: (cell.smartLauncherItem?.progress ?? 0) / 100
+
+    // Plasma sets a finished job to 0 % just before it hides it. Taken together, the
+    // bar goes as it was instead of running back
+    onLoadingChanged: Qt.callLater(follow)
+    onProgressChanged: Qt.callLater(follow)
+    function follow(): void {
+        if (loading) {
+            done.to = progress;
+        }
+    }
+
+    // the brand gradient at a part of the whole bar. Squeezed into the first few pixels, as
+    // in larger progress bars, it would be a smudge
+    function brandAt(part: real): color {
+        return part < 0.55 ? Qt.tint("#10b981", Qt.alpha("#fbbf24", part / 0.55))
+            : Qt.tint("#fbbf24", Qt.alpha("#ea580c", Math.min(1, (part - 0.55) / 0.45)));
+    }
+
+    // Plasma's own fills the whole cell
+    Binding {
+        target: {
+            for (const child of root.cell.children) {
+                if (child instanceof Loader && child.item instanceof T.ProgressBar) {
+                    return child.item;
+                }
+            }
+            return null;
+        }
+        property: "opacity"
+        value: 0
+        when: root.ours
     }
 
     // --- the icon

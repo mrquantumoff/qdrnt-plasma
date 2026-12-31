@@ -188,7 +188,8 @@ is and keeps its speed.
 - **In the dock**, icons grow towards the pointer (to twice their size, and only in a
   panel at the bottom of the screen; System Settings → Application Style → configure
   *Qdrnt* → *Dock* has a slider for it), and the dot under a running app stretches into
-  a pill when the app gets focus.
+  a pill when the app gets focus. While an app downloads or copies, it is a small progress
+  bar instead of Plasma's fill behind the icon.
 
 [docs/motion.md](docs/motion.md) has all times and curves. The animation speed in
 System Settings scales all of it, and *Instant* turns it off. Veil, the motion of
