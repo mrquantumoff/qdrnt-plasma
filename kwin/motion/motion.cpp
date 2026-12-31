@@ -414,7 +414,7 @@ void MotionEffect::added(EffectWindow *w)
 {
     watch(w);
     if (isEdgeSurface(w)) {
-        if (!w->isHidden()) {
+        if (!w->isHidden() && isAnimated(w)) {
             slide(w, false);
         }
         return;

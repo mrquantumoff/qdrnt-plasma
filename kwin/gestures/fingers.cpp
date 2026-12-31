@@ -5,8 +5,8 @@
 #include "fingers.h"
 
 #include <input.h>
+#include <touch_input.h>
 
-#include <algorithm>
 #include <limits>
 
 namespace Qdrnt
@@ -74,7 +74,8 @@ void Fingers::swipeGestureCancelled(KWin::PointerSwipeGestureCancelEvent *)
 
 void Fingers::touchDown(KWin::TouchDownEvent *event)
 {
-    if (m_touches++ == 0) {
+    // this finger is in already. No counting here: a cancelled touch is never lifted
+    if (KWin::input()->touch()->touchPointCount() == 1) {
         begin(event->time);
     }
 }
@@ -86,7 +87,6 @@ void Fingers::touchMotion(KWin::TouchMotionEvent *event)
 
 void Fingers::touchUp(KWin::TouchUpEvent *event)
 {
-    m_touches = std::max(0, m_touches - 1);
     lift(event->time);
 }
 

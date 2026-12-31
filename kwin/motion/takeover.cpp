@@ -7,6 +7,8 @@
 #include "effect/effecthandler.h"
 #include "wayland/slide.h"
 
+#include <KConfigGroup>
+
 #include <QCoreApplication>
 #include <QTimer>
 
@@ -58,8 +60,19 @@ Takeover::~Takeover()
         m_slide->remove();
     }
     QTimer::singleShot(0, effects, [names = m_unloaded] {
+        // the user may have turned them off since; these are off unless turned on
+        static const QStringList optional{
+            QStringLiteral("glide"),
+            QStringLiteral("sheet"),
+            QStringLiteral("fade"),
+            QStringLiteral("fallapart"),
+            QStringLiteral("magiclamp"),
+        };
+        const KConfigGroup plugins(effects->config(), QStringLiteral("Plugins"));
         for (const QString &name : names) {
-            effects->loadEffect(name);
+            if (plugins.readEntry(name + QLatin1String("Enabled"), !optional.contains(name))) {
+                effects->loadEffect(name);
+            }
         }
     });
 }

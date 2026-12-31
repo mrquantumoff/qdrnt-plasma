@@ -77,6 +77,7 @@ void Desktops::follow(VirtualDesktop *current, const QPointF &offset, EffectWind
     if (m_ours) {
         return;
     }
+    m_cancelled = false;
     m_offset = offset;
     m_track.add(along(offset), 0);
     if (!drives()) {
@@ -115,8 +116,13 @@ void Desktops::change(VirtualDesktop *old, VirtualDesktop *current, EffectWindow
 
 void Desktops::cancel()
 {
-    // KWin also says this when the fingers turn around
-    if (m_ours || m_fingers.down()) {
+    if (m_ours) {
+        return;
+    }
+    // KWin also says this when the fingers turn around. With one finger more on a
+    // touchscreen it says nothing after this, see step()
+    m_cancelled = m_fingers.down();
+    if (m_cancelled) {
         return;
     }
     const double speed = m_track.speed();
@@ -163,6 +169,9 @@ void Desktops::spring(Screen &screen, VirtualDesktop *to)
 
 void Desktops::step(LogicalOutput *output, std::chrono::nanoseconds time)
 {
+    if (m_cancelled && !m_fingers.down()) {
+        cancel();
+    }
     const auto it = m_screens.find(output);
     if (it == m_screens.end()) {
         return;

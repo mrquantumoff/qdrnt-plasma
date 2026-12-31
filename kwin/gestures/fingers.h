@@ -43,7 +43,6 @@ private:
     void lift(std::chrono::microseconds time);
 
     bool m_down = false;
-    int m_touches = 0;
     //* counts the gestures
     int m_gesture = 0;
     // event times in ms

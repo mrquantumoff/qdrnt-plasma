@@ -40,6 +40,11 @@ struct Spring {
 
     void step(double ms)
     {
+        // no time at all, with animations turned off
+        if (!std::isfinite(omega)) {
+            jump(target);
+            return;
+        }
         const double distance = position - target;
         const double b = velocity + omega * distance;
         const double decay = std::exp(-omega * ms);

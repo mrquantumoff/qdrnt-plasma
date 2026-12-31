@@ -79,6 +79,8 @@ private:
     //* progress along the axis of the gesture
     Track m_track;
     QPointF m_offset;
+    //* KWin gave up the gesture while fingers were down
+    bool m_cancelled = false;
     //* the signal on its way is ours
     bool m_ours = false;
 };
