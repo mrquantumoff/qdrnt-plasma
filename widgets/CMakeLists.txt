@@ -14,3 +14,8 @@ add_subdirectory(shortcuts)
 add_subdirectory(timer)
 add_subdirectory(trash)
 add_subdirectory(weather)
+
+# QML compiled to C++ calls private functions of Qt, and Qt refuses the widget when one of them is gone after an update
+set_target_properties(org.qdrnt.launcher org.qdrnt.notes org.qdrnt.numlock org.qdrnt.overview org.qdrnt.shortcuts
+    org.qdrnt.timer org.qdrnt.trash org.qdrnt.weather qdrnt-shortcuts
+    PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode")

@@ -29,6 +29,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin/gestures/` | KWin effect: desktops and the overview follow the fingers and keep their speed |
 | `kwin-settings/` | *Quadrant Effects*, the page for these effects in System Settings |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
+| `widgets/` | [Widgets](#widgets) for the desktop, the panel and the system tray |
 | `lookandfeel/` | Global themes *qdrnt Glass* and *qdrnt Glass Light*, with [Inter](https://rsms.me/inter/) as the font, an optional top bar + dock layout and a Quadrant splash screen in the wallpaper's hue |
 | `gtk/` | GTK theme, generated: Breeze's with the theme's pills, cards, menus and title buttons on top, for GTK 3 and for GTK 4 without libadwaita |
 | `tabbox/` | Task switcher for Alt+Tab: live windows on one pane of the theme's glass |
@@ -195,6 +196,39 @@ is and keeps its speed.
 System Settings scales all of it, and *Instant* turns it off. Veil, the motion of
 windows and popups, and the gestures can be switched off one by one in System Settings →
 Window Management → *Quadrant Effects*.
+
+## Widgets
+
+Plasma's own widgets and popups get the look of Tokamak's: the header with the search field,
+the title and the tabs is frost, and the current tab is part of the solid page below it, like
+the tab of a folder. This comes with the Plasma style and the application style, so it
+reaches widgets from the store too, if they use Plasma's heading and tabs. A widget
+without a heading is one frosted card on the desktop.
+
+The package adds widgets of its own. Right-click the desktop or a panel → *Add or Manage
+Widgets…* to find them. None is added for you, and Plasma's own stay as they are.
+
+| Widget | What it does |
+|---|---|
+| *qdrnt Launcher* | An application launcher with a tab for favourites and for each kind of application, all on one page without scrolling. Typing searches |
+| *Keyboard Shortcuts* | Every global shortcut, with a search for its name or its keys. A click runs it. **Meta+H** opens the same list in a window |
+| *Trash Folder* | The files in the trash, to restore or delete with a right-click. Drop files on it to throw them away |
+| *Markdown Note* | A sticky note. `# ` starts a title, `- ` a list, and `**bold**`, `*italic*`, `~~done~~` and `` `code` `` do what they say while you type. Under *Sync* it can be kept in a file that Nextcloud, Syncthing or another program shares between your computers; a `.md` file stays Markdown. It checks the spelling if System Settings → Spell Check does that by default and there is a dictionary |
+| *Timer and Stopwatch* | One tab for each. Set the time with the wheel, the arrow keys, by typing or with a button. Both go on while the computer sleeps or you are logged out |
+| *Weather and Alerts* | The weather for a place, or for where you are, in the next hours and days. Official alerts from Germany, the United States and Canada are shown, each once as a notification |
+| *Processor*, *Memory*, *Network*, *Disk Space*, *Top Processes* | System monitors. A value above a limit turns yellow, then red. The limits are 80 % and 95 %, and can be changed in the widget's settings; where there is no highest value, as for the network, nothing changes colour |
+| *Overview* | A button for KWin's overview |
+| *Num Lock Status* | Whether Num Lock is on. On Wayland a widget can't switch it |
+
+*Weather and Alerts* and *Num Lock Status* can go in the system tray: right-click it → *Configure System Tray…* →
+*Entries*.
+
+The forecast is from [Open-Meteo](https://open-meteo.com) (CC BY 4.0), which gets the place rounded
+to about a kilometre, and so do the weather services that give the alerts. Your location is
+only looked up if you turn that on. It needs `geoclue` and `qt6-positioning`.
+
+If Meta+H is already taken by something of yours, that keeps it. Change either under System
+Settings → Shortcuts.
 
 ## Zed
 
@@ -378,7 +412,7 @@ the rebuilds below, on its own.
 
 Other distributions: build with CMake (Qt 6.11 or newer with its private headers,
 KF6 6.30 or newer, KDecoration3, extra-cmake-modules and Python 3; for the effects also
-KWin's and Vulkan's headers, and Better Blur DX and Rounded Corners from their own
+KWin's and Vulkan's headers, for the widgets libplasma's, or `-DWITH_WIDGETS=OFF`, and Better Blur DX and Rounded Corners from their own
 repositories if you want them; at runtime Python 3, `vips`,
 the Papirus icon theme and the Inter font).
 
@@ -413,7 +447,8 @@ Plasma 6.8, KF6 6.33, Qt 6.12.
 
 GPL-3.0. The project's own code is GPL-3.0-or-later (`LICENSE`). The style and
 decoration are forked from KDE Breeze, and the overview (`kwin/gestures/Overview.qml`)
-from KWin. They keep their original copyright notices and SPDX headers (GPL-2.0-or-later, MIT, or
+from KWin. Of the widgets, the launcher, the shortcuts, the trash and parts of others come from Tokamak
+by Niccolò Venerandi, and the note and the model of the shortcuts from Plasma. They keep their original copyright notices and SPDX headers (GPL-2.0-or-later, LGPL-2.0-or-later, LGPL-2.1-or-later, BSD-3-Clause, MIT, or
 GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL); their texts are
 in `LICENSES/`. Better Blur DX (GPL-3.0-or-later) and Rounded Corners (GPL-3.0-only) are
 only packaged with the effects, not part of this source. The logo on the splash screen is from

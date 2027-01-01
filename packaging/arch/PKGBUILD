@@ -6,15 +6,21 @@ pkgver=1.1 # also in CMakeLists.txt and kwin/PKGBUILD
 _qt="$(pacman -Q qt6-base 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
 _qt="${_qt:-6.11.0}"
 pkgrel=1.$(printf '%d%02d%02d' ${_qt//./ })
-pkgdesc="qdrnt Glass: an adaptive Plasma theme (application style, window decoration, Plasma style, global theme)"
+pkgdesc="qdrnt Glass: an adaptive Plasma theme (application style, window decoration, Plasma style, widgets, global theme)"
 arch=(x86_64)
-license=(GPL-3.0-or-later GPL-2.0-or-later MIT)
+license=(GPL-3.0-or-later GPL-2.0-or-later LGPL-2.0-or-later LGPL-2.1-or-later BSD-3-Clause MIT)
 # Qt loads no plugin made for a newer minor version, but takes older ones
 depends=("qt6-base>=${_qt%.*}" qt6-declarative qt6-svg kdecoration frameworkintegration kcmutils kcolorscheme
          kconfig kcoreaddons kguiaddons ki18n kiconthemes kirigami kwindowsystem
-         python libvips papirus-icon-theme inter-font)
+         python libvips papirus-icon-theme inter-font
+         # the widgets
+         plasma-desktop plasma-workspace plasma-systemmonitor libplasma libksysguard ksystemstats kcrash kdbusaddons
+         kdeclarative kglobalaccel kio kitemmodels knotifications kquickcharts kservice ksvg sonnet)
 optdepends=('breeze-gtk: the GTK theme is built on it'
-            'kde-gtk-config: colours and the theme for GTK apps')
+            'kde-gtk-config: colours and the theme for GTK apps'
+            'hunspell: spell checking in the notes widget, with a dictionary such as hunspell-en_us'
+            'qt6-positioning: the weather widget finds where you are'
+            'geoclue: the weather widget finds where you are')
 makedepends=(cmake extra-cmake-modules ninja)
 conflicts=(breeze-qdrnt)
 

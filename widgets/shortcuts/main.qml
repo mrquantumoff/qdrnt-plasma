@@ -43,7 +43,7 @@ PlasmoidItem {
         id: shortcutsModel
     }
 
-    onExpandedChanged: {
+    onExpandedChanged: expanded => {
         if (expanded) {
             shortcutsModel.reload();
         }
