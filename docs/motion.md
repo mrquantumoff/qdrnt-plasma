@@ -1,4 +1,4 @@
-# Motion and the veil
+# Motion, glaze and the veil
 
 The rules of [Tokamak](https://nicco.love/tokamak/design/#motion), with the
 numbers measured from its 60 fps clips. Times are for an animation speed factor
@@ -91,6 +91,36 @@ stiffer one, so it does not pass the target. The transition completes past 25 %,
 whichever way the fingers move at the end, or at any distance if they would have
 covered the whole way in one second. The grid of all desktops has no arc, only one
 spring.
+
+## Glaze
+
+What can be clicked is lit by the pointer. Each thing has a rim, 1 px wide and inside its
+outline, and a fill. Both are brightest at the pointer and fall with `(1 - x²)²`, x being
+the distance over the reach, to a part that is left everywhere:
+
+| | Rim | far away | Fill | far away |
+|---|---|---|---|---|
+| Reach | 88 px | | 160 px | |
+| Actions: buttons, menus, combo boxes, in the colour of the text | 36 %, 28 % in light | 43 % of it | 8 %, 5 % in light | 34 % of it |
+| What is selected: tabs, items, buttons that stay down, in the accent at 57 % lightness | 56 % | 43 % | 10 % | 29 % |
+| Check boxes, radio buttons, switches, in the same colour | 56 % | 75 % | 10 % | 71 % |
+| On something filled with a colour, in white | 42 % | 20 % | 10 % | 29 % |
+
+- From 60 px on, a thing glows with `(1 - (d/60)²)²` of 55 % of its rim and 14 % of its
+  fill, d being the distance to its outline. The one the pointer is on has all of it. When
+  one lies in another, only the inner one is lit.
+- Light comes in 150 ms and goes in 200 ms. When the pointer comes into the window or leaves
+  it, all of it takes 160 ms.
+- Disabled things, text fields, the current tab and lists that are only read stay dark.
+  A finger leaves no light, not even where the last touch was.
+- Tokamak's fills are half as strong again; here they are on top of the fill that a control
+  has under the pointer anyway.
+
+There is at most one update per frame, and none while the pointer rests. Widgets paint
+themselves again, but only those within 60 px, and only the part that looks different. Among
+5000 buttons that is 9.5 paint events for each move of the pointer, with 1.2 without glaze,
+and 1.6 ms of CPU time instead of 0.4. In Qt Quick the light is an item of its own between a
+control's background and its contents, so the style paints nothing again.
 
 ## Veil
 

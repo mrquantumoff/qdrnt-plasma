@@ -15,7 +15,7 @@ depends=("qt6-base>=${_qt%.*}" qt6-declarative qt6-svg kdecoration frameworkinte
          python libvips papirus-icon-theme inter-font)
 optdepends=('breeze-gtk: the GTK theme is built on it'
             'kde-gtk-config: colours and the theme for GTK apps')
-makedepends=(cmake extra-cmake-modules ninja)
+makedepends=(cmake extra-cmake-modules ninja qt6-shadertools)
 conflicts=(breeze-qdrnt)
 
 _src() { realpath "$startdir/../.."; }

@@ -21,7 +21,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 
 | Directory | Component |
 |---|---|
-| `style/` | Application style (`QStyle` plugin, forked from Breeze 6.8.4): pill buttons, fields and tabs, round menus with a ring highlight, see-through cards, sidebars as inset cards, frosted main windows and dialogs with solid fields and editors |
+| `style/` | Application style (`QStyle` plugin, forked from Breeze 6.8.4): pill buttons, fields and tabs, round menus with a ring highlight, see-through cards, sidebars as inset cards, frosted main windows and dialogs with solid fields and editors; what can be clicked is lit by the pointer |
 | `decoration/` | Window decoration (KDecoration3, forked from Breeze): Breeze-style buttons on the right, 22 px corners that the content follows |
 | `kwin/veil/` | KWin effect: softens what lies around the surface you are using |
 | `kwin/motion/` | KWin effect: windows, popups, menus and tooltips grow out of what opened them and return to it |
@@ -34,7 +34,7 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `tabbox/` | Task switcher for Alt+Tab: live windows on one pane of the theme's glass |
 | `adapt/` | `qdrnt-adapt`: derives a colour scheme, the Papirus folder colour, a Konsole colour scheme, a style sheet for libadwaita and themes for Zed, Quadrant, the apps [listed below](#apps) and [terminals, editors and command line tools](#terminals-editors-and-command-line-tools) from the current wallpaper, and re-applies them when it changes; also sets the frost opacity |
 | `packaging/arch/` | `PKGBUILD` that builds this checkout; the one for the KWin effects is in `kwin/` |
-| `docs/` | [The rules of motion and veil](docs/motion.md), the design concept and the generator for its mockup |
+| `docs/` | [The rules of motion, glaze and veil](docs/motion.md), the design concept and the generator for its mockup |
 | `tools/` | Breeze importer, offscreen style gallery |
 
 ## How the colours adapt
@@ -190,6 +190,14 @@ is and keeps its speed.
   *Qdrnt* → *Dock* has a slider for it), and the dot under a running app stretches into
   a pill when the app gets focus. While an app downloads or copies, it is a small progress
   bar instead of Plasma's fill behind the icon.
+
+**Glaze** is light from the pointer. Buttons, tabs, check boxes, menus and the items of
+lists begin to glow with their whole outline when the pointer comes close. What it is on
+is lit, brightest where the pointer is. What does something when it is clicked is lit in
+the colour of the text, what can be selected or switched on in the accent colour. Text
+fields, the current tab and everything that is disabled stay as they are, and touch leaves
+no light. This is in Qt and KDE apps and in Plasma's popups. It can be switched off in
+System Settings → Application Style → configure *Qdrnt* → *General*.
 
 [docs/motion.md](docs/motion.md) has all times and curves. The animation speed in
 System Settings scales all of it, and *Instant* turns it off. Veil, the motion of
@@ -415,7 +423,9 @@ GPL-3.0. The project's own code is GPL-3.0-or-later (`LICENSE`). The style and
 decoration are forked from KDE Breeze, and the overview (`kwin/gestures/Overview.qml`)
 from KWin. They keep their original copyright notices and SPDX headers (GPL-2.0-or-later, MIT, or
 GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL); their texts are
-in `LICENSES/`. Better Blur DX (GPL-3.0-or-later) and Rounded Corners (GPL-3.0-only) are
+in `LICENSES/`. Glaze (`style/qdrntglaze*` and its shaders) follows Tokamak's, from Niccolò
+Venerandi's patches to Union, and is under their license (LGPL-2.1-only OR LGPL-3.0-only OR
+LicenseRef-KDE-Accepted-LGPL). Better Blur DX (GPL-3.0-or-later) and Rounded Corners (GPL-3.0-only) are
 only packaged with the effects, not part of this source. The logo on the splash screen is from
 [Quadrant](https://github.com/QuadrantMC/quadrant) (MPL-2.0). All of these are
 compatible with distributing the whole under GPL-3.0.
