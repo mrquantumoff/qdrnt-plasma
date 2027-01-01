@@ -20,7 +20,7 @@ const Blurs = ["blur", "better_blur_dx"];
 const Veil = "qdrnt_veil";
 const Corners = "kwin4_effect_shapecorners";
 // they move the windows off the screen themselves
-const DesktopShowers = ["windowaperture", "eyeonscreen"];
+const DesktopShowers = ["windowaperture", "qdrnt_peek", "eyeonscreen"];
 
 const CornerRadius = 22; // of the decoration
 

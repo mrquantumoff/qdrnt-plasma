@@ -388,11 +388,6 @@ void MotionEffect::watch(EffectWindow *w)
     connect(w, &EffectWindow::windowHiddenChanged, this, &MotionEffect::hiddenChanged);
     connect(w, &EffectWindow::windowFrameGeometryChanged, this, &MotionEffect::geometryChanged);
     connect(w, &EffectWindow::windowStartUserMovedResized, this, &MotionEffect::finish);
-    // KWin's own effect scales the window then, and both together would throw it across the screen
-    connect(w, &EffectWindow::windowFullScreenChanged, this, [this](EffectWindow *w) {
-        m_resizing.erase(w);
-        finish(w);
-    });
 
     // The client draws the new size only later: this is the last chance for a picture of the old one.
     const auto resizing = [this, w] {
@@ -402,6 +397,8 @@ void MotionEffect::watch(EffectWindow *w)
         }
     };
     connect(w, &EffectWindow::windowMaximizedStateAboutToChange, this, resizing);
+    // comes before the new geometry, on Wayland and on X11
+    connect(w, &EffectWindow::windowFullScreenChanged, this, resizing);
     // requestedTileChanged is too late for X11 and for a tile of the same size: they have moved by then
     connect(w->window(), &Window::frameGeometryAboutToChange, this, [w, resizing] {
         if (w->window()->requestedTile() != w->window()->tile()) {

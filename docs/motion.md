@@ -53,7 +53,7 @@ edge. On the way back the other axis leads.
 ## A window that gets a new size
 
 Tokamak lays the app out again in every frame, which an effect cannot do. A window
-that is maximized, restored or tiled shows a picture of its old size and the new
+that is maximized, restored, tiled or made full screen shows a picture of its old size and the new
 one instead, neither of them scaled, laid out for the size it has on the way:
 
 - The ends of the title bar and of a 44 px toolbar (160 px), the scroll bar (14 px)
@@ -140,7 +140,8 @@ daily use. Menus and dialogs have no veil: a window keeps its own while it has o
 open. Tokamak veils them too, a dialog its whole parent window; both can be turned on.
 The panel, windows tiled beside
 the active one, and what a menu or tooltip belongs to stay sharp; around a tooltip
-only the item it describes does, not the rest of its panel.
+only the item it describes does, not the rest of its panel. A notification stays sharp too, unless
+the popup was opened from it.
 
 The pane at the top of the overview changes its size on the spring of things inside
 windows (240 ms): wider for the results, which take the place of the

@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Quadrant"
+            }
+        ],
+        "Category": "Show Desktop Animation",
+        "Description": "Moves every window into the corner of the screen next to it while you look at the desktop",
+        "EnabledByDefault": false,
+        "Id": "qdrnt_peek",
+        "License": "GPL",
+        "Name": "Quadrant Peek"
+    },
+    "X-KDE-Ordering": 50,
+    "X-Plasma-API": "javascript",
+    "X-KWin-Internal": true
+}

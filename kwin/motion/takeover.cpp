@@ -14,6 +14,10 @@
 
 namespace KWin
 {
+static const QString WindowAperture = QStringLiteral("windowaperture");
+//* the same, but every window goes to the corner next to it; only there while the user wants that one
+static const QString Peek = QStringLiteral("qdrnt_peek");
+
 static bool isReplaced(const QString &name)
 {
     static const QStringList replaced{
@@ -27,6 +31,8 @@ static bool isReplaced(const QString &name)
         QStringLiteral("squash"),
         QStringLiteral("magiclamp"),
         QStringLiteral("maximize"),
+        QStringLiteral("fullscreen"),
+        WindowAperture,
         QStringLiteral("qdrnt-spring"),
     };
     // kinetic_*: the third-party variants of the same effects
@@ -60,6 +66,7 @@ Takeover::~Takeover()
         m_slide->remove();
     }
     QTimer::singleShot(0, effects, [names = m_unloaded] {
+        effects->unloadEffect(Peek);
         // the user may have turned them off since; these are off unless turned on
         static const QStringList optional{
             QStringLiteral("glide"),
@@ -86,12 +93,19 @@ void Takeover::loaded(Effect *, const QString &name)
                 offerSlide();
             }
         });
+    } else if (name == QLatin1String("eyeonscreen")) {
+        QTimer::singleShot(0, this, [] {
+            effects->unloadEffect(Peek);
+        });
     }
 }
 
 void Takeover::unload(const QString &name)
 {
     effects->unloadEffect(name);
+    if (name == WindowAperture) {
+        effects->loadEffect(Peek);
+    }
     if (!m_unloaded.contains(name)) {
         m_unloaded << name;
     }

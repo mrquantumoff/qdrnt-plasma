@@ -26,6 +26,8 @@ Qt Widgets apps use it directly; Kirigami/QML apps use it through
 | `kwin/veil/` | KWin effect: softens what lies around the surface you are using |
 | `kwin/motion/` | KWin effect: windows, popups, menus and tooltips grow out of what opened them and return to it |
 | `matte/` | KWin effect: draws glass solid in games and when there is no blur. A script, so it runs in every version of KWin |
+| `peek/` | KWin effect, a script: while you look at the desktop, every window is in the corner next to it. Comes with `kwin/motion/`, in the place of KWin's *Window Aperture* |
+| `logout/` | KWin effect, a script: the windows fade out while you log out |
 | `kwin/gestures/` | KWin effect: desktops and the overview follow the fingers and keep their speed |
 | `kwin-settings/` | *Quadrant Effects*, the page for these effects in System Settings |
 | `desktoptheme/` | Plasma style, generated: glass panels, popups and tooltips; pill controls for every applet; running-app indicators in the task manager |
