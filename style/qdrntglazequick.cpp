@@ -24,6 +24,9 @@ namespace Qdrnt
 {
 //* the corners of the Plasma style's buttons and items, see build-desktoptheme.py
 static constexpr qreal PlasmaRadius = 14;
+//* its current tab is a pill that is lower than the tab
+static constexpr qreal PlasmaTabRadius = 12;
+static constexpr qreal PlasmaTabMargin = 5;
 
 static qreal distanceTo(const QRectF &rect, const QPointF &at)
 {
@@ -441,8 +444,8 @@ GlazeShape QuickGlaze::shapeOf(QQuickItem *item)
         shape.tone = is("checked") ? Glaze::None : Glaze::Accent;
         break;
     case Kind::Delegate:
-        // some are only there to be read
-        shape.tone = !is("hoverEnabled") ? Glaze::None : is("highlighted") ? Glaze::White : Glaze::Accent;
+        // some are only there to be read. The application launcher's look for the pointer themselves
+        shape.tone = !is("hoverEnabled") && !(_isPlasma && item->property("mouseArea").isValid()) ? Glaze::None : is("highlighted") ? Glaze::White : Glaze::Accent;
         break;
     case Kind::Combo:
         shape.tone = is("editable") ? Glaze::None : Glaze::Ink;
@@ -499,6 +502,10 @@ GlazeShape QuickGlaze::shapeOf(QQuickItem *item)
         }
         shape.rect = item->mapRectFromItem(shaped, QRectF(0, 0, shaped->width(), shaped->height()));
         shape.radius = radius.canConvert<qreal>() ? radius.toReal() : PlasmaRadius;
+        if (!radius.isValid() && kind == Kind::Tab) {
+            shape.rect.adjust(0, PlasmaTabMargin, 0, -PlasmaTabMargin);
+            shape.radius = PlasmaTabRadius;
+        }
     }
     // the pointer is on the label of a mark too
     shape.hit = kind == Kind::Mark ? QRectF(0, 0, item->width(), item->height()) : shape.rect;
