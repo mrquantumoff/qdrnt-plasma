@@ -1,0 +1,9 @@
+[Global]
+Name=Timer and Stopwatch
+IconName=chronometer
+
+[Event/timerFinished]
+Name=Timer finished
+Comment=A timer has finished
+Action=Sound|Popup
+Sound=alarm-clock-elapsed

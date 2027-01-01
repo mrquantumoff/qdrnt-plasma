@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "Date and Time",
+        "Description": "Counts down, or measures how long something takes",
+        "EnabledByDefault": true,
+        "Icon": "chronometer",
+        "License": "GPL-2.0+",
+        "Name": "Timer and Stopwatch",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
