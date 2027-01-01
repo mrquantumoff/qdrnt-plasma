@@ -170,6 +170,16 @@
          </property>
         </widget>
        </item>
+       <item>
+        <widget class="QCheckBox" name="_glaze">
+         <property name="toolTip">
+          <string>Buttons, tabs, menus and items glow when the pointer comes close to them</string>
+         </property>
+         <property name="text">
+          <string>Glaze: light from the pointer</string>
+         </property>
+        </widget>
+       </item>
       </layout>
      </widget>
      <widget class="QWidget" name="tab_3">
@@ -527,6 +537,7 @@
   <tabstop>_viewDrawFocusIndicator</tabstop>
   <tabstop>_sliderDrawTickMarks</tabstop>
   <tabstop>_splitterProxyEnabled</tabstop>
+  <tabstop>_glaze</tabstop>
   <tabstop>_mnemonicsMode</tabstop>
   <tabstop>_windowDragMode</tabstop>
   <tabstop>_dockWidgetDrawFrame</tabstop>

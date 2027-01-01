@@ -43,6 +43,7 @@ StyleConfig::StyleConfig(QWidget *parent)
     connect(_menuItemDrawThinFocus, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_sliderDrawTickMarks, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_splitterProxyEnabled, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
+    connect(_glaze, &QAbstractButton::toggled, this, &StyleConfig::updateChanged);
     connect(_mnemonicsMode, SIGNAL(currentIndexChanged(int)), SLOT(updateChanged()));
     connect(_scrollBarAddLineButtons, SIGNAL(currentIndexChanged(int)), SLOT(updateChanged()));
     connect(_scrollBarSubLineButtons, SIGNAL(currentIndexChanged(int)), SLOT(updateChanged()));
@@ -71,6 +72,7 @@ void StyleConfig::save()
     StyleConfigData::setMenuItemDrawStrongFocus(!_menuItemDrawThinFocus->isChecked());
     StyleConfigData::setSliderDrawTickMarks(_sliderDrawTickMarks->isChecked());
     StyleConfigData::setSplitterProxyEnabled(_splitterProxyEnabled->isChecked());
+    StyleConfigData::setGlaze(_glaze->isChecked());
     StyleConfigData::setMnemonicsMode(_mnemonicsMode->currentIndex());
     StyleConfigData::setScrollBarAddLineButtons(_scrollBarAddLineButtons->currentIndex());
     StyleConfigData::setScrollBarSubLineButtons(_scrollBarSubLineButtons->currentIndex());
@@ -132,6 +134,8 @@ void StyleConfig::updateChanged()
         modified = true;
     } else if (_splitterProxyEnabled->isChecked() != StyleConfigData::splitterProxyEnabled()) {
         modified = true;
+    } else if (_glaze->isChecked() != StyleConfigData::glaze()) {
+        modified = true;
     } else if (_windowDragMode->currentIndex() != StyleConfigData::windowDragMode()) {
         modified = true;
     } else if (_menuOpacity->value() != StyleConfigData::menuOpacity()) {
@@ -154,6 +158,7 @@ void StyleConfig::load()
     _sliderDrawTickMarks->setChecked(StyleConfigData::sliderDrawTickMarks());
     _mnemonicsMode->setCurrentIndex(StyleConfigData::mnemonicsMode());
     _splitterProxyEnabled->setChecked(StyleConfigData::splitterProxyEnabled());
+    _glaze->setChecked(StyleConfigData::glaze());
     _scrollBarAddLineButtons->setCurrentIndex(StyleConfigData::scrollBarAddLineButtons());
     _scrollBarSubLineButtons->setCurrentIndex(StyleConfigData::scrollBarSubLineButtons());
     _windowDragMode->setCurrentIndex(StyleConfigData::windowDragMode());
