@@ -1,0 +1,13 @@
+[Desktop Entry]
+Exec=qdrnt-shortcuts
+Name=Keyboard Shortcuts
+GenericName=Keyboard Shortcuts
+Comment=Show the global keyboard shortcuts
+OnlyShowIn=KDE;
+Type=Application
+Icon=preferences-desktop-keyboard-shortcut
+X-DBUS-StartupType=Unique
+X-KDE-Shortcuts=Meta+H
+Categories=Qt;KDE;Utility;
+Keywords=shortcuts;keys;hotkeys;keyboard;
+SingleMainWindow=true

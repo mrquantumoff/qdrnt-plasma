@@ -1,0 +1,20 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "niccolo@venerandi.com",
+                "Name": "Niccolò Venerandi"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "Utilities",
+        "Description": "Shows and searches the global keyboard shortcuts",
+        "EnabledByDefault": true,
+        "Icon": "preferences-desktop-keyboard-shortcut",
+        "License": "GPL-2.0+",
+        "Name": "Keyboard Shortcuts",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "Keywords": "keys;hotkeys;global;search;"
+}
