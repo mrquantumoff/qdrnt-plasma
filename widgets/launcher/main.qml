@@ -19,8 +19,10 @@ import org.kde.plasma.private.kicker as Kicker
 PlasmoidItem {
     id: launcher
 
-    switchWidth: fullRepresentationItem ? fullRepresentationItem.Layout.minimumWidth : Kirigami.Units.gridUnit * 30
-    switchHeight: fullRepresentationItem ? fullRepresentationItem.Layout.minimumHeight : Kirigami.Units.gridUnit * 25
+    // on the desktop it is never only a button
+    readonly property bool onDesktop: Plasmoid.formFactor === PlasmaCore.Types.Planar
+    switchWidth: onDesktop ? -1 : fullRepresentationItem ? fullRepresentationItem.Layout.minimumWidth : Kirigami.Units.gridUnit * 30
+    switchHeight: onDesktop ? -1 : fullRepresentationItem ? fullRepresentationItem.Layout.minimumHeight : Kirigami.Units.gridUnit * 25
 
     //BEGIN Models
     readonly property Kicker.RootModel rootModel: Kicker.RootModel {
@@ -97,7 +99,7 @@ PlasmoidItem {
 
     Plasmoid.icon: Plasmoid.configuration.icon
 
-    preferredRepresentation: Plasmoid.formFactor === PlasmaCore.Types.Planar ? fullRepresentation : compactRepresentation
+    preferredRepresentation: onDesktop ? fullRepresentation : compactRepresentation
 
     fullRepresentation: FullRepresentation {
         launcher: launcher

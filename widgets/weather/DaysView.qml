@@ -74,6 +74,7 @@ ColumnLayout {
             Item {
                 id: track
 
+                visible: root.width > Kirigami.Units.gridUnit * 14
                 Layout.fillWidth: true
                 Layout.preferredWidth: 4
                 implicitHeight: 5
