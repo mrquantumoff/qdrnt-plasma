@@ -18,13 +18,18 @@ Item {
     signal edited(int value)
     signal accepted
 
-    readonly property int size: Math.max(12, Math.min(height * 0.8, width / 5.2))
+    // a stopwatch can go on for more than 99 hours
+    readonly property int places: Math.max(6, 4 + String(Math.floor(value / 3600)).length)
+    readonly property int size: Math.max(12, Math.min(height * 0.8, width / (1.6 + 0.6 * places)))
 
     implicitWidth: Kirigami.Units.gridUnit * 10
     implicitHeight: Kirigami.Units.gridUnit * 3
 
     Row {
         anchors.centerIn: parent
+        // digits go from left to right in every language
+        LayoutMirroring.enabled: false
+        LayoutMirroring.childrenInherit: true
 
         Repeater {
             model: [3600, 60, 1]
@@ -34,7 +39,7 @@ Item {
 
                 required property int modelData
                 required property int index
-                readonly property int number: Math.floor(root.value / modelData) % (index === 0 ? 100 : 60)
+                readonly property int number: index === 0 ? Math.floor(root.value / 3600) : Math.floor(root.value / modelData) % 60
 
                 PC3.Label {
                     visible: part.index > 0
