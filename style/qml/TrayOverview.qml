@@ -136,8 +136,34 @@ Item {
     Binding {
         target: root.popup.Layout
         property: "minimumHeight"
-        value: Math.max(root.least, root.view.parent.children[0].height + root.implicitHeight + (root.others ? Math.min(4, Math.ceil(rest.count / 2)) * root.grid.layout.cellHeight + Kirigami.Units.largeSpacing : 0) + Kirigami.Units.gridUnit * 4)
+        value: Math.max(root.least, root.view.parent.children[0].height + root.implicitHeight + (root.others ? Math.min(4, Math.ceil(rest.count / 2)) * root.grid.layout.cellHeight + Kirigami.Units.largeSpacing : 0) + Kirigami.Units.gridUnit * 4) + root.nudge
         when: root.ours && root.tiles.length > 0
+    }
+    // This is made while the popup is being shown for the first time. The compositor may answer with
+    // the size from before then, and the window only asks again when the minimum changes
+    property int nudge: 0
+    property int nudges: 0
+    readonly property bool shown: Window.window?.visible ?? false
+    onShownChanged: {
+        nudges = 0;
+        settle.restart();
+    }
+    Connections {
+        target: root.popup
+        function onHeightChanged(): void {
+            settle.restart();
+        }
+    }
+    Timer {
+        id: settle
+        interval: 50
+        onTriggered: {
+            if (root.shown && root.nudges < 3 && root.popup.height + 1 < root.popup.Layout.minimumHeight) {
+                ++root.nudges;
+                root.nudge = 1 - root.nudge;
+                restart();
+            }
+        }
     }
 
     objectName: "qdrntTrayOverview"
