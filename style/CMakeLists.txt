@@ -115,7 +115,7 @@ if( QDRNT_HAVE_QTQUICK )
         endif()
     endforeach()
     target_sources(qdrnt${QT_MAJOR_VERSION} PRIVATE qdrntglazequick.cpp)
-    qt6_add_shaders(qdrnt${QT_MAJOR_VERSION} "qdrnt_shaders" PREFIX "/qdrnt" FILES shaders/glaze.vert shaders/glaze.frag)
+    qt6_add_shaders(qdrnt${QT_MAJOR_VERSION} "qdrnt_shaders" BATCHABLE PREFIX "/qdrnt" FILES shaders/glaze.vert shaders/glaze.frag)
     qt6_add_resources(qdrnt${QT_MAJOR_VERSION} qdrnt_qml PREFIX /qdrnt BASE qml FILES ${qdrnt_QML})
 endif()
 
