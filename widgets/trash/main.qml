@@ -70,6 +70,44 @@ PlasmoidItem {
         adapterVisibleArea: Qt.rect(0, 0, 1000, 1000)
     }
 
+    // The one of the folder view only has Delete when Dolphin shows it next to Move to Trash
+    PlasmaExtras.Menu {
+        id: menu
+
+        function show(item: Item, x: real, y: real): void {
+            folder.updateActions();
+            visualParent = item;
+            open(x, y);
+        }
+
+        PlasmaExtras.MenuItem {
+            action: folder.action("restoreFromTrash")
+        }
+        PlasmaExtras.MenuItem {
+            separator: true
+        }
+        PlasmaExtras.MenuItem {
+            action: folder.action("cut")
+        }
+        PlasmaExtras.MenuItem {
+            action: folder.action("copy")
+        }
+        PlasmaExtras.MenuItem {
+            separator: true
+        }
+        PlasmaExtras.MenuItem {
+            action: folder.action("del")
+        }
+        PlasmaExtras.MenuItem {
+            separator: true
+        }
+        PlasmaExtras.MenuItem {
+            text: i18nc("@action:inmenu", "Properties")
+            icon: "document-properties"
+            onClicked: folder.openPropertiesDialog()
+        }
+    }
+
     Component.onCompleted: Plasmoid.removeInternalAction("configure")
 
     fullRepresentation: PlasmaExtras.Representation {
@@ -153,7 +191,9 @@ PlasmoidItem {
                 onCurrentIndexChanged: chosen()
                 Keys.onReturnPressed: folder.runSelected()
                 Keys.onDeletePressed: folder.deleteSelected()
-                Keys.onMenuPressed: folder.openContextMenu(currentItem, Qt.NoModifier, false)
+                Keys.onMenuPressed: if (currentItem) {
+                    menu.show(currentItem, 0, currentItem.height);
+                }
 
                 delegate: MouseArea {
                     id: item
@@ -173,7 +213,7 @@ PlasmoidItem {
                         grid.currentIndex = index;
                         grid.chosen();
                         if (mouse.button === Qt.RightButton) {
-                            folder.openContextMenu(item, mouse.modifiers);
+                            menu.show(item, mouse.x, mouse.y);
                         }
                     }
                     onDoubleClicked: mouse => {
