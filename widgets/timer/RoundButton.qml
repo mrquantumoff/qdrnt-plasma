@@ -41,7 +41,11 @@ PC3.AbstractButton {
         }
     }
 
+    // a tooltip that is waiting to appear keeps the text from before the click
+    property bool used: false
+    onClicked: used = true
+    onHoveredChanged: used = false
     PC3.ToolTip.text: text
-    PC3.ToolTip.visible: hovered
+    PC3.ToolTip.visible: hovered && !used
     PC3.ToolTip.delay: Kirigami.Units.toolTipDelay
 }
