@@ -101,7 +101,7 @@ if( QDRNT_HAVE_QTQUICK )
     # the springs the KWin effects share with the content motion
     target_include_directories(qdrnt${QT_MAJOR_VERSION} PRIVATE ${CMAKE_SOURCE_DIR}/kwin/common)
     target_sources(qdrnt${QT_MAJOR_VERSION} PRIVATE qdrntfolders.cpp qdrnttaskindicators.cpp)
-    set(qdrnt_QML qml/Body.qml qml/Tabs.qml qml/Calendar.qml qml/Title.qml qml/TaskIndicator.qml qml/Dock.qml qml/DockBadge.qml qml/Spring.qml)
+    set(qdrnt_QML qml/Body.qml qml/Tabs.qml qml/Calendar.qml qml/Title.qml qml/TrayOverview.qml qml/TrayRow.qml qml/Chevron.qml qml/TrayVolume.qml qml/TrayBrightness.qml qml/TaskIndicator.qml qml/Dock.qml qml/DockBadge.qml qml/Spring.qml)
     foreach(file qml/StackMotion.qml qml/ListMotion.qml qml/LiftedCard.qml qml/TrayMotion.qml qml/KickoffMotion.qml)
         if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${file})
             list(APPEND qdrnt_QML ${file})

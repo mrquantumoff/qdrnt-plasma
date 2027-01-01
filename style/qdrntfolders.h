@@ -47,6 +47,8 @@ private:
     QQuickItem *surfaceOf(QQuickItem *item) const;
     bool titles(QQuickItem *item) const;
     void dress(QQuickItem *item, const QString &file, const QString &property);
+    //* tiles and sliders above the grid of the system tray, see qml/TrayOverview.qml
+    void overlook(QQuickItem *container);
     void add(QQuickItem *item, bool tabBar);
     void place(QQuickWindow *window);
     void place(QQuickItem *background, Surface &surface);

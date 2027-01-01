@@ -19,7 +19,9 @@ Item {
 
     readonly property Item column: view.parent
     readonly property Item heading: column.children[0]
-    readonly property Item grid: column.children[1]
+    readonly property Item grid: Array.from(column.children).find(item => item.layout?.itemCount !== undefined) ?? null
+    // see TrayOverview
+    readonly property Item overview: Array.from(column.children).find(item => item.objectName === "qdrntTrayOverview") ?? null
     readonly property Item backButton: heading.children[0]
     readonly property Item title: heading.children[1]
 
@@ -113,7 +115,7 @@ Item {
         }
     }
 
-    readonly property GridView icons: grid.layout ?? null
+    readonly property GridView icons: grid?.layout ?? null
     function lookAtSelection(): void {
         const it = icons?.currentItem;
         selection = it ? Qt.rect(it.x, it.y, it.width, it.height) : null;
@@ -188,6 +190,10 @@ Item {
         Ghost {
             id: oldGrid
             of: root.grid
+        }
+        Ghost {
+            id: oldOverview
+            of: root.overview
         }
         Item {
             id: stage
@@ -295,6 +301,17 @@ Item {
             } else {
                 oldSelection.leave(-root.travel);
                 oldGrid.leave(-root.travel);
+            }
+        }
+    }
+    Connections {
+        target: root.overview
+        enabled: root.shown
+        function onVisibleChanged(): void {
+            if (root.overview.visible) {
+                root.mover.enter(root.overview, Qt.point(-root.travel, 0));
+            } else {
+                oldOverview.leave(-root.travel);
             }
         }
     }

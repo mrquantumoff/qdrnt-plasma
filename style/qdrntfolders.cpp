@@ -25,6 +25,7 @@
 namespace Qdrnt
 {
 static const char adoptedProperty[] = "_qdrnt_folder";
+static const char overviewProperty[] = "_qdrnt_overview";
 
 //* space that a heading may have below its tabs. They end where the body begins, so it goes
 static constexpr qreal Slack = 16;
@@ -111,6 +112,10 @@ void Folders::consider(QQuickItem *item)
         dress(item, QStringLiteral("Title"), QStringLiteral("title"));
         return;
     }
+    if (!qstrncmp(item->metaObject()->className(), "PlasmoidPopupsContainer", 23)) {
+        overlook(item);
+        return;
+    }
     const bool tabBar = item->inherits("QQuickTabBar");
     if (!tabBar && !(item->inherits("QQuickToolBar") && item->property("enabledBorders").isValid())) {
         return;
@@ -158,6 +163,43 @@ void Folders::dress(QQuickItem *item, const QString &file, const QString &proper
             if (item) {
                 // next to it: a Grid would give it a place of its own
                 create(file, item->parentItem(), item, {{property, QVariant::fromValue(item.data())}});
+            }
+        },
+        Qt::QueuedConnection);
+}
+
+void Folders::overlook(QQuickItem *container)
+{
+    if (container->property(adoptedProperty).toBool()) {
+        return;
+    }
+    container->setProperty(adoptedProperty, true);
+    QMetaObject::invokeMethod(
+        this,
+        [this, container = QPointer(container)] {
+            const auto column = container ? container->parentItem() : nullptr;
+            if (!column || !column->inherits("QQuickColumnLayout")) {
+                return;
+            }
+            // the heading, the grid of icons, and the applets
+            QQuickItem *grid = nullptr;
+            const auto children = column->childItems();
+            for (const auto child : children) {
+                const auto view = child->property("layout").value<QQuickItem *>();
+                if (view && view->property("itemCount").isValid()) {
+                    grid = child;
+                }
+            }
+            if (!grid) {
+                return;
+            }
+            const auto overview = qobject_cast<QQuickItem *>(create(QStringLiteral("TrayOverview"),
+                                                                    column,
+                                                                    container,
+                                                                    {{QStringLiteral("view"), QVariant::fromValue(container.data())}, {QStringLiteral("grid"), QVariant::fromValue(grid)}}));
+            if (overview) {
+                overview->stackBefore(grid);
+                container->setProperty(overviewProperty, QVariant::fromValue(overview));
             }
         },
         Qt::QueuedConnection);
@@ -251,11 +293,17 @@ void Folders::place(QQuickItem *background, Surface &surface)
     for (const auto &item : std::as_const(surface.headings)) {
         if (seen(item)) {
             any = true;
-            // the system tray's own grid of icons is no text, and stays frost
+            // the system tray's own grid of icons is no text, and stays frost. What is above it is solid
             const auto owner = item->parentItem();
             const auto applets = owner ? owner->property("plasmoidContainer").value<QQuickItem *>() : nullptr;
             if (applets && !applets->isVisible()) {
-                surface.body->setProperty("shown", false);
+                const auto overview = applets->property(overviewProperty).value<QQuickItem *>();
+                const bool shown = overview && overview->isVisible() && overview->height() > 0;
+                if (shown && item->property("position").toInt() != 1) {
+                    surface.body->setProperty("from", qRound(band(item).bottom));
+                    surface.body->setProperty("to", qRound(band(overview).bottom));
+                }
+                surface.body->setProperty("shown", shown);
                 return;
             }
             headings.append(band(item));
