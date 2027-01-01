@@ -187,9 +187,9 @@ Item {
                 enabled: root.player?.canSeek ?? false
                 from: 0
                 to: Math.max(1, root.length)
-                stepSize: 5000000
+                // Plasma's slider has marks under it when there are 20 steps or fewer
+                stepSize: Math.min(5000000, to / 21)
                 snapMode: PC3.Slider.NoSnap
-                Kirigami.StyleHints.tickMarkStepSize: 0
                 Accessible.name: i18nc("@label:slider", "Position")
                 // once it is let go, and not at every pixel
                 onPressedChanged: if (!pressed) root.applet.seek(value)

@@ -29,13 +29,14 @@ ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
 
         PC3.Label {
+            id: name
             text: root.port || (root.microphone ? i18nc("@label:slider", "Microphone") : i18nc("@label:slider", "Speakers"))
             textFormat: Text.PlainText
             font.weight: Font.DemiBold
         }
         PC3.Label {
             Layout.fillWidth: true
-            text: root.model !== root.port ? root.model : ""
+            text: root.model !== name.text ? root.model : ""
             textFormat: Text.PlainText
             elide: Text.ElideRight
             font: Kirigami.Theme.smallFont
@@ -64,9 +65,9 @@ ColumnLayout {
             Layout.fillWidth: true
             from: 0
             to: root.applet.most
-            stepSize: root.applet.step
+            // Plasma's slider has marks under it when there are 20 steps or fewer
+            stepSize: root.applet.most / root.applet.step > 20 ? root.applet.step : root.applet.step / 2
             snapMode: PC3.Slider.NoSnap
-            Kirigami.StyleHints.tickMarkStepSize: 0
             opacity: root.device?.muted ? 0.5 : 1
             Accessible.name: root.port || root.model
             onMoved: {
