@@ -21,6 +21,7 @@
 #include "qdrntwidgetexplorer.h"
 #include "qdrntwindowmanager.h"
 #if QDRNT_HAVE_QTQUICK
+#include "qdrntfolders.h"
 #include "qdrnttaskindicators.h"
 #if __has_include("qdrntcontentmotion.h")
 #include "qdrntcontentmotion.h"
@@ -622,6 +623,10 @@ void Style::polish(QApplication *application)
     if (!_taskIndicators && QCoreApplication::applicationName() == QLatin1String("plasmashell")) {
         _taskIndicators = new TaskIndicators(this);
         _taskIndicators->setMagnification(StyleConfigData::dockMagnification());
+        // one for the application: what it has found stays found in another style
+        if (!application->findChild<Folders *>(Qt::FindDirectChildrenOnly)) {
+            new Folders(application);
+        }
     }
 #endif
 }
