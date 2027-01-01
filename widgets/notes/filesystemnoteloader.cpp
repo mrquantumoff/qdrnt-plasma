@@ -11,6 +11,8 @@
 
 #include <QDebug>
 #include <QStandardPaths>
+#include <QTextBlock>
+#include <QTextCursor>
 #include <QTextDocument>
 #include <QTextDocumentFragment>
 #include <QUuid>
@@ -130,6 +132,23 @@ QString FileNote::toNoteText(const QString &contents) const
     if (m_markdown) {
         QTextDocument document;
         document.setMarkdown(contents);
+        // Links come in the colour of the scheme, which is too pale on paper in a dark one
+        QList<QPair<int, int>> links;
+        for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
+            for (auto it = block.begin(); !it.atEnd(); ++it) {
+                if (const QTextFragment fragment = it.fragment(); fragment.charFormat().isAnchor()) {
+                    links.append({fragment.position(), fragment.position() + fragment.length()});
+                }
+            }
+        }
+        QTextCharFormat format;
+        format.setForeground(QColor(0x3b, 0x6f, 0xd4));
+        for (const auto &[start, end] : std::as_const(links)) {
+            QTextCursor cursor(&document);
+            cursor.setPosition(start);
+            cursor.setPosition(end, QTextCursor::KeepAnchor);
+            cursor.mergeCharFormat(format);
+        }
         return document.toHtml();
     }
     return m_plainText ? QTextDocumentFragment::fromPlainText(contents).toHtml() : contents;
