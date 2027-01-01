@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(qdrnt-plasma VERSION 1.1)
+project(qdrnt-plasma VERSION 1.3)
 
 # The style, decoration and common/ start as a renamed fork of Breeze 6.8.4
 # (tools/import-breeze.py). Qt 6 only.
@@ -31,7 +31,7 @@ include(KDECompilerSettings NO_POLICY_SCOPE)
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED CONFIG COMPONENTS Widgets Core Svg DBus)
 set(HAVE_QTDBUS ${Qt6DBus_FOUND})
 if(BUILD_WITH_QTQUICK)
-    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Quick)
+    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Quick ShaderTools)
 endif()
 
 find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS

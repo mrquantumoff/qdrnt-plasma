@@ -46,6 +46,8 @@ set(qdrnt_PART_SRCS
     qdrntdolphinmotion.cpp
     qdrntfocusframe.cpp
     qdrntframeshadow.cpp
+    qdrntglaze.cpp
+    qdrntglazewidgets.cpp
     qdrnthelper.cpp
     qdrntmdiwindowshadow.cpp
     qdrntmnemonics.cpp
@@ -101,7 +103,7 @@ if( QDRNT_HAVE_QTQUICK )
     # the springs the KWin effects share with the content motion
     target_include_directories(qdrnt${QT_MAJOR_VERSION} PRIVATE ${CMAKE_SOURCE_DIR}/kwin/common)
     target_sources(qdrnt${QT_MAJOR_VERSION} PRIVATE qdrntapplets.cpp qdrnttaskindicators.cpp)
-    set(qdrnt_QML qml/Calendar.qml qml/Title.qml qml/TrayOverview.qml qml/TrayRow.qml qml/Chevron.qml qml/TrayVolume.qml qml/TrayBrightness.qml qml/TaskIndicator.qml qml/Dock.qml qml/DockBadge.qml qml/Spring.qml)
+    set(qdrnt_QML qml/Calendar.qml qml/Title.qml qml/TrayOverview.qml qml/TrayRow.qml qml/Chevron.qml qml/TrayVolume.qml qml/TrayBrightness.qml qml/TaskIndicator.qml qml/Dock.qml qml/DockBadge.qml qml/DockLight.qml qml/Spring.qml)
     foreach(file qml/StackMotion.qml qml/ListMotion.qml qml/LiftedCard.qml qml/TrayMotion.qml qml/KickoffMotion.qml)
         if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${file})
             list(APPEND qdrnt_QML ${file})
@@ -112,6 +114,9 @@ if( QDRNT_HAVE_QTQUICK )
             target_sources(qdrnt${QT_MAJOR_VERSION} PRIVATE ${file})
         endif()
     endforeach()
+    target_sources(qdrnt${QT_MAJOR_VERSION} PRIVATE qdrntglazequick.cpp)
+    qt6_add_shaders(qdrnt${QT_MAJOR_VERSION} "qdrnt_shaders" BATCHABLE PREFIX "/qdrnt" FILES shaders/glaze.vert shaders/glaze.frag)
+    qt6_add_shaders(qdrnt${QT_MAJOR_VERSION} "qdrnt_dock_shaders" PREFIX "/qdrnt" FILES shaders/docklight.frag)
     qt6_add_resources(qdrnt${QT_MAJOR_VERSION} qdrnt_qml PREFIX /qdrnt BASE qml FILES ${qdrnt_QML})
 endif()
 
@@ -153,4 +158,7 @@ install(FILES qdrnt.kcfg DESTINATION ${KDE_INSTALL_KCFGDIR})
 
 if (QT_MAJOR_VERSION EQUAL "6" AND TARGET "KF6::KCMUtils")
     add_subdirectory(config)
+endif()
+if (BUILD_TESTING)
+    add_subdirectory(autotests)
 endif()

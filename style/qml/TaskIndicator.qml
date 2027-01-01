@@ -222,6 +222,26 @@ Item {
         }
     }
 
+    // --- the light of the pointer on it
+
+    readonly property bool shines: ours && dock.glaze && iconSize > 0 && !cell.model.IsStartup
+    readonly property bool pointed: dock.lit && Math.abs(cell.x + cell.width / 2 - dock.at) <= cell.width / 2
+        && Math.abs(cell.y + cell.height / 2 - Math.max(0, Math.min(dock.list.height, dock.across))) <= cell.height / 2
+
+    DockLight {
+        parent: root.iconBox
+        anchors.centerIn: parent
+        width: root.iconSize
+        height: width
+        visible: root.shines && !root.onStage && shown
+        z: 0.5
+        icon: root.icon
+        dock: root.dock
+        at: dock.glow > 0 ? mapFromItem(null, dock.spot) : Qt.point(0, 0)
+        grain: 1
+        on: root.shines && root.pointed
+    }
+
     // --- the magnified icon, on the dock's stage
 
     // an app that is starting keeps its spinner, which is the panel's
@@ -287,10 +307,21 @@ Item {
         scale: root.magnification / root.dock.zoom
 
         Kirigami.Icon {
+            id: large
             anchors.fill: parent
             roundToIconSize: false
             source: root.icon?.source
             active: root.icon?.active ?? false
+        }
+        DockLight {
+            anchors.fill: parent
+            visible: root.shines && shown
+            icon: large
+            dock: root.dock
+            grain: 1 / parent.scale
+            at: Qt.point((root.dock.stageX + root.dock.spot.x - parent.x - width / 2) * grain + width / 2,
+                         (root.dock.stageY + root.dock.spot.y - parent.y - height) * grain + height)
+            on: root.shines && root.pointed
         }
         DockBadge {
             cell: root.cell

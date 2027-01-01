@@ -16,6 +16,7 @@
 #include "qdrntpropertynames.h"
 #include "qdrntshadowhelper.h"
 #include "qdrntsplitterproxy.h"
+#include "qdrntglaze.h"
 #include "qdrntstyleconfigdata.h"
 #include "qdrnttoolsareamanager.h"
 #include "qdrntwidgetexplorer.h"
@@ -64,6 +65,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScopeGuard>
 #include <QScopedValueRollback>
 #include <QScrollBar>
 #include <QSplitterHandle>
@@ -297,6 +299,7 @@ static constexpr int StatusBubbleInset = 3;
 //______________________________________________________________
 Style::Style()
     : _helper(std::make_shared<Helper>(StyleConfigData::self()->sharedConfig()))
+    , _glaze(GlazeLight::instance())
     , _shadowHelper(std::make_unique<ShadowHelper>(_helper))
     , _animations(std::make_unique<Animations>())
     , _mnemonics(std::make_unique<Mnemonics>())
@@ -623,6 +626,7 @@ void Style::polish(QApplication *application)
     if (!_taskIndicators && QCoreApplication::applicationName() == QLatin1String("plasmashell")) {
         _taskIndicators = new TaskIndicators(this);
         _taskIndicators->setMagnification(StyleConfigData::dockMagnification());
+        _taskIndicators->setGlaze(StyleConfigData::glaze());
         // one for the application: what it has found stays found in another style
         if (!application->findChild<Applets *>(Qt::FindDirectChildrenOnly)) {
             new Applets(application);
@@ -2557,6 +2561,8 @@ void Style::globalConfigurationChanged(int type, int arg)
     // Reload the new values
     loadGlobalAnimationSettings();
 
+    _glaze->setup(StyleConfigData::glaze(), StyleConfigData::animationsEnabled() ? StyleConfigData::animationsDuration() / 100.0 : 0);
+
     // reinitialize engines
     _animations->setupEngines();
 }
@@ -2614,8 +2620,11 @@ void Style::loadConfiguration()
 #if QDRNT_HAVE_QTQUICK
     if (_taskIndicators) {
         _taskIndicators->setMagnification(StyleConfigData::dockMagnification());
+        _taskIndicators->setGlaze(StyleConfigData::glaze());
     }
 #endif
+
+    _glaze->setup(StyleConfigData::glaze(), StyleConfigData::animationsEnabled() ? StyleConfigData::animationsDuration() / 100.0 : 0);
 
     // reinitialize engines
     _animations->setupEngines();
@@ -4945,6 +4954,7 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
             at.moveLeft(std::clamp(at.left(), bounds.left(), bounds.right() - size));
         }
         _helper->renderPill(painter, at, _helper->alphaColor(widget->window()->palette().color(QPalette::WindowText), 0.12));
+        _glaze->paint(painter, option, widget, {at, -1, Glaze::Ink});
         return true;
     }
 
@@ -5002,6 +5012,8 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
     }
 
     _helper->renderButtonFrame(painter, option->rect, option->palette, stateProperties, motion);
+    const bool isFilled = !flat && (defaultButton || stateProperties["create"] || (stateProperties["destructive"] && hovered));
+    glazeButton(painter, option, widget, option->rect, isFilled);
 
     return true;
 }
@@ -5043,6 +5055,7 @@ bool Style::drawPanelButtonToolPrimitive(const QStyleOption *option, QPainter *p
     stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
 
     _helper->renderButtonFrame(painter, baseRect, option->palette, stateProperties, motion);
+    glazeButton(painter, option, widget, baseRect);
     if (painter->hasClipping()) {
         painter->setClipping(false);
     }
@@ -5376,6 +5389,18 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     // qdrnt: see-through, it must not be painted on top of the row's again
     const bool hasAlternateBackground(viewItemOption->features & QStyleOptionViewItem::Alternate && !showsFrost(abstractItemView));
 
+    const auto isTable = qobject_cast<const QTableView *>(viewItemOption->widget);
+    const bool singleItem = viewItemPosition == QStyleOptionViewItem::OnlyOne || viewItemPosition == QStyleOptionViewItem::Invalid;
+    // qdrnt: on top of the backgrounds below
+    const auto glaze = qScopeGuard([&] {
+        if (isTable || !singleItem) {
+            glazeItem(painter, viewItemOption, abstractItemView, rect, isTable ? 0 : _helper->frameRadius(PenWidth::Frame));
+        } else {
+            const QRectF tile = itemTile(option, painter, rect);
+            glazeItem(painter, viewItemOption, abstractItemView, tile, itemRadius(option, tile));
+        }
+    });
+
     // do nothing if no background is to be rendered
     if (!(mouseOver || selected || hasCustomBackground || hasAlternateBackground)) {
         return true;
@@ -5446,12 +5471,10 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
 
     // render
     painter->setBrush(color);
-    const auto isTable = qobject_cast<const QTableView *>(viewItemOption->widget);
 
     // qdrnt: single items (lists, sidebars, icon grids) are pills: rows fully
     // rounded, tall tiles at 12 px. Selection is filled with the accent; hover
     // is a faint accent fill with an accent ring.
-    const bool singleItem = viewItemPosition == QStyleOptionViewItem::OnlyOne || viewItemPosition == QStyleOptionViewItem::Invalid;
     if (!isTable && singleItem && !hasCustomBackground) {
         const QColor accent = palette.color(colorGroup, QPalette::Highlight);
         const QRectF itemRect = itemTile(option, painter, rect);
@@ -5528,6 +5551,19 @@ bool Style::drawIndicatorCheckBoxPrimitive(const QStyleOption *option, QPainter 
                             engine.progress(styleObject, AnimationHover, mouseOver),
                             hasHighlightNeutral(widget, option, mouseOver),
                             sunken);
+    // the mark is off the centre of its rect by half a pixel, and the pointer is on its label too
+    const qreal size = std::min(rect.width(), rect.height()) - 2;
+    const QPointF centre = QRectF(rect).center();
+    const bool isLabelled = qobject_cast<const QCheckBox *>(widget);
+    if (!widget || isLabelled || qobject_cast<const QGroupBox *>(widget)) {
+        _glaze->paint(painter,
+                      option,
+                      widget,
+                      {QRectF(centre.x() - size / 2, centre.y() - size / 2, size, size),
+                       Metrics::CheckBox_Radius,
+                       marked ? Glaze::White : Glaze::AccentEven,
+                       isLabelled ? widget->rect() : rect});
+    }
     return true;
 }
 
@@ -5558,6 +5594,18 @@ bool Style::drawIndicatorRadioButtonPrimitive(const QStyleOption *option, QPaint
                                engine.progress(styleObject, AnimationHover, mouseOver),
                                hasHighlightNeutral(styleObject, option, mouseOver),
                                sunken);
+    const bool isLabelled = qobject_cast<const QRadioButton *>(widget);
+    if (!widget || isLabelled) {
+        const qreal size = std::min(rect.width(), rect.height()) - 2;
+        const QPointF centre = QRectF(rect).center();
+        _glaze->paint(painter,
+                      option,
+                      widget,
+                      {QRectF(centre.x() - size / 2, centre.y() - size / 2, size, size),
+                       -1,
+                       marked ? Glaze::White : Glaze::AccentEven,
+                       isLabelled ? widget->rect() : rect});
+    }
 
     return true;
 }
@@ -5600,6 +5648,7 @@ bool Style::drawIndicatorButtonDropDownPrimitive(const QStyleOption *option, QPa
     stateProperties["isActiveWindow"] = widget ? widget->isActiveWindow() : true;
 
     _helper->renderButtonFrame(painter, baseRect, option->palette, stateProperties, motion);
+    glazeButton(painter, option, widget, baseRect);
 
     QRectF frameRect = _helper->strokedRect(_helper->shadowedRect(baseRect));
 
@@ -6481,6 +6530,7 @@ bool Style::drawMenuBarItemControl(const QStyleOption *option, QPainter *painter
             renderHighlight(passing, 0.1);
         }
     }
+    _glaze->paint(painter, option, widget, {QRectF(rect).adjusted(1, 2, -1, -2), -1, menuItemOption->text.isEmpty() && menuItemOption->icon.isNull() ? Glaze::None : Glaze::Ink, rect});
 
     /*
     check if item as an icon, in which case only the icon should be rendered
@@ -6570,6 +6620,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
             renderHighlight(passing);
         }
     }
+    _glaze->paint(painter, option, widget, {itemRect, -1, menuItemOption->menuItemType == QStyleOptionMenuItem::Separator ? Glaze::None : Glaze::Ink});
 
     // deal with separators
     if (menuItemOption->menuItemType == QStyleOptionMenuItem::Separator) {
@@ -7732,6 +7783,7 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         } else if (enabled && (hovered || down)) {
             _helper->renderPill(painter, segment, _helper->alphaColor(text, down ? 0.1 : 0.05 * std::max<qreal>(animation, 0.0) + (hovered ? 0.03 : 0.0)));
         }
+        _glaze->paint(painter, option, widget, {segment, -1, selected ? Glaze::None : Glaze::Accent, rect});
         return true;
     }
 
@@ -7750,6 +7802,7 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
     } else if (enabled && (hovered || down || animation > 0)) {
         _helper->renderPill(painter, pill, _helper->alphaColor(text, down ? 0.1 : hovered ? 0.08 : 0.08 * animation));
     }
+    _glaze->paint(painter, option, widget, {pill, -1, selected ? Glaze::None : Glaze::Accent, rect});
     return true;
 }
 
@@ -8260,6 +8313,7 @@ bool Style::drawComboBoxComplexControl(const QStyleOptionComplex *option, QPaint
 
             _helper->renderButtonFrame(painter, option->rect, option->palette, stateProperties, motion);
         }
+        _glaze->paint(painter, option, widget, {_helper->shadowedRect(option->rect), -1, editable ? Glaze::None : Glaze::Ink, option->rect});
     }
 
     // arrow
@@ -9219,6 +9273,60 @@ ButtonMotion Style::buttonMotion(const QObject *key, bool hovered, bool down, bo
     engine.updateState(key, AnimationPressed, down);
     engine.updateState(key, AnimationFocus, focused);
     return {engine.progress(key, AnimationHover, hovered), engine.progress(key, AnimationPressed, down), engine.progress(key, AnimationFocus, focused)};
+}
+
+//____________________________________________________________________
+void Style::glazeButton(QPainter *painter, const QStyleOption *option, const QWidget *widget, const QRectF &rect, bool isFilled) const
+{
+    const auto button = qobject_cast<const QAbstractButton *>(widget);
+    const bool isCheckable = button ? button->isCheckable() : option->state & State_On;
+    const auto tone = isFilled ? Glaze::White : isCheckable ? Glaze::Accent : Glaze::Ink;
+    _glaze->paint(painter, option, widget, {_helper->shadowedRect(rect), -1, tone, option->rect});
+}
+
+//____________________________________________________________________
+void Style::glazeItem(QPainter *painter, const QStyleOptionViewItem *option, const QWidget *widget, const QRectF &rect, qreal radius) const
+{
+    const auto view = qobject_cast<const QAbstractItemView *>(widget);
+    const bool isSelected = option->state & State_Selected;
+    if (!view) {
+        // Dolphin's items only come here while they are hovered or selected
+        if (!widget && !qobject_cast<const QGraphicsWidget *>(option->styleObject)) {
+            _glaze->paint(painter, option, nullptr, {rect, radius, isSelected ? Glaze::White : Glaze::Accent});
+        }
+        return;
+    }
+    // some are only there to be read
+    if (!_glaze->isEnabled() || view->selectionMode() == QAbstractItemView::NoSelection || !view->viewport()->testAttribute(Qt::WA_Hover)) {
+        return;
+    }
+    QRectF row = rect;
+    const auto tree = qobject_cast<const QTreeView *>(view);
+    const auto position = option->viewItemPosition;
+    if (tree && view->selectionBehavior() == QAbstractItemView::SelectRows && position != QStyleOptionViewItem::OnlyOne
+        && position != QStyleOptionViewItem::Invalid && option->index.isValid()) {
+        const auto header = tree->header();
+        int first = 0;
+        int last = header->count() - 1;
+        while (first < last && header->isSectionHidden(header->logicalIndex(first))) {
+            ++first;
+        }
+        while (last > first && header->isSectionHidden(header->logicalIndex(last))) {
+            --last;
+        }
+        const auto cell = [&](int column) {
+            return tree->visualRect(option->index.siblingAtColumn(header->logicalIndex(column)));
+        };
+        const QRect whole = cell(first) | cell(last);
+        row.setLeft(whole.left());
+        row.setRight(whole.right() + 1);
+        painter->save();
+        painter->setClipRect(option->rect, Qt::IntersectClip);
+        _glaze->paint(painter, option, widget, {row, radius, isSelected ? Glaze::White : Glaze::Accent});
+        painter->restore();
+        return;
+    }
+    _glaze->paint(painter, option, widget, {row, radius, isSelected ? Glaze::White : Glaze::Accent});
 }
 
 //____________________________________________________________________

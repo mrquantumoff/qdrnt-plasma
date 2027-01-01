@@ -34,6 +34,9 @@ public:
     //* size of the icon under the pointer, in percent; 100 turns magnification off
     void setMagnification(int percent);
 
+    //* whether the pointer lights the icons
+    void setGlaze(bool enabled);
+
     bool eventFilter(QObject *object, QEvent *event) override;
 
 private Q_SLOTS:
@@ -52,6 +55,7 @@ private:
     QHash<QObject *, QObject *> _lists;
     QPointer<QObject> _toolTip;
     qreal _zoom = 1;
+    bool _glaze = false;
     QPointer<QQmlComponent> _indicator;
     QPointer<QQmlComponent> _dock;
 };

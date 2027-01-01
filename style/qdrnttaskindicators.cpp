@@ -9,6 +9,7 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QMouseEvent>
+#include <QPointingDevice>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -64,6 +65,11 @@ void TaskIndicators::point(QObject *panel, const QMouseEvent *event)
         if (over) {
             dock->setProperty("at", at.x());
         }
+        if (event) {
+            dock->setProperty("across", at.y());
+            dock->setProperty("spot", event->position());
+        }
+        dock->setProperty("lit", over && event->pointingDevice()->type() != QInputDevice::DeviceType::TouchScreen);
         dock->setProperty("hovered", over);
     }
 }
@@ -92,6 +98,14 @@ void TaskIndicators::setMagnification(int percent)
         dock->setProperty("zoom", _zoom);
     }
     placeToolTip();
+}
+
+void TaskIndicators::setGlaze(bool enabled)
+{
+    _glaze = enabled;
+    for (auto dock : std::as_const(_lists)) {
+        dock->setProperty("glaze", enabled);
+    }
 }
 
 void TaskIndicators::watch(QQuickWindow *window)
@@ -162,7 +176,8 @@ void TaskIndicators::attach(QQuickItem *frame)
         // one for all cells, which magnify by their distance to it
         const auto dock = _dock->createWithInitialProperties({{QStringLiteral("list"), QVariant::fromValue(list)},
                                                               {QStringLiteral("panel"), QVariant::fromValue<QObject *>(frame->window())},
-                                                              {QStringLiteral("zoom"), _zoom}},
+                                                              {QStringLiteral("zoom"), _zoom},
+                                                              {QStringLiteral("glaze"), _glaze}},
                                                              qmlContext(list));
         if (!dock) {
             qCWarning(QDRNT) << "no dock:" << _dock->errorString();

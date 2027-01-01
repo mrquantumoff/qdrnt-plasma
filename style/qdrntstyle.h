@@ -40,6 +40,7 @@ class FrameShadowFactory;
 class ContentMotion;
 class Origin;
 class TaskIndicators;
+class GlazeLight;
 class Helper;
 class MdiWindowShadowFactory;
 class Mnemonics;
@@ -547,6 +548,12 @@ private:
     //* qdrnt: tell the engine a control's state, and get where its springs are
     ButtonMotion buttonMotion(const QObject *key, bool hovered, bool down, bool focused) const;
 
+    //* qdrnt: what the pointer does to a button, whose frame renderButtonFrame() has just drawn in `rect`
+    void glazeButton(QPainter *painter, const QStyleOption *option, const QWidget *widget, const QRectF &rect, bool isFilled = false) const;
+
+    //* qdrnt: and to an item of a view. All cells of a row are lit together
+    void glazeItem(QPainter *painter, const QStyleOptionViewItem *option, const QWidget *view, const QRectF &rect, qreal radius) const;
+
     //* qdrnt: a pressed button gives a little; scales the painter around it
     void applyPress(QPainter *painter, const QStyleOption *option, const QWidget *widget) const;
 
@@ -569,6 +576,9 @@ private:
     QPointer<FocusFrame> _focusFrame;
 
     std::shared_ptr<Helper> _helper;
+
+    //* the light of the pointer
+    std::shared_ptr<GlazeLight> _glaze;
 
     std::unique_ptr<ShadowHelper> _shadowHelper;
     std::unique_ptr<Animations> _animations;
