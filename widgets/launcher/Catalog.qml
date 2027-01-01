@@ -29,6 +29,9 @@ QtObject {
     property var favorites: []
     property var recentFiles: []
 
+    // the categories whose changes are followed
+    property var watched: []
+
     readonly property int largestTab: {
         let result = 0
         for (const id in apps) {
@@ -59,6 +62,7 @@ QtObject {
         const names = {}
         const lists = {}
         const loose = []
+        const categories = []
         let favoritesTitle = ""
 
         for (let row = 0; row < rootModel.count; ++row) {
@@ -86,11 +90,16 @@ QtObject {
                 }
             }
             // The categories are made anew when the menu changes, this is for changes of the applications in them
-            category.dataChanged.connect(root.scheduleUpdateApps)
+            if (!watched.includes(category)) {
+                category.dataChanged.connect(root.scheduleUpdateApps)
+            }
+            categories.push(category)
         }
         if (loose.length > 0) {
             lists.system = [...(lists.system ?? []), loose]
         }
+
+        watched = categories
 
         const newApps = {}
         const newTabs = [{ id: "favorites", title: favoritesTitle }]
