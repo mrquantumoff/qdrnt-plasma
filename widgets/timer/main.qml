@@ -87,14 +87,17 @@ PlasmoidItem {
         tick();
     }
 
+    // the stopwatch may be the one that is shown, and it goes on
     function finish(): void {
-        reset();
+        config.endsAt = 0;
+        config.left = -1;
         if (config.showNotification) {
             notification.sendEvent();
         }
         if (config.runCommand) {
             Private.Command.run(config.command);
         }
+        tick();
     }
 
     // wakes up when the next second begins
