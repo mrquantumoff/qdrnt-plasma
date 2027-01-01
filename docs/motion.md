@@ -111,6 +111,9 @@ the distance over the reach, to a part that is left everywhere:
   one lies in another, only the inner one is lit.
 - Light comes in 150 ms and goes in 200 ms. When the pointer comes into the window or leaves
   it, all of it takes 160 ms.
+- The dock's icons are lit in white on their own outline, 1.6 px wide and up to 85 %, and on
+  the rest of them, up to 20 %. Both fall over the size of the icon, to 30 % and 25 %. An icon
+  next to the pointer has up to 80 % of that rim and 30 % of the fill.
 - Disabled things, text fields, the current tab and lists that are only read stay dark.
   A finger leaves no light, not even where the last touch was.
 - Tokamak's fills are half as strong again; here they are on top of the fill that a control

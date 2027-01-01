@@ -625,6 +625,7 @@ void Style::polish(QApplication *application)
     if (!_taskIndicators && QCoreApplication::applicationName() == QLatin1String("plasmashell")) {
         _taskIndicators = new TaskIndicators(this);
         _taskIndicators->setMagnification(StyleConfigData::dockMagnification());
+        _taskIndicators->setGlaze(StyleConfigData::glaze());
     }
 #endif
 }
@@ -2614,6 +2615,7 @@ void Style::loadConfiguration()
 #if QDRNT_HAVE_QTQUICK
     if (_taskIndicators) {
         _taskIndicators->setMagnification(StyleConfigData::dockMagnification());
+        _taskIndicators->setGlaze(StyleConfigData::glaze());
     }
 #endif
 

@@ -196,8 +196,9 @@ lists begin to glow with their whole outline when the pointer comes close. What 
 is lit, brightest where the pointer is. What does something when it is clicked is lit in
 the colour of the text, what can be selected or switched on in the accent colour. Text
 fields, the current tab and everything that is disabled stay as they are, and touch leaves
-no light. This is in Qt and KDE apps and in Plasma's popups. It can be switched off in
-System Settings → Application Style → configure *Qdrnt* → *General*.
+no light. This is in Qt and KDE apps and in Plasma's popups, and the icons of the dock are
+lit on their own outline. It can be switched off in System Settings → Application Style →
+configure *Qdrnt* → *General*.
 
 [docs/motion.md](docs/motion.md) has all times and curves. The animation speed in
 System Settings scales all of it, and *Instant* turns it off. Veil, the motion of

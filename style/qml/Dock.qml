@@ -20,6 +20,21 @@ QtObject {
     property bool hovered: false
     // where the pointer is in the list, or last was: it counts on the way back too
     property real at: 0
+    // the same across the list, and in the panel's window
+    property real across: 0
+    property point spot
+
+    // the pointer lights the icons, see DockLight.qml. Set from the style's settings
+    property bool glaze: false
+    // not for a finger, which leaves no pointer behind
+    property bool lit: false
+    property real glow: glaze && lit ? 1 : 0
+    Behavior on glow {
+        NumberAnimation {
+            duration: Kirigami.Units.longDuration * (root.lit ? 0.8 : 1)
+            easing.type: Easing.InOutQuad
+        }
+    }
 
     // the size of the icon under the pointer, 1 for no magnification. Set from the
     // style's settings
