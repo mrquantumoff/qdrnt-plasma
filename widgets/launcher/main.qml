@@ -129,7 +129,6 @@ PlasmoidItem {
     }
 
     Component.onCompleted: {
-        Plasmoid.activationTogglesExpanded = true
         // Kirigami fetches this over D-Bus: ask now so it is known when the launcher first opens
         Kirigami.InputMethod.willShowOnActive
         rootModel.refresh()

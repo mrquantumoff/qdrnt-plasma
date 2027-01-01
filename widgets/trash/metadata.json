@@ -1,0 +1,22 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "File System",
+        "Description": "The files in the trash, on the desktop",
+        "EnabledByDefault": true,
+        "Icon": "user-trash",
+        "License": "GPL-2.0+",
+        "Name": "Trash Folder",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.trash"
+    ],
+    "Keywords": "deleted;files;restore;"
+}

@@ -1,0 +1,22 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "Windows and Tasks",
+        "Description": "Shows all windows and virtual desktops",
+        "EnabledByDefault": true,
+        "Icon": "virtual-desktops",
+        "License": "GPL-2.0+",
+        "Name": "Overview",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.windowmanagement"
+    ],
+    "Keywords": "windows;desktops;"
+}

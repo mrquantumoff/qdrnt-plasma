@@ -1,0 +1,20 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "System Information",
+        "Description": "Shows whether Num Lock is active",
+        "EnabledByDefault": false,
+        "Icon": "input-num-on",
+        "License": "GPL-2.0+",
+        "Name": "Num Lock Status",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationAreaCategory": "Hardware",
+    "Keywords": "NumLock;keyboard;"
+}
