@@ -34,12 +34,15 @@ public:
     //* in the control
     void setShape(const GlazeShape &shape, const GlazeLook &look);
 
+    //* what the control's colours come from, if it is not the application's palette
+    QPointer<QObject> theme;
+
 protected:
     QSGNode *updatePaintNode(QSGNode *node, UpdatePaintNodeData *) override;
 
 private:
     GlazeLook _look;
-    qreal _radius = 0;
+    std::array<float, 4> _corners = {};
 };
 
 //* the lights in one window of Qt Quick
@@ -61,8 +64,11 @@ private:
         bool contains;
     };
 
-    //* looks only at what is close to the pointer. `reachable` is false where something cuts the item off
-    void find(QQuickItem *item, const QPointF &at, bool reachable, std::vector<Found> &found) const;
+    //* looks only at what is close to the pointer
+    /**
+    `reachable` is false where something cuts the item off, `solid` where what it is in is see-through
+    */
+    void find(QQuickItem *item, const QPointF &at, bool reachable, bool solid, std::vector<Found> &found) const;
     void findInWindow(const QPointF &at, std::vector<Found> &found) const;
 
     QQuickWindow *_window;
@@ -84,7 +90,9 @@ public:
 
     //* whether the item is a control that is lit, and where
     GlazeShape shapeOf(QQuickItem *item);
-    GlazeLook lookOf(QQuickItem *item, Glaze tone) const;
+
+    //* whether what is below the item can't be seen or clicked there
+    bool covers(const QQuickItem *item, bool solid);
 
     bool eventFilter(QObject *object, QEvent *event) override;
 
@@ -98,6 +106,8 @@ private:
         Menu,
         Tab,
         Overlay,
+        Flickable,
+        Surface,
     };
     friend class QuickScene;
 

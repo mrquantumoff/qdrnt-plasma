@@ -17,14 +17,18 @@ layout(std140, binding = 0) uniform buf {
     // how much there is of the rim and the fill far from the pointer, and where that begins
     vec2 far;
     vec2 reach;
-    float radius;
+    // radii, from the top left one on, clockwise
+    vec4 corners;
     // the size of one on the screen
     float pixel;
 };
 
 void main()
 {
-    vec2 q = abs(position - 0.5 * size) - 0.5 * size + radius;
+    vec2 side = position - 0.5 * size;
+    vec2 ends = side.x < 0.0 ? corners.xw : corners.yz;
+    float radius = side.y < 0.0 ? ends.x : ends.y;
+    vec2 q = abs(side) - 0.5 * size + radius;
     float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
     float inside = clamp(0.5 - edge / pixel, 0.0, 1.0);
     float line = inside * clamp(1.5 + (edge + 1.0 - pixel) / pixel, 0.0, 1.0);

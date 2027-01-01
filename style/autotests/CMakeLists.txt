@@ -5,6 +5,7 @@ enable_testing()
 set(plugins ${CMAKE_CURRENT_BINARY_DIR}/plugins)
 foreach(test glazetest quickglazetest)
     add_executable(${test} ${test}.cpp)
+    target_include_directories(${test} PRIVATE ${CMAKE_SOURCE_DIR}/style)
     target_link_libraries(${test} Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Test)
     add_dependencies(${test} qdrnt6)
     add_custom_command(TARGET ${test} POST_BUILD
@@ -14,3 +15,7 @@ foreach(test glazetest quickglazetest)
     set_tests_properties(${test} PROPERTIES ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORMTHEME=;QT_PLUGIN_PATH=${plugins};XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/config-${test}")
 endforeach()
+
+add_test(NAME quickglazetest-software COMMAND quickglazetest paintsNoControlAgain)
+get_test_property(quickglazetest ENVIRONMENT environment)
+set_tests_properties(quickglazetest-software PROPERTIES ENVIRONMENT "${environment};QT_QUICK_BACKEND=software")

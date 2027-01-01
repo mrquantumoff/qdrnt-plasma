@@ -13,8 +13,10 @@
 #include <QSGGeometryNode>
 #include <QSGMaterial>
 #include <QSGRendererInterface>
+#include <QVarLengthArray>
 
 #include <private/qquickitem_p.h>
+#include <private/qquickwindow_p.h>
 
 #include <algorithm>
 #include <cmath>
@@ -45,7 +47,7 @@ struct Light {
     float at[2];
     float far[2];
     float reach[2];
-    float radius;
+    float corners[4];
     float pixel;
 };
 
@@ -124,9 +126,13 @@ void GlazeItem::setShape(const GlazeShape &shape, const GlazeLook &look)
     setPosition(shape.rect.topLeft());
     setSize(shape.rect.size());
     const qreal most = std::min(width(), height()) / 2;
-    const qreal radius = shape.radius < 0 ? most : std::min(shape.radius, most);
-    if (radius != _radius || look.rim != _look.rim || look.rimFar != _look.rimFar) {
-        _radius = radius;
+    auto corners = shape.corners;
+    for (float &corner : corners) {
+        const qreal radius = corner < 0 ? shape.radius : corner;
+        corner = radius < 0 ? most : std::min(radius, most);
+    }
+    if (corners != _corners || look.rim != _look.rim || look.rimFar != _look.rimFar) {
+        _corners = corners;
         _look = look;
         update();
     }
@@ -134,8 +140,7 @@ void GlazeItem::setShape(const GlazeShape &shape, const GlazeLook &look)
 
 QSGNode *GlazeItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
 {
-    // Qt's software renderer has no shaders
-    if (glow.rim <= 0 || width() <= 0 || height() <= 0 || window()->rendererInterface()->graphicsApi() == QSGRendererInterface::Software) {
+    if (glow.rim <= 0 || width() <= 0 || height() <= 0) {
         delete node;
         return nullptr;
     }
@@ -160,7 +165,7 @@ QSGNode *GlazeItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
     values.far[1] = _look.fillFar;
     values.reach[0] = GlazeRim;
     values.reach[1] = GlazeFill;
-    values.radius = _radius;
+    std::copy(_corners.begin(), _corners.end(), values.corners);
     values.pixel = 1 / window()->effectiveDevicePixelRatio();
     light->markDirty(QSGNode::DirtyMaterial);
     return light;
@@ -181,24 +186,48 @@ QuickScene::~QuickScene()
     }
 }
 
+//* private parts of Qt are only what this was built with in that very version
+static bool knowsQt()
+{
+    static const bool known = qstrcmp(qVersion(), QT_VERSION_STR) == 0;
+    return known;
+}
+
+//* whether the window is drawn again for nothing but the light
+static bool isOnlyLight(QQuickWindow *window)
+{
+    if (!knowsQt()) {
+        return false;
+    }
+    const auto d = QQuickWindowPrivate::get(window);
+    if (!d->itemsToPolish.isEmpty()) {
+        return false;
+    }
+    for (auto item = d->dirtyItemList; item; item = QQuickItemPrivate::get(item)->nextDirtyItem) {
+        if (!qobject_cast<GlazeItem *>(item)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 //* where a point of an item is in one of its children
 static QPointF mapToChild(const QQuickItem *child, const QPointF &at)
 {
-    // what moves an item besides its position is private, so this needs the very Qt it was built with
-    static const bool known = qstrcmp(qVersion(), QT_VERSION_STR) == 0;
-    const bool simple = child->scale() == 1 && child->rotation() == 0 && known && QQuickItemPrivate::get(child)->transforms.isEmpty();
+    const bool simple = child->scale() == 1 && child->rotation() == 0 && knowsQt() && QQuickItemPrivate::get(child)->transforms.isEmpty();
     return simple ? at - child->position() : child->mapFromItem(child->parentItem(), at);
 }
 
-void QuickScene::find(QQuickItem *item, const QPointF &at, bool reachable, std::vector<Found> &found) const
+void QuickScene::find(QQuickItem *item, const QPointF &at, bool reachable, bool solid, std::vector<Found> &found) const
 {
-    const QRectF rect(0, 0, item->width(), item->height());
-    // one without a size is there for what it contains
-    if (!rect.isEmpty() && distanceTo(rect, at) >= GlazeNear) {
-        return;
-    }
     if (item->clip()) {
         reachable &= item->clipRect().contains(at);
+    }
+    solid &= item->opacity() >= 1;
+    if (reachable && !found.empty() && item->contains(at) && _glaze->covers(item, solid)) {
+        for (Found &below : found) {
+            below.contains &= below.control->isAncestorOf(item);
+        }
     }
     if (item->isEnabled()) {
         if (const GlazeShape shape = _glaze->shapeOf(item); shape.tone != Glaze::None && !shape.rect.isEmpty()) {
@@ -206,18 +235,33 @@ void QuickScene::find(QQuickItem *item, const QPointF &at, bool reachable, std::
         }
     }
 
-    auto children = item->childItems();
-    children.removeIf([](const QQuickItem *child) {
-        return !child->isVisible() || child->opacity() <= 0;
-    });
-    const auto lower = [](const QQuickItem *a, const QQuickItem *b) {
-        return a->z() < b->z();
+    struct Child {
+        QQuickItem *item;
+        QPointF at;
+    };
+    QVarLengthArray<Child, 16> children;
+    // what scrolls can lie beside the item that moves it, like rows from right to left or from the bottom up
+    const bool scrolls = _glaze->kindOf(item) == QuickGlaze::Kind::Flickable;
+    const auto all = item->childItems();
+    for (const auto child : all) {
+        if (!child->isVisible() || child->opacity() <= 0) {
+            continue;
+        }
+        const QPointF there = mapToChild(child, at);
+        const QRectF rect(0, 0, child->width(), child->height());
+        // one without a size is there for what it contains
+        if (scrolls || rect.isEmpty() || distanceTo(rect, there) < GlazeNear) {
+            children.append({child, there});
+        }
+    }
+    const auto lower = [](const Child &a, const Child &b) {
+        return a.item->z() < b.item->z();
     };
     if (!std::is_sorted(children.begin(), children.end(), lower)) {
         std::stable_sort(children.begin(), children.end(), lower);
     }
-    for (const auto child : std::as_const(children)) {
-        find(child, mapToChild(child, at), reachable, found);
+    for (const auto &child : std::as_const(children)) {
+        find(child.item, child.at, reachable, solid, found);
     }
 }
 
@@ -242,7 +286,7 @@ void QuickScene::findInWindow(const QPointF &at, std::vector<Found> &found) cons
             }
         }
         if (popup) {
-            find(popup, mapToChild(popup, at), true, found);
+            find(popup, mapToChild(popup, at), true, true, found);
         }
         if (popup || modal) {
             return;
@@ -250,9 +294,30 @@ void QuickScene::findInWindow(const QPointF &at, std::vector<Found> &found) cons
     }
     for (const auto layer : layers) {
         if (layer->isVisible() && _glaze->kindOf(layer) != QuickGlaze::Kind::Overlay) {
-            find(layer, mapToChild(layer, at), true, found);
+            find(layer, mapToChild(layer, at), true, true, found);
         }
     }
+}
+
+//* Kirigami's and Plasma's colours, which need not be the application's, hang on the items that set them
+static QObject *themeOf(const QQuickItem *item)
+{
+    for (auto at = item; at; at = at->parentItem()) {
+        for (const auto child : at->children()) {
+            if (!child->isQuickItemType() && child->inherits("Kirigami::Platform::PlatformTheme")) {
+                return child;
+            }
+        }
+    }
+    return nullptr;
+}
+
+static GlazeLook lookOf(const QObject *theme, Glaze tone)
+{
+    if (theme) {
+        return {tone, theme->property("textColor").value<QColor>(), theme->property("highlightColor").value<QColor>()};
+    }
+    return {tone, QGuiApplication::palette()};
 }
 
 bool QuickScene::update(const GlazePointer &pointer, qreal ms)
@@ -294,12 +359,30 @@ bool QuickScene::update(const GlazePointer &pointer, qreal ms)
         if (known == before.end() && distance >= GlazeNear && &one != top) {
             continue;
         }
-        const auto item = known == before.end() ? new GlazeItem(one.control) : known->data();
+        const auto place = &one == top ? Glow::On : one.contains && pointer.inside ? Glow::OnInner : Glow::Outside;
+        GlazeItem *item = nullptr;
+        if (known != before.end()) {
+            item = known->data();
+        } else {
+            // an item that is made and gone again would cause another frame each time
+            Glow glow(place);
+            fading |= glow.advance(pointer, one.at, distance, place, ms);
+            if (glow.isDark()) {
+                continue;
+            }
+            item = new GlazeItem(one.control);
+            item->theme = themeOf(one.control);
+            item->glow = glow;
+        }
         const bool isMark = one.shape.hit != one.shape.rect;
         // a background is behind the contents, a mark beside them
         item->setZ(isMark ? 0.5 : -0.5);
-        item->setShape(one.shape, _glaze->lookOf(one.control, one.shape.tone));
-        advance(item, one.at, distance, &one == top ? Glow::On : one.contains && pointer.inside ? Glow::OnInner : Glow::Outside);
+        item->setShape(one.shape, lookOf(item->theme, one.shape.tone));
+        if (known != before.end()) {
+            advance(item, one.at, distance, place);
+        } else {
+            _lit.emplace_back(item);
+        }
     }
     // the pointer is far away from the others by now, or they are not to be lit anymore
     for (const auto &item : before) {
@@ -331,7 +414,6 @@ void QuickGlaze::setEnabled(bool enabled)
             delete scene;
         }
         _scenes.clear();
-        _painted.clear();
         return;
     }
     // the effects of the compositor are not an application's windows
@@ -366,6 +448,10 @@ bool QuickGlaze::eventFilter(QObject *object, QEvent *event)
 
 void QuickGlaze::watch(QQuickWindow *window)
 {
+    // Qt's software renderer has no shaders
+    if (window->rendererInterface()->graphicsApi() == QSGRendererInterface::Software) {
+        return;
+    }
     auto &scene = _scenes[window];
     if (scene) {
         return;
@@ -375,6 +461,12 @@ void QuickGlaze::watch(QQuickWindow *window)
         _scenes.remove(window);
     });
     _light->watch(window, scene);
+    // what is below the pointer can scroll, be disabled or covered without it moving, but not without a frame
+    connect(window, &QQuickWindow::afterAnimating, scene, [this, window] {
+        if (!isOnlyLight(window)) {
+            _light->invalidate(window);
+        }
+    });
 }
 
 void QuickGlaze::painted(QObject *item, const GlazeShape &shape, const QPalette &)
@@ -415,17 +507,50 @@ QuickGlaze::Kind QuickGlaze::kindOf(const QQuickItem *item)
             kind = Kind::Combo;
         } else if (name == "QQuickOverlay") {
             kind = Kind::Overlay;
+        } else if (name == "QQuickFlickable") {
+            kind = Kind::Flickable;
+        } else if (name == "QQuickRectangle" || name == "ShadowedRectangle") {
+            kind = Kind::Surface;
         }
     }
     _kinds.insert(meta, kind);
     return kind;
 }
 
+bool QuickGlaze::covers(const QQuickItem *item, bool solid)
+{
+    if (item->isEnabled() && item->acceptedMouseButtons().testFlag(Qt::LeftButton)) {
+        return true;
+    }
+    return solid && kindOf(item) == Kind::Surface && item->property("color").value<QColor>().alpha() == 255;
+}
+
+//* whether there is anything to see of the background of a control, now or when it is hovered
+static bool isDrawn(const QQuickItem *part, int depth = 4)
+{
+    if (!part->isVisible() || qobject_cast<const GlazeItem *>(part)) {
+        return false;
+    }
+    if (part->flags() & QQuickItem::ItemHasContents) {
+        return true;
+    }
+    const auto children = part->childItems();
+    return depth > 0 && std::any_of(children.begin(), children.end(), [depth](const QQuickItem *child) {
+        return isDrawn(child, depth - 1);
+    });
+}
+
 GlazeShape QuickGlaze::shapeOf(QQuickItem *item)
 {
     const Kind kind = kindOf(item);
-    if (kind == Kind::Other || kind == Kind::Overlay) {
+    switch (kind) {
+    case Kind::Other:
+    case Kind::Overlay:
+    case Kind::Flickable:
+    case Kind::Surface:
         return {};
+    default:
+        break;
     }
     const auto is = [item](const char *name) {
         return item->property(name).toBool();
@@ -470,6 +595,11 @@ GlazeShape QuickGlaze::shapeOf(QQuickItem *item)
         return shape;
     }
 
+    // Plasma hides the background of what lies on the highlight of a list
+    if (!isDrawn(part) && !part->inherits("KSvg::FrameSvgItem")) {
+        return {};
+    }
+
     // what the style has painted knows its shape best. It can be inside of an item that only holds it
     const auto known = [&](QQuickItem *painted) {
         const auto it = _painted.constFind(painted);
@@ -502,6 +632,17 @@ GlazeShape QuickGlaze::shapeOf(QQuickItem *item)
         }
         shape.rect = item->mapRectFromItem(shaped, QRectF(0, 0, shaped->width(), shaped->height()));
         shape.radius = radius.canConvert<qreal>() ? radius.toReal() : PlasmaRadius;
+        if (radius.isValid()) {
+            // Kirigami has them in a group
+            const auto group = shaped->property("corners").value<QObject *>();
+            const QObject *from = group ? group : shaped;
+            constexpr const char *names[] = {"topLeftRadius", "topRightRadius", "bottomRightRadius", "bottomLeftRadius"};
+            for (int i = 0; i < 4; ++i) {
+                bool ok = false;
+                const float corner = from->property(names[i]).toFloat(&ok);
+                shape.corners[i] = ok ? corner : -1;
+            }
+        }
         if (!radius.isValid() && kind == Kind::Tab) {
             shape.rect.adjust(0, PlasmaTabMargin, 0, -PlasmaTabMargin);
             shape.radius = PlasmaTabRadius;
@@ -510,18 +651,5 @@ GlazeShape QuickGlaze::shapeOf(QQuickItem *item)
     // the pointer is on the label of a mark too
     shape.hit = kind == Kind::Mark ? QRectF(0, 0, item->width(), item->height()) : shape.rect;
     return shape;
-}
-
-GlazeLook QuickGlaze::lookOf(QQuickItem *item, Glaze tone) const
-{
-    // Kirigami's and Plasma's colours, which need not be the application's, hang on the items that set them
-    for (auto at = item; at; at = at->parentItem()) {
-        for (const auto child : at->children()) {
-            if (child->inherits("Kirigami::Platform::PlatformTheme")) {
-                return {tone, child->property("textColor").value<QColor>(), child->property("highlightColor").value<QColor>()};
-            }
-        }
-    }
-    return {tone, QGuiApplication::palette()};
 }
 }

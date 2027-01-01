@@ -17,6 +17,8 @@
 
 #include <ctime>
 
+#include "qdrntglazequick.h"
+
 //* counts what the controls have the style paint
 class CountingStyle : public QProxyStyle
 {
@@ -73,7 +75,7 @@ private:
     std::unique_ptr<QQuickWindow> load(const QByteArray &contents)
     {
         QQmlComponent component(&_engine);
-        component.setData("import QtQuick\nimport QtQuick.Controls\nApplicationWindow { width: 600; height: 400; visible: true\n" + contents + "}", QUrl());
+        component.setData("import QtQuick\nimport QtQuick.Controls\nimport QtQuick.Templates as T\nApplicationWindow { width: 600; height: 400; visible: true\n" + contents + "}", QUrl());
         auto window = qobject_cast<QQuickWindow *>(component.create());
         if (!window) {
             qWarning() << component.errors();
@@ -100,6 +102,33 @@ private:
     static bool isLit(QQuickWindow *window, const char *name)
     {
         return light(window->findChild<QQuickItem *>(QLatin1String(name)));
+    }
+
+    //* also finds what a view has made
+    static QQuickItem *control(QQuickItem *item, const char *name)
+    {
+        if (item->objectName() == QLatin1String(name)) {
+            return item;
+        }
+        const auto children = item->childItems();
+        for (const auto child : children) {
+            if (const auto found = control(child, name)) {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
+    static QQuickItem *control(QQuickWindow *window, const char *name)
+    {
+        return control(window->contentItem(), name);
+    }
+
+    static qreal rim(QQuickWindow *window, const char *name)
+    {
+        const auto item = control(window, name);
+        const auto lit = item ? static_cast<Qdrnt::GlazeItem *>(light(item)) : nullptr;
+        return lit ? lit->glow.rim : 0;
     }
 
 private Q_SLOTS:
@@ -177,8 +206,174 @@ private Q_SLOTS:
         QVERIFY(isLit(window.get(), "button"));
     }
 
+    void followsWhatIsBelowTheRestingPointer()
+    {
+        const auto window = load(R"(
+            ListView { objectName: "list"; width: 300; height: 200; clip: true; model: 40; cacheBuffer: 0
+                delegate: ItemDelegate { objectName: "row" + index; width: 300; height: 40; text: index } }
+            TabBar { x: 320; width: 240; TabButton { text: "A" } TabButton { objectName: "tab"; text: "B" } }
+            Button { objectName: "once"; x: 320; y: 80; width: 100; text: "Once"; onClicked: enabled = false }
+            Button { objectName: "opens"; x: 320; y: 200; width: 100; text: "Opens"; onClicked: dialog.open() }
+            CheckBox { objectName: "check"; x: 320; y: 300; text: "Check" }
+            Dialog { id: dialog; modal: true; x: 0; y: 250; width: 200; height: 100 }
+        )");
+        QVERIFY(window);
+        const auto list = window->findChild<QQuickItem *>(QStringLiteral("list"));
+        const auto center = [&](const char *name) {
+            const auto item = control(window.get(), name);
+            return item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        };
+        QTest::mouseMove(window.get(), {100, 100});
+        QTest::qWait(400);
+        QCOMPARE(rim(window.get(), "row2"), 1);
+        list->setProperty("contentY", 80);
+        QTest::qWait(500);
+        QCOMPARE(rim(window.get(), "row4"), 1);
+        QVERIFY(rim(window.get(), "row2") < 0.6);
+
+        for (const char *name : {"tab", "once", "opens"}) {
+            QTest::mouseMove(window.get(), center(name));
+            QTest::qWait(400);
+            QCOMPARE(rim(window.get(), name), 1);
+            QTest::mouseClick(window.get(), Qt::LeftButton, {}, center(name));
+            QTest::qWait(700);
+            QVERIFY2(!isLit(window.get(), name), name);
+        }
+    }
+
+    void listsInOtherDirections()
+    {
+        const auto window = load(R"(
+            TabBar { width: 560; LayoutMirroring.enabled: true; LayoutMirroring.childrenInherit: true
+                TabButton { text: "A" } TabButton { objectName: "tab"; text: "B" } TabButton { text: "C" } TabButton { text: "D" } }
+            ListView { y: 100; width: 500; height: 40; orientation: ListView.Horizontal; layoutDirection: Qt.RightToLeft; model: 4
+                delegate: Button { objectName: "right" + index; width: 100; height: 40; text: index } }
+            ListView { y: 180; width: 200; height: 200; verticalLayoutDirection: ListView.BottomToTop; model: 4
+                delegate: Button { objectName: "up" + index; width: 200; height: 40; text: index } }
+        )");
+        QVERIFY(window);
+        for (const char *name : {"tab", "right3", "up3"}) {
+            const auto item = control(window.get(), name);
+            QVERIFY(item);
+            QTest::mouseMove(window.get(), item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+            QTest::qWait(400);
+            QCOMPARE(rim(window.get(), name), 1);
+        }
+    }
+
+    void backgrounds()
+    {
+        const auto window = load(R"(
+            ItemDelegate { objectName: "none"; width: 100; height: 40; background: Item {} }
+            Button { objectName: "hidden"; x: 120; width: 100; height: 40; text: "B"; Component.onCompleted: background.visible = false }
+            ItemDelegate { objectName: "corners"; y: 60; width: 100; height: 40
+                background: Rectangle { radius: 3; topLeftRadius: 9 } }
+            ItemDelegate { objectName: "nested"; x: 120; y: 60; width: 100; height: 40
+                background: Item { Item { anchors.fill: parent; Rectangle { anchors.fill: parent } } } }
+        )");
+        QVERIFY(window);
+        QTest::mouseMove(window.get(), {110, 50});
+        QTest::qWait(400);
+        QVERIFY(!isLit(window.get(), "none"));
+        QVERIFY(!isLit(window.get(), "hidden"));
+        QVERIFY(isLit(window.get(), "corners"));
+        QVERIFY(isLit(window.get(), "nested"));
+    }
+
+    void whatIsCovered()
+    {
+        const auto window = load(R"(
+            Button { objectName: "solid"; width: 100; height: 40; text: "B" }
+            Rectangle { width: 50; height: 40 }
+            Button { objectName: "clicks"; x: 200; width: 100; height: 40; text: "B" }
+            MouseArea { x: 200; width: 50; height: 40 }
+            Button { objectName: "open"; y: 100; width: 100; height: 40; text: "B" }
+            Rectangle { y: 100; width: 50; height: 40; color: Qt.rgba(1, 0, 0, 0.3) }
+            MouseArea { y: 100; width: 50; height: 40; acceptedButtons: Qt.RightButton }
+            ItemDelegate { objectName: "row"; x: 200; y: 100; width: 200; height: 40
+                contentItem: Rectangle { MouseArea { anchors.fill: parent } } }
+        )");
+        QVERIFY(window);
+        const auto at = [&](const QPoint &at, const char *name) {
+            QTest::mouseMove(window.get(), at);
+            QTest::qWait(450);
+            return rim(window.get(), name);
+        };
+        QVERIFY(at({25, 20}, "solid") < 0.6);
+        QCOMPARE(at({75, 20}, "solid"), 1);
+        QVERIFY(at({225, 20}, "clicks") < 0.6);
+        QCOMPARE(at({275, 20}, "clicks"), 1);
+        QCOMPARE(at({25, 120}, "open"), 1);
+        QCOMPARE(at({300, 120}, "row"), 1);
+    }
+
+    void onlyTheInnermost()
+    {
+        const auto window = load(R"(
+            ItemDelegate { objectName: "outer"; x: 50; y: 50; width: 300; height: 100
+                Button { objectName: "inner"; x: 100; y: 30; width: 100; height: 40; text: "B" } }
+        )");
+        QVERIFY(window);
+        int frames = 0;
+        connect(window.get(), &QQuickWindow::afterRendering, this, [&frames] {
+            ++frames;
+        }, Qt::DirectConnection);
+        QTest::mouseMove(window.get(), {200, 100});
+        QTest::qWait(600);
+        QCOMPARE(rim(window.get(), "inner"), 1);
+        QVERIFY(!isLit(window.get(), "outer"));
+        // also where the light is about to end
+        for (const QPoint &at : {QPoint(200, 100), QPoint(200, 209), QPoint(200, 210), QPoint(409, 100)}) {
+            QTest::mouseMove(window.get(), at);
+            QTest::qWait(600);
+            frames = 0;
+            QTest::qWait(300);
+            QCOMPARE(frames, 0);
+        }
+    }
+
+    void shapeAfterSwitchingOn()
+    {
+        setGlaze(false);
+        const auto window = load("Button { objectName: \"button\"; x: 50; y: 50; width: 120; height: 34; text: \"Button\" }");
+        QVERIFY(window);
+        for (int i = 0; i < 2; ++i) {
+            setGlaze(true);
+            QTest::mouseMove(window.get(), {180 + i, 66});
+            QTest::qWait(300);
+            const auto light = this->light(control(window.get(), "button"));
+            QVERIFY(light);
+            QVERIFY(light->width() < 119 && light->height() < 33);
+            setGlaze(false);
+        }
+        setGlaze(true);
+    }
+
+    void paintsAmongPlainControls()
+    {
+        for (const bool glaze : {false, true}) {
+            setGlaze(glaze);
+            const auto window = load(R"(
+                Flow { width: 600; spacing: 4
+                    Repeater { model: 3000; T.Button { width: 40; height: 20; background: Rectangle {} } }
+                })");
+            QVERIFY(window);
+            QTest::mouseMove(window.get(), {100, 100});
+            QTest::qWait(400);
+            qint64 spent = 0;
+            for (int i = 0; i < 200; ++i) {
+                const qint64 before = cpu();
+                QTest::mouseMove(window.get(), {100 + i * 2, 100 + i % 7});
+                QTest::qWait(8);
+                spent += cpu() - before;
+            }
+            qInfo("glaze %s: 200 moves among 3000 plain buttons: %.0f us per move", glaze ? "on" : "off", spent / 200e3);
+        }
+    }
+
     void paintsNoControlAgain()
     {
+        const bool hasLight = qgetenv("QT_QUICK_BACKEND") == "rhi";
         for (const bool glaze : {false, true}) {
             setGlaze(glaze);
             const auto window = load(R"(
@@ -204,6 +399,9 @@ private Q_SLOTS:
             qInfo("glaze %s: 200 moves among 1000 buttons: %d paints by the style, %d frames, %.0f us per move",
                   glaze ? "on" : "off", _style->paints, frames, spent / 200e3);
             QCOMPARE(_style->paints, 0);
+            if (!hasLight) {
+                QCOMPARE(frames, 0);
+            }
 
             QTest::qWait(400);
             frames = 0;
@@ -216,8 +414,12 @@ private Q_SLOTS:
 
 int main(int argc, char **argv)
 {
-    // offscreen, where there are no shaders: this is about what is lit, not how it looks
-    QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+    // draws nothing: this is about what is lit, not how it looks. Offscreen, Qt would take its software
+    // renderer, which has no shaders and so no light
+    if (!qEnvironmentVariableIsSet("QT_QUICK_BACKEND")) {
+        qputenv("QT_QUICK_BACKEND", "rhi");
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Null);
+    }
     QApplication app(argc, argv);
     QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     QuickGlazeTest test;

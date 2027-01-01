@@ -14,7 +14,7 @@ layout(std140, binding = 0) uniform buf {
     vec2 at;
     vec2 far;
     vec2 reach;
-    float radius;
+    vec4 corners;
     float pixel;
 };
 
