@@ -397,11 +397,12 @@ void MotionEffect::watch(EffectWindow *w)
         }
     };
     connect(w, &EffectWindow::windowMaximizedStateAboutToChange, this, resizing);
-    // comes before the new geometry, on Wayland and on X11
-    connect(w, &EffectWindow::windowFullScreenChanged, this, resizing);
     // requestedTileChanged is too late for X11 and for a tile of the same size: they have moved by then
-    connect(w->window(), &Window::frameGeometryAboutToChange, this, [w, resizing] {
-        if (w->window()->requestedTile() != w->window()->tile()) {
+    connect(w->window(), &Window::frameGeometryAboutToChange, this, [w, resizing, fullScreen = w->isFullScreen()]() mutable {
+        // on X11 a window is full screen before it gets the new geometry, on Wayland only after it
+        const bool requested = w->window()->isRequestedFullScreen();
+        const bool toggled = std::exchange(fullScreen, requested) != requested || w->isFullScreen() != requested;
+        if (w->window()->requestedTile() != w->window()->tile() || toggled) {
             resizing();
         }
     });
