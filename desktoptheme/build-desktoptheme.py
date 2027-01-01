@@ -559,6 +559,75 @@ def notes() -> str:
     return svg(*out)
 
 
+# outlines of Inter at weight 500, 1000 to the em: (width, path)
+DIGITS = {
+    "1": (372, "M305 -728V0H200V-621H200L22 -505V-609L203 -728Z"),
+    "2": (574, "M41 0V-86L302 -319Q344 -357 372 -387Q399 -417 413 -446Q427 -476 427 -512Q427 -554 410 -584Q394 -614 363 -631"
+               "Q332 -647 289 -647Q243 -647 210 -628Q177 -608 160 -572Q142 -537 142 -487H42Q42 -562 72 -619Q103 -676 158 -707"
+               "Q214 -739 289 -739Q359 -739 413 -711Q467 -683 498 -633Q529 -583 529 -517Q529 -469 511 -427Q494 -386 458 -345"
+               "Q423 -304 370 -257L188 -93V-92H533V0Z"),
+    "3": (605, "M306 12Q225 12 166 -20Q107 -52 75 -107Q43 -162 43 -232H150Q150 -184 168 -150Q186 -115 221 -97Q256 -79 304 -79"
+               "Q350 -79 385 -95Q420 -111 440 -140Q459 -169 459 -208Q459 -244 438 -271Q417 -298 380 -313Q342 -328 292 -328H231"
+               "V-417H292Q336 -417 370 -430Q403 -444 421 -469Q440 -494 440 -527Q440 -565 422 -592Q405 -620 374 -635"
+               "Q343 -650 301 -650Q258 -650 227 -633Q196 -617 179 -586Q162 -556 162 -514H58Q58 -580 89 -631Q119 -682 174 -710"
+               "Q229 -739 302 -739Q371 -739 426 -713Q481 -687 512 -641Q544 -595 544 -536Q544 -478 508 -436Q471 -394 410 -377"
+               "V-376Q458 -368 493 -344Q528 -320 547 -284Q566 -248 566 -205Q566 -142 532 -93Q499 -44 440 -16Q381 12 306 12Z"),
+    "6": (595, "M304 12Q241 12 192 -12Q143 -35 109 -80Q75 -124 57 -189Q40 -254 40 -337Q40 -428 56 -502Q73 -576 107 -629"
+               "Q141 -682 193 -711Q244 -739 314 -739Q380 -739 430 -714Q481 -689 512 -644Q542 -599 549 -540H445Q435 -590 402 -619"
+               "Q369 -648 317 -648Q257 -648 219 -615Q180 -581 161 -522Q142 -463 142 -386H143Q160 -414 187 -434Q214 -454 249 -465"
+               "Q284 -476 322 -476Q389 -476 442 -445Q495 -413 525 -359Q556 -304 556 -234Q556 -162 523 -106Q491 -51 435 -19"
+               "Q378 12 304 12ZM303 -80Q345 -80 378 -100Q412 -121 432 -156Q451 -191 451 -234Q451 -277 432 -312Q413 -346 380 -366"
+               "Q347 -387 306 -387Q275 -387 247 -375Q220 -363 200 -342Q179 -321 168 -293Q156 -266 156 -234Q156 -191 176 -156"
+               "Q196 -121 229 -100Q263 -80 303 -80Z"),
+    "9": (595, "M280 12Q214 12 163 -14Q112 -39 81 -84Q50 -129 43 -187H147Q157 -138 190 -108Q224 -79 276 -79Q336 -79 375 -113"
+               "Q413 -146 433 -206Q452 -265 452 -342H451Q434 -314 407 -294Q380 -275 346 -265Q312 -254 273 -254Q206 -254 153 -286"
+               "Q100 -317 70 -371Q40 -426 40 -495Q40 -567 72 -623Q104 -678 161 -708Q218 -739 291 -739Q354 -739 403 -716"
+               "Q452 -693 486 -648Q520 -603 538 -539Q556 -474 556 -390Q556 -299 538 -225Q521 -151 487 -98Q453 -45 401 -17"
+               "Q349 12 280 12ZM289 -344Q320 -344 348 -356Q375 -367 395 -388Q416 -409 427 -436Q439 -464 439 -496Q439 -539 419 -573"
+               "Q399 -607 366 -628Q333 -648 292 -648Q250 -648 217 -628Q183 -607 163 -573Q144 -538 144 -495Q144 -452 163 -418"
+               "Q182 -384 215 -364Q248 -344 289 -344Z"),
+}
+
+
+def clock(alpha: float) -> str:
+    """The analog clock: a round card with the accent in the hours, the hand for seconds and the centre.
+
+    The hands point down, and turn around the middle of their hint."""
+    R = 128.0
+    line = 'class="ColorScheme-{}" fill="currentColor" fill-opacity="{:.3f}"'.format
+    face = (f'<circle class="ColorScheme-Background" fill="currentColor" fill-opacity="{alpha:.3f}" cx="{R}" cy="{R}" r="{R}"/>'
+            f'<circle class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-opacity="0.13" cx="{R}" cy="{R}" r="{R - 0.5}"/>')
+    for i in range(60):
+        hour = i % 5 == 0
+        w, h = (2.4, 11) if hour else (1.6, 6.5)
+        face += (f'<rect {line(FOCUS, 1) if hour else line(TEXT, 0.3)} x="{R - w / 2}" y="11" width="{w}" height="{h}" rx="{w / 2}" '
+                 f'transform="rotate({i * 6} {R} {R})"/>')
+    size = 23.0
+    for text, x, y in (("12", 0, -1), ("3", 1, 0), ("6", 0, 1), ("9", -1, 0)):
+        k = size / 1000
+        left = R + x * 0.66 * R - sum(DIGITS[d][0] for d in text) * k / 2
+        base = R + y * 0.66 * R + 0.3637 * size
+        for d in text:
+            face += f'<path {line(TEXT, 1)} transform="translate({left:.2f} {base:.2f}) scale({k})" d="{DIGITS[d][1]}"/>'
+            left += DIGITS[d][0] * k
+    out = [_tile("ClockFace", 0, 0, 2 * R, 2 * R, face)]
+
+    def hand(name: str, x: float, width: float, length: float, tail: float, paint: str) -> None:
+        y = 300.0
+        out.append(_tile(name, x, y, width, length + tail,
+                         f'<rect {paint} x="{x}" y="{y}" width="{width}" height="{length + tail}" rx="{width / 2}"/>'))
+        out.append(_hint(f"hint-{name.lower()}-rotation-center-offset", x, y + tail - width / 2, width, width))
+
+    hand("HourHand", 20, 6, 0.48 * R, 3, line(TEXT, 1))
+    hand("MinuteHand", 40, 4, 0.74 * R, 2, line(TEXT, 1))
+    hand("SecondHand", 60, 2, 0.8 * R, 0.15 * R, line(FOCUS, 1))
+    # Plasma asks for these, and a flat face needs none of them
+    for i, name in enumerate(("HourHandShadow", "MinuteHandShadow", "SecondHandShadow", "Glass")):
+        out.append(_tile(name, 80 + i * 12, 300, 2, 2))
+    out.append(_tile("HandCenterScrew", 150, 300, 10, 10, f'<circle {line(FOCUS, 1)} cx="155" cy="305" r="5"/>'))
+    return svg(*out)
+
+
 def build(out: pathlib.Path, glass: float) -> None:
     out.mkdir(parents=True, exist_ok=True)
     meta = {
@@ -612,7 +681,7 @@ def build(out: pathlib.Path, glass: float) -> None:
         path.write_text(svg(frame(alpha=1.0, **spec)))
     (out / "solid" / "widgets" / "panel-background.svg").write_text(panel(1.0))
 
-    for name, text in {**controls(), "widgets/notes": notes()}.items():
+    for name, text in {**controls(), "widgets/notes": notes(), "widgets/clock": clock(max(0.88, glass))}.items():
         path = out / f"{name}.svg"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
