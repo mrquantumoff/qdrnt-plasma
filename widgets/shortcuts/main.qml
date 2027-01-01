@@ -185,6 +185,32 @@ PlasmoidItem {
                     }
                 }
 
+                // The list is loaded again when a shortcut changes, and stays where it is
+                property int lastIndex: 0
+                property int middleRow: -1
+                property real middleY: 0
+                Connections {
+                    target: shortcutsModel
+                    function onModelAboutToBeReset(): void {
+                        listView.lastIndex = listView.currentIndex;
+                        listView.middleRow = listView.atYBeginning ? -1 : listView.indexAt(0, listView.contentY + listView.height / 2);
+                        listView.middleY = (listView.itemAtIndex(listView.middleRow)?.y ?? 0) - listView.contentY;
+                    }
+                    function onModelReset(): void {
+                        Qt.callLater(() => {
+                            listView.currentIndex = Math.min(listView.lastIndex, listView.count - 1);
+                            const row = Math.min(listView.middleRow, listView.count - 1);
+                            if (row < 0) {
+                                listView.contentY = listView.originY - listView.topMargin;
+                                return;
+                            }
+                            listView.positionViewAtIndex(row, ListView.Center);
+                            listView.contentY = listView.itemAtIndex(row).y - listView.middleY;
+                            listView.returnToBounds();
+                        });
+                    }
+                }
+
                 PlasmaExtras.PlaceholderMessage {
                     anchors.centerIn: parent
                     width: parent.width - Kirigami.Units.gridUnit * 4

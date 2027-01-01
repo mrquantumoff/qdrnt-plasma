@@ -10,10 +10,14 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QKeySequence>
+#include <QStandardPaths>
 
 #include <algorithm>
+#include <utility>
 
 #include <KDescendantsProxyModel>
+#include <KDirWatch>
+#include <KSycoca>
 
 #include "basemodel.h"
 #include "filteredmodel.h"
@@ -53,10 +57,31 @@ ShortcutsModel::ShortcutsModel(QObject *parent)
     connect(m_globalAccelModel, &QAbstractItemModel::modelReset, this, [this] {
         m_loading = false;
         Q_EMIT loadingChanged();
+        if (std::exchange(m_outdated, false)) {
+            reload();
+        }
     });
     connect(m_activeModel, &FilteredShortcutsModel::filterChanged, this, &ShortcutsModel::filterChanged);
 
+    followChanges();
     reload();
+}
+
+// On the desktop the widget is always open, so the list has to change by itself
+void ShortcutsModel::followChanges()
+{
+    m_changed.setSingleShot(true);
+    m_changed.setInterval(1000); // longer than kglobalaccel needs to take in a new application
+    connect(&m_changed, &QTimer::timeout, this, &ShortcutsModel::reload);
+    const auto changed = qOverload<>(&QTimer::start);
+
+    // kglobalaccel has no signal for a new component. It saves each change, but not what a new application brings.
+    const QString file = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/kglobalshortcutsrc"_s;
+    auto watch = new KDirWatch(this);
+    watch->addFile(file);
+    connect(watch, &KDirWatch::dirty, &m_changed, changed);
+    connect(watch, &KDirWatch::created, &m_changed, changed);
+    connect(KSycoca::self(), &KSycoca::databaseChanged, &m_changed, changed);
 }
 
 QVariant ShortcutsModel::data(const QModelIndex &index, int role) const
@@ -104,7 +129,11 @@ bool ShortcutsModel::loading() const
 
 void ShortcutsModel::reload()
 {
-    if (m_loading || !m_globalAccelModel->isValid()) {
+    if (m_loading) {
+        m_outdated = true;
+        return;
+    }
+    if (!m_globalAccelModel->isValid()) {
         return;
     }
     m_loading = true;

@@ -8,6 +8,7 @@
 
 #include <QQmlEngine>
 #include <QSortFilterProxyModel>
+#include <QTimer>
 
 class KDescendantsProxyModel;
 class GlobalAccelModel;
@@ -50,8 +51,12 @@ protected:
     bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override;
 
 private:
+    void followChanges();
+
     GlobalAccelModel *m_globalAccelModel;
     ActiveShortcutsModel *m_activeModel;
     KDescendantsProxyModel *m_flatModel;
+    QTimer m_changed;
     bool m_loading = false;
+    bool m_outdated = false; // changed while it was loading
 };

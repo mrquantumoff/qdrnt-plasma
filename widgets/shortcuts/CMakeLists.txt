@@ -25,7 +25,7 @@ plasma_add_applet(org.qdrnt.shortcuts
     CPP_SOURCES shortcutsmodel.h shortcutsmodel.cpp
     GENERATE_APPLET_CLASS
 )
-target_link_libraries(org.qdrnt.shortcuts PRIVATE Qt6::DBus Qt6::Qml KF6::ItemModels qdrnt-shortcutsmodel)
+target_link_libraries(org.qdrnt.shortcuts PRIVATE Qt6::DBus Qt6::Qml KF6::CoreAddons KF6::ItemModels KF6::Service qdrnt-shortcutsmodel)
 
 add_executable(qdrnt-shortcuts window/main.cpp)
 target_compile_definitions(qdrnt-shortcuts PRIVATE QDRNT_VERSION="${PROJECT_VERSION}")
