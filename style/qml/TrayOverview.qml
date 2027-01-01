@@ -136,7 +136,7 @@ Item {
     Binding {
         target: root.popup.Layout
         property: "minimumHeight"
-        value: Math.max(root.least, root.view.parent.children[0].height + root.implicitHeight + (root.others ? Math.min(4, Math.ceil(rest.count / 2)) * root.grid.layout.cellHeight + Kirigami.Units.largeSpacing : 0) + Kirigami.Units.gridUnit * 4) + root.nudge
+        value: Math.max(root.least, root.view.parent.children[0].height + root.implicitHeight + (root.others ? Math.min(4, Math.ceil(rest.count / 2)) * root.grid.layout.cellHeight + Kirigami.Units.largeSpacing : 0) + Kirigami.Units.gridUnit) + root.nudge
         when: root.ours && root.tiles.length > 0
     }
     // This is made while the popup is being shown for the first time. The compositor may answer with
