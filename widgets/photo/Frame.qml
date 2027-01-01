@@ -98,9 +98,9 @@ MouseArea {
         anchors.centerIn: parent
         width: parent.width - Kirigami.Units.gridUnit
         visible: root.applet.pictures.length === 0
-        iconName: root.height > Kirigami.Units.gridUnit * 10 ? "folder-pictures-symbolic" : ""
+        iconName: root.height > Kirigami.Units.gridUnit * 14 ? "folder-pictures-symbolic" : ""
         text: i18nc("@info:placeholder", "No picture")
-        explanation: root.height > Kirigami.Units.gridUnit * 10 ? i18nc("@info:placeholder", "Drop pictures or a folder here") : ""
+        explanation: root.height > Kirigami.Units.gridUnit * 14 ? i18nc("@info:placeholder", "Drop pictures or a folder here") : ""
         helpfulAction: Kirigami.Action {
             icon.name: "configure-symbolic"
             text: i18nc("@action:button", "Choose…")

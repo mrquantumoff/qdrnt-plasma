@@ -6,13 +6,15 @@ import QtQuick
 import QtQuick.Layouts
 
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.extras as PlasmaExtras
+import org.kde.plasma.plasmoid
 
 Item {
     id: root
 
     required property var applet
-    readonly property bool both: applet.sink !== null && !!applet.source && height >= Kirigami.Units.gridUnit * 5
+    readonly property bool both: applet.sink !== null && !!applet.source && (Plasmoid.formFactor !== PlasmaCore.Types.Planar || height >= Kirigami.Units.gridUnit * 5)
 
     implicitHeight: rows.implicitHeight + 2 * Kirigami.Units.largeSpacing
 

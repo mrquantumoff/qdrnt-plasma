@@ -18,12 +18,16 @@ Item {
     required property var applet
     readonly property bool hasProfiles: applet.profiles.isPowerProfileDaemonInstalled && applet.profiles.profiles.length > 1
 
-    implicitHeight: content.implicitHeight + 2 * Kirigami.Units.largeSpacing
+    // without the profiles; those need a place of their own, and are not worth a scrollbar
+    readonly property real least: title.implicitHeight + content.spacing + rows.implicitHeight + 2 * Kirigami.Units.largeSpacing
+
+    implicitHeight: hasProfiles ? least + content.spacing + profiles.implicitHeight : least
 
     PC3.ScrollView {
         anchors.fill: parent
         anchors.margins: Kirigami.Units.largeSpacing
         contentWidth: availableWidth
+        PC3.ScrollBar.horizontal.policy: PC3.ScrollBar.AlwaysOff
 
         ColumnLayout {
             id: content
@@ -32,6 +36,7 @@ Item {
             spacing: Kirigami.Units.largeSpacing
 
             PC3.Label {
+                id: title
                 Layout.fillWidth: true
                 text: Plasmoid.title
                 textFormat: Text.PlainText
@@ -40,16 +45,23 @@ Item {
                 Accessible.role: Accessible.Heading
             }
 
-            Repeater {
-                model: root.applet.batteries
-                delegate: BatteryRow {
-                    applet: root.applet
+            ColumnLayout {
+                id: rows
+                Layout.fillWidth: true
+                spacing: content.spacing
+
+                Repeater {
+                    model: root.applet.batteries
+                    delegate: BatteryRow {
+                        applet: root.applet
+                    }
                 }
             }
 
             ColumnLayout {
+                id: profiles
                 Layout.fillWidth: true
-                visible: root.hasProfiles
+                visible: root.hasProfiles && (root.height >= root.implicitHeight || root.height < root.least || !root.applet.batteries.hasBatteries)
                 spacing: Kirigami.Units.smallSpacing
 
                 PC3.Label {

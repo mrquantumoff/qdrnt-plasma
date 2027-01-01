@@ -73,8 +73,8 @@ PlasmoidItem {
     Plasmoid.icon: playing ? "media-playback-playing-symbolic" : stopped ? "media-playback-stopped-symbolic" : "media-playback-paused-symbolic"
     Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground
     Plasmoid.status: stopped ? PlasmaCore.Types.PassiveStatus : PlasmaCore.Types.ActiveStatus
-    switchWidth: Kirigami.Units.gridUnit * 12
-    switchHeight: Kirigami.Units.gridUnit * 5
+    switchWidth: Kirigami.Units.gridUnit * 10
+    switchHeight: Kirigami.Units.gridUnit * 4
     toolTipMainText: name
     toolTipSubText: stopped ? "" : [artist, i18nc("@info:tooltip", "Middle-click to play or pause")].filter(Boolean).join("\n")
 
@@ -108,8 +108,8 @@ PlasmoidItem {
 
     fullRepresentation: Player {
         applet: root
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 12
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 5
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 10
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 4
         Layout.preferredWidth: Kirigami.Units.gridUnit * (Plasmoid.formFactor === PlasmaCore.Types.Planar ? 28 : 20)
         Layout.preferredHeight: Kirigami.Units.gridUnit * (Plasmoid.formFactor === PlasmaCore.Types.Planar ? 11 : 26)
     }
