@@ -115,9 +115,6 @@ void Folders::consider(QQuickItem *item)
     if (!tabBar && !(item->inherits("QQuickToolBar") && item->property("enabledBorders").isValid())) {
         return;
     }
-    if (item->property(adoptedProperty).toBool()) {
-        return;
-    }
     // not while a frame is put together
     QMetaObject::invokeMethod(
         this,
@@ -187,12 +184,22 @@ QQuickItem *Folders::surfaceOf(QQuickItem *item) const
 void Folders::add(QQuickItem *item, bool tabBar)
 {
     const auto background = surfaceOf(item);
-    if (!background || item->property(adoptedProperty).toBool()) {
+    if (!background) {
         return;
     }
-    item->setProperty(adoptedProperty, true);
-
+    // a widget on the desktop that gets larger shows what was in its popup until then, and the other way around
     auto it = _surfaces.find(background);
+    if (it != _surfaces.end() && (tabBar ? it->tabBars : it->headings).contains(item)) {
+        return;
+    }
+    for (auto &surface : _surfaces) {
+        const auto moved = [item](const QPointer<QQuickItem> &other) {
+            return !other || other == item;
+        };
+        surface.headings.removeIf(moved);
+        surface.tabBars.removeIf(moved);
+    }
+
     if (it == _surfaces.end()) {
         it = _surfaces.insert(background, {});
         connect(background, &QObject::destroyed, this, [this, background] {
@@ -203,7 +210,8 @@ void Folders::add(QQuickItem *item, bool tabBar)
     (tabBar ? it->tabBars : it->headings).append(item);
 
     // the SVG of a tab has no say in its text
-    if (tabBar) {
+    if (tabBar && !item->property(adoptedProperty).toBool()) {
+        item->setProperty(adoptedProperty, true);
         create(QStringLiteral("Tabs"), item, item, {{QStringLiteral("bar"), QVariant::fromValue(item)}});
     }
     if (const auto window = item->window()) {
@@ -234,8 +242,8 @@ void Folders::place(QQuickItem *background, Surface &surface)
         const QRectF rect = item->mapRectToItem(background, QRectF(0, 0, item->width(), item->height()));
         return Band{rect.top(), rect.bottom(), item->property("position").toInt() == 1};
     };
-    const auto seen = [](const QPointer<QQuickItem> &item) {
-        return item && item->window() && item->isVisible() && item->height() > 0;
+    const auto seen = [background](const QPointer<QQuickItem> &item) {
+        return item && item->window() == background->window() && item->isVisible() && item->height() > 0;
     };
 
     QVarLengthArray<Band, 8> headings;
