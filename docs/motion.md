@@ -116,11 +116,15 @@ the distance over the reach, to a part that is left everywhere:
 - Tokamak's fills are half as strong again; here they are on top of the fill that a control
   has under the pointer anyway.
 
-There is at most one update per frame, and none while the pointer rests. Widgets paint
+There is at most one update per frame, and none while the pointer rests and the window does
+not draw anything else. Widgets paint
 themselves again, but only those within 60 px, and only the part that looks different. Among
 5000 buttons that is 9.5 paint events for each move of the pointer, with 1.2 without glaze,
 and 1.6 ms of CPU time instead of 0.4. In Qt Quick the light is an item of its own between a
 control's background and its contents, so the style paints nothing again.
+When the window draws a frame for another reason, what is below the pointer is looked up again:
+a list can have scrolled, or a dialog can have come up. Qt's software renderer has no light in
+Qt Quick, as it can't run the shader.
 
 ## Veil
 

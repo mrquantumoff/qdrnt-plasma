@@ -519,8 +519,12 @@ QuickGlaze::Kind QuickGlaze::kindOf(const QQuickItem *item)
 
 bool QuickGlaze::covers(const QQuickItem *item, bool solid)
 {
-    if (item->isEnabled() && item->acceptedMouseButtons().testFlag(Qt::LeftButton)) {
-        return true;
+    // one with a handler, be it for the wheel, says that it takes all buttons, and mostly lets them through
+    if (knowsQt() && item->isEnabled() && item->acceptedMouseButtons().testFlag(Qt::LeftButton)) {
+        const auto &extra = QQuickItemPrivate::get(item)->extra;
+        if (!extra.isAllocated() || extra->pointerHandlers.isEmpty()) {
+            return true;
+        }
     }
     return solid && kindOf(item) == Kind::Surface && item->property("color").value<QColor>().alpha() == 255;
 }
@@ -595,8 +599,9 @@ GlazeShape QuickGlaze::shapeOf(QQuickItem *item)
         return shape;
     }
 
-    // Plasma hides the background of what lies on the highlight of a list
-    if (!isDrawn(part) && !part->inherits("KSvg::FrameSvgItem")) {
+    // Plasma hides the background of what lies on the highlight of a list, and the launcher's rows only have one
+    // while they are the current one
+    if (!isDrawn(part) && !part->inherits("KSvg::FrameSvgItem") && !(_isPlasma && kind == Kind::Delegate)) {
         return {};
     }
 

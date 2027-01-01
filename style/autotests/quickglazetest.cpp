@@ -290,6 +290,7 @@ private Q_SLOTS:
             Button { objectName: "open"; y: 100; width: 100; height: 40; text: "B" }
             Rectangle { y: 100; width: 50; height: 40; color: Qt.rgba(1, 0, 0, 0.3) }
             MouseArea { y: 100; width: 50; height: 40; acceptedButtons: Qt.RightButton }
+            Item { y: 100; width: 50; height: 40; WheelHandler {} }
             ItemDelegate { objectName: "row"; x: 200; y: 100; width: 200; height: 40
                 contentItem: Rectangle { MouseArea { anchors.fill: parent } } }
         )");
