@@ -21,7 +21,8 @@ Item {
     // without the profiles; those need a place of their own, and are not worth a scrollbar
     readonly property real least: title.implicitHeight + content.spacing + rows.implicitHeight + 2 * Kirigami.Units.largeSpacing
 
-    implicitHeight: hasProfiles ? least + content.spacing + profiles.implicitHeight : least
+    implicitHeight: hasProfiles ? withProfiles + label.implicitHeight + profiles.spacing : least
+    readonly property real withProfiles: least + content.spacing + well.implicitHeight
 
     PC3.ScrollView {
         anchors.fill: parent
@@ -61,11 +62,13 @@ Item {
             ColumnLayout {
                 id: profiles
                 Layout.fillWidth: true
-                visible: root.hasProfiles && (root.height >= root.implicitHeight || root.height < root.least || !root.applet.batteries.hasBatteries)
+                visible: root.hasProfiles && (root.height >= root.withProfiles || root.height < root.least || !root.applet.batteries.hasBatteries)
                 spacing: Kirigami.Units.smallSpacing
 
                 PC3.Label {
+                    id: label
                     Layout.fillWidth: true
+                    visible: root.height >= root.implicitHeight || root.height < root.least
                     text: i18nc("@label of power saver, balanced and performance", "Power Profile")
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
@@ -74,6 +77,7 @@ Item {
 
                 // a well with the current one set in it
                 Rectangle {
+                    id: well
                     Layout.fillWidth: true
                     implicitHeight: segments.implicitHeight + 4
                     radius: height / 2

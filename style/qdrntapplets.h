@@ -17,8 +17,9 @@ namespace Qdrnt
 {
 //* what a Plasma style has no picture for, in Plasma's popups and widgets
 /**
-Finds the titles of headings, the pages of the calendar and the system tray's grid of icons when they
-come into a window, and adds to them from qml/: Title, Calendar and TrayOverview. Applets need nothing
+Finds the titles of headings, the pages of the calendar, the cover in the media player and the system
+tray's grid of icons when they come into a window, and adds to them from qml/: Title, Calendar, Cover
+and TrayOverview. Applets need nothing
 for it, and where the QML is not what is expected, nothing is added.
 */
 class Applets : public QObject

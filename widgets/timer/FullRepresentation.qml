@@ -114,9 +114,7 @@ PlasmaExtras.Representation {
             }
 
             PC3.ToolButton {
-                // keeps its place, so the round button stays in the middle
-                opacity: root.stopwatch ? 0 : 1
-                enabled: !root.stopwatch
+                visible: !root.stopwatch
                 icon.name: "list-add-symbolic"
                 text: i18nc("@action:button", "One Minute More")
                 display: PC3.AbstractButton.IconOnly

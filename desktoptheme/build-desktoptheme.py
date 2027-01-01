@@ -475,6 +475,15 @@ def controls() -> dict[str, str]:
                disc(f"{o}-slider-focus", 200, y, 24, ring=(FOCUS, 1.0), ring_w=2, size=24),
                soft_shadow(f"{o}-slider-shadow", 240, y, 26)]
     files["widgets/slider"] = svg("\n".join(sl))
+
+    # scroll bar: a thin pill. Breeze's file asks for a line beside it, which in Kickoff
+    # stands next to the line between the lists
+    sb = [_hint("hint-scrollbar-size", 600, 0, 6, 6)]
+    for i, (name, a) in enumerate((("background-vertical", 0.08), ("background-horizontal", 0.08), ("slider", 0.28), ("mouseover-slider", 0.45))):
+        y = 10 + i * 40
+        sb.append(shape(name, 3, 10, y, fill=(TEXT, a), margin=3, c=4))
+        sb += [_hint(f"{name}-hint-{side}-inset", 60 + 10 * j, y, 6, 6) for j, side in enumerate(("top", "bottom", "left", "right"))]
+    files["widgets/scrollbar"] = svg("\n".join(sb))
     return files
 
 
@@ -619,7 +628,7 @@ def build(out: pathlib.Path, glass: float) -> None:
         path.write_text(svg(frame(alpha=1.0, **spec)))
     (out / "solid" / "widgets" / "panel-background.svg").write_text(panel(1.0))
 
-    for name, text in {**controls(), "widgets/notes": notes(), "widgets/clock": clock(max(0.88, glass))}.items():
+    for name, text in {**controls(), "widgets/notes": notes(), "widgets/clock": clock(max(0.72, glass))}.items():
         path = out / f"{name}.svg"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)

@@ -104,6 +104,10 @@ void Applets::consider(QQuickItem *item)
         dress(item, QStringLiteral("Title"), QStringLiteral("title"));
         return;
     }
+    if (item->inherits("QQuickShaderEffect") && item->property("scaleFactor").isValid()) {
+        dress(item, QStringLiteral("Cover"), QStringLiteral("wash"));
+        return;
+    }
     if (!qstrncmp(item->metaObject()->className(), "PlasmoidPopupsContainer", 23)) {
         overlook(item);
     }

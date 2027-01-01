@@ -22,6 +22,13 @@ ColumnLayout {
 
     spacing: 0
 
+    // the names of the days end where the longest does
+    FontMetrics {
+        id: metrics
+        font: Kirigami.Theme.defaultFont
+    }
+    readonly property int nameWidth: Math.min(width * 0.4, Math.max(...shown.map(d => Math.ceil(metrics.advanceWidth(d.day)))) + 1)
+
     TextMetrics {
         id: number
         font.weight: Font.DemiBold
@@ -44,8 +51,9 @@ ColumnLayout {
             Accessible.name: i18nc("@info:whatsthis the weather of a day", "%1: %2, %3° to %4°", modelData.day, modelData.condition, modelData.low, modelData.high)
 
             PC3.Label {
-                Layout.fillWidth: true
-                Layout.preferredWidth: 3
+                Layout.fillWidth: !track.visible
+                Layout.preferredWidth: root.nameWidth
+                Layout.minimumWidth: root.nameWidth
                 text: day.modelData.day
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
@@ -76,7 +84,6 @@ ColumnLayout {
 
                 visible: root.width > Kirigami.Units.gridUnit * 14
                 Layout.fillWidth: true
-                Layout.preferredWidth: 4
                 implicitHeight: 5
 
                 readonly property real degree: width / Math.max(1, root.warmest - root.coldest)

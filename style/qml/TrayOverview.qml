@@ -113,6 +113,28 @@ Item {
         when: root.ours
     }
 
+    // Plasma's icons here are made for a grid with the names below them, and larger than all
+    // others next to a line of text
+    readonly property Item cells: grid.layout.contentItem
+    Connections {
+        target: root.cells
+        function onChildrenChanged(): void {
+            Qt.callLater(root.refine);
+        }
+    }
+    function refine(): void {
+        for (const cell of cells.children) {
+            const icon = cell.item?.iconContainer;
+            if (ours && icon && icon.size === Kirigami.Units.iconSizes.medium && icon.implicitWidth === icon.size) {
+                const size = Qt.binding(() => ours ? Kirigami.Units.iconSizes.smallMedium : icon.size);
+                icon.implicitWidth = size;
+                icon.implicitHeight = size;
+                icon.Layout.leftMargin = Kirigami.Units.smallSpacing;
+                icon.parent.spacing = Kirigami.Units.largeSpacing;
+            }
+        }
+    }
+
     // the arrow keys go from the heading to the tiles, and on to the grid
     property Item above: null
     Binding {
@@ -129,6 +151,7 @@ Item {
         if (ours && wholeModel) {
             rest.sourceModel = hiddenModel;
         }
+        refine();
     }
 
     // as high as all of it, with two rows of icons
