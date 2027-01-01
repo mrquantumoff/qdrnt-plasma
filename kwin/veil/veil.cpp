@@ -650,9 +650,13 @@ void VeilEffect::arrange(EffectWindow *w, Veil::Layout &layout, qreal reach, boo
         layout.finished = scene;
 
         const bool popup = isPopup(w);
+        EffectWindow *first = w; // what the chain of popups and dialogs begins at
+        while (first->transientFor()) {
+            first = first->transientFor();
+        }
         for (EffectWindow *parent = w->transientFor(); parent && isThere(parent); parent = parent->transientFor()) {
             if (popup && parent->isPopupWindow()) {
-                if (m_menus) {
+                if (m_menus && !isTooltip(w)) { // a tooltip is about one item: the menu gives way too
                     layout.menus.append(shapeOf(parent, rectOf(parent)));
                 }
             } else if (!popup && !w->isUtility() && canCarry(parent)) {
@@ -675,6 +679,11 @@ void VeilEffect::arrange(EffectWindow *w, Veil::Layout &layout, qreal reach, boo
             if ((*it)->isDock() && isShownOn(*it, desktop)) {
                 const RectF panel = panelRect(*it, surface);
                 layout.panels.append(isTooltip(w) && !origin.isEmpty() && rect.contains(origin.center()) ? itemOf(panel, origin) : panel);
+                continue;
+            }
+            // it came to be read, unless this was opened from it
+            if (((*it)->isNotification() || (*it)->isCriticalNotification()) && *it != first && !scene && isThere(*it)) {
+                layout.sharp.append(visibleRect(*it));
                 continue;
             }
             // tiled beside it, and not under a window that floats over both
