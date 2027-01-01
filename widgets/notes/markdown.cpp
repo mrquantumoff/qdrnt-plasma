@@ -79,7 +79,11 @@ static QList<Paragraph> paragraphs(const QTextDocument &document)
     for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
         const QTextBlockFormat format = block.blockFormat();
         const bool rule = format.hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth);
-        Paragraph paragraph{.block = block, .rule = rule, .code = isCode(block), .indent = format.indent()};
+        Paragraph paragraph;
+        paragraph.block = block;
+        paragraph.rule = rule;
+        paragraph.code = isCode(block);
+        paragraph.indent = format.indent();
         if (block.text().trimmed().isEmpty() && !rule && !paragraph.code) {
             continue;
         }
