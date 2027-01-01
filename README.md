@@ -200,8 +200,7 @@ Window Management → *Quadrant Effects*.
 ## Widgets
 
 Plasma's own widgets and popups get the look of Tokamak's: the header with the search field,
-the title and the tabs is frost, and the current tab is part of the solid page below it, like
-the tab of a folder. This comes with the Plasma style and the application style, so it
+the title and the tabs is frost, and what you read below it is on a solid page. This comes with the Plasma style and the application style, so it
 reaches widgets from the store too, if they use Plasma's heading and tabs. A widget
 without a heading is one frosted card on the desktop. Plasma's analog clock is a round card
 with a tick for each minute.

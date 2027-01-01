@@ -8,13 +8,12 @@ import org.kde.kirigami as Kirigami
 import org.kde.ksvg as KSvg
 
 // What is read in a popup or widget: solid, in the colour of lists and editors, between the
-// frosted heading and footer. The line that goes around it continues around the current tab,
-// which the Plasma style draws (widgets/tabbar).
+// frosted heading and footer, which also have the tabs.
 Item {
     id: root
 
     required property Item surface
-    // set by Folders, in the surface's pixels
+    // set by Bodies, in the surface's pixels
     property int from: 0
     property int to: 0
     property bool shown: false
@@ -36,7 +35,7 @@ Item {
     Kirigami.Theme.inherit: false
     Kirigami.Theme.colorSet: Kirigami.Theme.View
 
-    // only qdrnt Glass has tabs that belong to a body
+    // only for qdrnt Glass
     readonly property bool ours: glass.fromCurrentImageSet
     KSvg.FrameSvgItem {
         id: glass

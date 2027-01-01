@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-#include "qdrntfolders.h"
+#include "qdrntbodies.h"
 
 #include "qdrnt_logging.h"
 
@@ -24,19 +24,19 @@
 
 namespace Qdrnt
 {
-static const char adoptedProperty[] = "_qdrnt_folder";
+static const char adoptedProperty[] = "_qdrnt_body";
 static const char overviewProperty[] = "_qdrnt_overview";
 
-//* space that a heading may have below its tabs. They end where the body begins, so it goes
+//* space there may be between a heading and the edge, or the tabs next to it
 static constexpr qreal Slack = 16;
 
-Folders::Folders(QObject *parent)
+Bodies::Bodies(QObject *parent)
     : QObject(parent)
 {
     qApp->installEventFilter(this);
 }
 
-bool Folders::eventFilter(QObject *object, QEvent *event)
+bool Bodies::eventFilter(QObject *object, QEvent *event)
 {
     if (event->type() == QEvent::Show && object->isWindowType()
         && (object->inherits("PlasmaQuick::AppletPopup") || object->inherits("PlasmaQuick::ContainmentView"))
@@ -48,7 +48,7 @@ bool Folders::eventFilter(QObject *object, QEvent *event)
     return false;
 }
 
-void Folders::watch(QQuickWindow *window)
+void Bodies::watch(QQuickWindow *window)
 {
     if (_windows.contains(window)) {
         return;
@@ -80,7 +80,7 @@ void Folders::watch(QQuickWindow *window)
     });
 }
 
-void Folders::collect(QQuickWindow *window)
+void Bodies::collect(QQuickWindow *window)
 {
     QVarLengthArray<QQuickItem *, 32> entered;
     for (auto item = QQuickWindowPrivate::get(window)->dirtyItemList; item; item = QQuickItemPrivate::get(item)->nextDirtyItem) {
@@ -93,7 +93,7 @@ void Folders::collect(QQuickWindow *window)
     }
 }
 
-void Folders::scan(QQuickItem *item)
+void Bodies::scan(QQuickItem *item)
 {
     consider(item);
     const auto children = item->childItems();
@@ -102,7 +102,7 @@ void Folders::scan(QQuickItem *item)
     }
 }
 
-void Folders::consider(QQuickItem *item)
+void Bodies::consider(QQuickItem *item)
 {
     if (const QString name = item->objectName(); name.startsWith(QLatin1String("calendarCell-"))) {
         dress(item->parentItem(), QStringLiteral("Calendar"), QStringLiteral("grid"));
@@ -131,7 +131,7 @@ void Folders::consider(QQuickItem *item)
         Qt::QueuedConnection);
 }
 
-bool Folders::titles(QQuickItem *item) const
+bool Bodies::titles(QQuickItem *item) const
 {
     if (item->objectName() == QLatin1String("monthHeader")) {
         return true;
@@ -151,7 +151,7 @@ bool Folders::titles(QQuickItem *item) const
     return false;
 }
 
-void Folders::dress(QQuickItem *item, const QString &file, const QString &property)
+void Bodies::dress(QQuickItem *item, const QString &file, const QString &property)
 {
     if (!item || item->property(adoptedProperty).toBool()) {
         return;
@@ -168,7 +168,7 @@ void Folders::dress(QQuickItem *item, const QString &file, const QString &proper
         Qt::QueuedConnection);
 }
 
-void Folders::overlook(QQuickItem *container)
+void Bodies::overlook(QQuickItem *container)
 {
     if (container->property(adoptedProperty).toBool()) {
         return;
@@ -205,7 +205,7 @@ void Folders::overlook(QQuickItem *container)
         Qt::QueuedConnection);
 }
 
-QQuickItem *Folders::surfaceOf(QQuickItem *item) const
+QQuickItem *Bodies::surfaceOf(QQuickItem *item) const
 {
     for (auto parent = item->parentItem(); parent; parent = parent->parentItem()) {
         if (parent->inherits("AppletContainer")) {
@@ -223,7 +223,7 @@ QQuickItem *Folders::surfaceOf(QQuickItem *item) const
     return nullptr;
 }
 
-void Folders::add(QQuickItem *item, bool tabBar)
+void Bodies::add(QQuickItem *item, bool tabBar)
 {
     const auto background = surfaceOf(item);
     if (!background) {
@@ -250,18 +250,12 @@ void Folders::add(QQuickItem *item, bool tabBar)
         it->body = create(QStringLiteral("Body"), background, item, {{QStringLiteral("surface"), QVariant::fromValue(background)}});
     }
     (tabBar ? it->tabBars : it->headings).append(item);
-
-    // the SVG of a tab has no say in its text
-    if (tabBar && !item->property(adoptedProperty).toBool()) {
-        item->setProperty(adoptedProperty, true);
-        create(QStringLiteral("Tabs"), item, item, {{QStringLiteral("bar"), QVariant::fromValue(item)}});
-    }
     if (const auto window = item->window()) {
         window->update();
     }
 }
 
-void Folders::place(QQuickWindow *window)
+void Bodies::place(QQuickWindow *window)
 {
     for (auto it = _surfaces.begin(); it != _surfaces.end(); ++it) {
         if (it.key()->window() == window) {
@@ -270,7 +264,7 @@ void Folders::place(QQuickWindow *window)
     }
 }
 
-void Folders::place(QQuickItem *background, Surface &surface)
+void Bodies::place(QQuickItem *background, Surface &surface)
 {
     if (!surface.body) {
         return;
@@ -333,15 +327,14 @@ void Folders::place(QQuickItem *background, Surface &surface)
         const auto list = item->property("contentItem").value<QQuickItem *>();
         if (const auto current = list ? list->property("highlightItem").value<QQuickItem *>() : nullptr) {
             const QRectF rect = current->mapRectToItem(background, QRectF(0, 0, current->width(), current->height()));
-            tabs.top = tabs.footer ? rect.top() : tabs.top;
-            tabs.bottom = tabs.footer ? tabs.bottom : rect.bottom();
+            tabs.top = std::min(tabs.top, rect.top());
+            tabs.bottom = std::max(tabs.bottom, rect.bottom());
         }
-        // the line around the body is the last one of the tabs
         if (!tabs.footer && (qAbs(top - tabs.bottom) <= Slack || (top == 0 && tabs.top < height / 3))) {
-            top = tabs.bottom - 1;
+            top = std::max(top, tabs.bottom);
             any = true;
         } else if (tabs.footer && (qAbs(tabs.top - bottom) <= Slack || (bottom == height && tabs.bottom > height * 2 / 3))) {
-            bottom = tabs.top + 1;
+            bottom = std::min(bottom, tabs.top);
             any = true;
         }
     }
@@ -350,7 +343,7 @@ void Folders::place(QQuickItem *background, Surface &surface)
     surface.body->setProperty("shown", any && bottom - top > 1);
 }
 
-QObject *Folders::create(const QString &file, QQuickItem *parent, QQuickItem *from, const QVariantMap &properties)
+QObject *Bodies::create(const QString &file, QQuickItem *parent, QQuickItem *from, const QVariantMap &properties)
 {
     const auto engine = qmlEngine(from);
     if (!engine) {

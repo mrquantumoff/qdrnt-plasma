@@ -21,8 +21,6 @@ THEME_ID = "qdrnt-glass"
 STYLE = """<style type="text/css" id="current-color-scheme">
   .ColorScheme-Text {{ color:#fcfcfc; stop-color:#fcfcfc; }}
   .ColorScheme-Background {{ color:#202326; stop-color:#202326; }}
-  .ColorScheme-ViewBackground {{ color:#1b1e20; stop-color:#1b1e20; }}
-  .ColorScheme-ViewText {{ color:#fcfcfc; stop-color:#fcfcfc; }}
   .ColorScheme-Highlight {{ color:#3daee9; stop-color:#3daee9; }}
   .ColorScheme-NegativeText {{ color:#da4453; stop-color:#da4453; }}
   .ColorScheme-ViewFocus {{ color:#7ca2f3; stop-color:#7ca2f3; }}
@@ -357,63 +355,6 @@ def task_cell(prefix: str, ox: float, oy: float, *, edge: str = "bottom", corner
     return "\n".join(out)
 
 
-def folder_tab(prefix: str, ox: float, oy: float, *, top: bool, radius: float = 11, foot: float = 9,
-               line: float = 0.13, margin: float = 10, side: float = 20) -> str:
-    """The current tab, as it is cut out of the solid body next to it: the body's colour, round
-    where it reaches into the frost, and with feet that curve into the body's edge. The feet are
-    inside the tab. The body's own line (style/qml/Body.qml) is covered by the tab's last pixel."""
-    W, c, r, f = radius + foot, 10.0, radius, foot
-    fill = 'class="ColorScheme-ViewBackground" fill="currentColor"'
-    rim = f'class="ColorScheme-ViewText" fill="currentColor" fill-opacity="{line:.3f}"'
-    X = (ox, ox + W, ox + W + c)
-    # drawn standing on a body below it, from the left. The others are mirrored
-    Y = (oy, oy + W, oy + W + c)
-
-    def put(name: str, x: float, y: float, w: float, h: float, body: str, flip_x: bool) -> str:
-        t = []
-        if not top:
-            t.append(f"translate(0,{2 * y + h}) scale(1,-1)")
-            name = name.replace("top", "@").replace("bottom", "top").replace("@", "bottom")
-        if flip_x:
-            t.append(f"translate({2 * x + w},0) scale(-1,1)")
-        return _tile(f"{prefix}-{name}", x, y, w, h, f'<g transform="{" ".join(t)}">{body}</g>' if t else body)
-
-    def head(x: float, y: float) -> str:
-        i = r - 1
-        return (f'<path {fill} d="M{x + f},{y + W} V{y + r} A{r},{r} 0 0 1 {x + W},{y} V{y + W} Z"/>'
-                f'<path {rim} d="M{x + f},{y + W} V{y + r} A{r},{r} 0 0 1 {x + W},{y} v1 '
-                f'A{i},{i} 0 0 0 {x + f + 1},{y + r} V{y + W} Z"/>')
-
-    def flank(x: float, y: float, h: float) -> str:
-        return (f'<rect {fill} x="{x + f}" y="{y}" width="{r}" height="{h}"/>'
-                f'<rect {rim} x="{x + f}" y="{y}" width="1" height="{h}"/>')
-
-    def feet(x: float, y: float) -> str:
-        b, o = y + W, y + W - 1 - f
-        return (f'<path {fill} d="M{x + W},{y} H{x + f} V{o} A{f},{f} 0 0 1 {x},{b - 1} V{b} H{x + W} Z"/>'
-                f'<path {rim} d="M{x + f},{y} V{o} A{f},{f} 0 0 1 {x},{b - 1} V{b} '
-                f'A{f + 1},{f + 1} 0 0 0 {x + f + 1},{o} V{y} Z"/>')
-
-    # where the two rows are when the tab hangs from a body above it
-    first, last = (Y[0], Y[2]) if top else (Y[2], Y[0])
-    out = [put("topleft", X[0], first, W, W, head(X[0], first), False),
-           put("topright", X[2], first, W, W, head(X[2], first), True),
-           put("bottomleft", X[0], last, W, W, feet(X[0], last), False),
-           put("bottomright", X[2], last, W, W, feet(X[2], last), True),
-           put("left", X[0], Y[1], W, c, flank(X[0], Y[1], c), False),
-           put("right", X[2], Y[1], W, c, flank(X[2], Y[1], c), True),
-           put("top", X[1], first, c, W, f'<rect {fill} x="{X[1]}" y="{first}" width="{c}" height="{W}"/>'
-                                         f'<rect {rim} x="{X[1]}" y="{first}" width="{c}" height="1"/>', False),
-           put("bottom", X[1], last, c, W, f'<rect {fill} x="{X[1]}" y="{last}" width="{c}" height="{W}"/>', False),
-           put("center", X[1], Y[1], c, c, f'<rect {fill} x="{X[1]}" y="{Y[1]}" width="{c}" height="{c}"/>', False)]
-    hx = ox + 2 * W + c + 2
-    out += [_hint(f"{prefix}-hint-stretch-borders", hx + 30, oy, 1, 1),
-            _hint(f"{prefix}-hint-top-margin", hx, oy, 1, margin), _hint(f"{prefix}-hint-bottom-margin", hx + 2, oy, 1, margin),
-            _hint(f"{prefix}-hint-left-margin", hx, oy + margin + 2, side, 1),
-            _hint(f"{prefix}-hint-right-margin", hx, oy + margin + 4, side, 1)]
-    return "\n".join(out)
-
-
 def tasks_svg(lines: bool = True) -> str:
     """Running apps get a short pill on the screen edge, the active one a
     longer, brighter pill; launchers have no frame at all. Only hover and
@@ -490,17 +431,14 @@ def controls() -> dict[str, str]:
         ("footer", 10, dict(fill=(TEXT, 0.0), topline=(TEXT, 0.10), margin=6)),
     ) + _hint("hint-top-margin", 870, 0, 1, 6) + _hint("hint-bottom-margin", 872, 0, 1, 6)
       + _hint("hint-left-margin", 870, 10, 6, 1) + _hint("hint-right-margin", 870, 14, 6, 1))
-    # Two things draw with this file. Tabs ask for "north-active-tab" and get the unprefixed frame,
-    # a faint pill. The style plugin gives the tabs of popups and desktop widgets "folder-north" and
-    # "folder-south" instead (style/qml/Tabs.qml), next to the body that it draws there. The names
-    # can't be Plasma's own, because an applet in the panel whose popup is open asks for them too.
-    # It falls back to "active-tab", an underline: its frame is exactly as wide as the applet, so a
-    # filled pill would run into the clock's first and last digit.
+    # Two things draw with this file. Tabs ask for "north-active-tab" and get the
+    # unprefixed frame when it is missing: the selected segment, a faint pill
+    # kept clear of the bar's edges. An open panel applet falls back to
+    # "active-tab" instead, and gets an underline: its frame is exactly as wide as
+    # the applet, so a filled pill would run into the clock's first and last digit.
     files["widgets/tabbar"] = svg(
-        shape("", 12, 2, 2, fill=(TEXT, 0.13), pad=5, margin=11, side=20),
-        folder_tab("folder-north", 2, 120, top=True),
-        folder_tab("folder-south", 2, 200, top=False),
-        task_cell("active-tab", 2, 320, corner=8, line=(FOCUS, 1.0), margin=4))
+        shape("", 12, 2, 2, fill=(TEXT, 0.13), pad=5, margin=11),
+        task_cell("active-tab", 2, 120, corner=8, line=(FOCUS, 1.0), margin=4))
     files["widgets/tasks"] = tasks_svg()
     files["widgets/qdrnt-tasks"] = tasks_svg(lines=False)
     files["widgets/menubaritem"] = svg(grid(

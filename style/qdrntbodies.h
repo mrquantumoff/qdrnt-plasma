@@ -15,20 +15,20 @@ class QQuickWindow;
 
 namespace Qdrnt
 {
-//* the body of Plasma's popups and widgets, and the tabs that are cut out of it
+//* the body of Plasma's popups and widgets
 /**
-The heading of a popup is frost, what is read below it stands on a solid body, and
-the current tab is a part of that body, as in a folder. A Plasma style has pictures for the tab and the heading,
-but none for the body: a popup has one background for all of it. So this finds the headings and the
-tab bars of Plasma's components and puts a body between them and the background, from the last
-heading at the top to the first footer. Applets need nothing for it. See qml/Body.qml.
+The heading of a popup, with its tabs, is frost, and what is read below it stands on a solid body.
+A Plasma style has a picture for the heading, but none for the body: a popup has one background for
+all of it. So this finds the headings and the tab bars of Plasma's components and puts a body
+between them and the background, from the last of them at the top to the first at the bottom.
+Applets need nothing for it. See qml/Body.qml.
 */
-class Folders : public QObject
+class Bodies : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit Folders(QObject *parent);
+    explicit Bodies(QObject *parent);
 
     bool eventFilter(QObject *object, QEvent *event) override;
 
