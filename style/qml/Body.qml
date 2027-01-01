@@ -18,6 +18,12 @@ Item {
     property int from: 0
     property int to: 0
     property bool shown: false
+    // the system tray's ends above its icons, and goes further down for the page of an applet
+    property bool eased: false
+    Behavior on to {
+        enabled: root.eased && root.shown
+        NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
+    }
 
     // the corners of dialogs/background and widgets/background
     readonly property int corner: 20

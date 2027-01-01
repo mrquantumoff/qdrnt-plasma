@@ -203,7 +203,15 @@ Plasma's own widgets and popups get the look of Tokamak's: the header with the s
 the title and the tabs is frost, and the current tab is part of the solid page below it, like
 the tab of a folder. This comes with the Plasma style and the application style, so it
 reaches widgets from the store too, if they use Plasma's heading and tabs. A widget
-without a heading is one frosted card on the desktop.
+without a heading is one frosted card on the desktop. Plasma's analog clock is a round card
+with a tick for each minute.
+
+The arrow in the system tray opens a control centre: tiles for networks, Bluetooth,
+notifications and power, sliders for the volume and the brightness, and what is playing. Each
+leads to the page that Plasma has for it, and a middle-click or the wheel on a tile does the same as
+on its icon in the panel. Only what is in your system tray is there, and it isn't repeated
+among the icons below. To take something out, disable it under *Configure System
+Tray…* → *Entries*.
 
 The package adds widgets of its own. Right-click the desktop or a panel → *Add or Manage
 Widgets…* to find them. None is added for you, and Plasma's own stay as they are.
@@ -217,6 +225,12 @@ Widgets…* to find them. None is added for you, and Plasma's own stay as they a
 | *Timer and Stopwatch* | One tab for each. Set the time with the wheel, the arrow keys, by typing or with a button. Both go on while the computer sleeps or you are logged out |
 | *Weather and Alerts* | The weather for a place, or for where you are, in the next hours and days. Official alerts from Germany, the United States and Canada are shown, each once as a notification. If a service doesn't answer, the alerts from before stay |
 | *Processor*, *Memory*, *Network*, *Disk Space*, *Top Processes* | System monitors. A value above a limit turns yellow, then red. The limits are 80 % and 95 %, and can be changed in the widget's settings; where there is no highest value, as for the network, nothing changes colour |
+| *Now Playing* | The cover, the title and the controls of whatever plays. The cover opens the player |
+| *Speakers and Microphone* | A slider for each of the two in use. In a panel, the wheel changes the volume and a middle-click mutes it. Needs `plasma-pa` |
+| *Battery and Power* | The charge, the time left and the health of the battery, and the power profile. Needs `powerdevil` |
+| *Photo Frame* | A picture, or the pictures of a folder one after the other. Drop them on it |
+| *Picture Puzzle* | Fifteen pieces and a gap, with numbers or with a picture of yours. Click a piece or use the arrow keys |
+| *Dot Clock* | The time in binary: a column of dots for each digit, 8, 4, 2 and 1 from the top |
 | *Overview* | A button for KWin's overview |
 | *Num Lock Status* | Whether Num Lock is on. On Wayland a widget can't switch it |
 

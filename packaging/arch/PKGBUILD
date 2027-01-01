@@ -19,6 +19,8 @@ depends=("qt6-base>=${_qt%.*}" qt6-declarative qt6-svg kdecoration frameworkinte
 optdepends=('breeze-gtk: the GTK theme is built on it'
             'kde-gtk-config: colours and the theme for GTK apps'
             'hunspell: spell checking in the notes widget, with a dictionary such as hunspell-en_us'
+            'plasma-pa: the widget for the speakers and the microphone, and the volume in the system tray'
+            'powerdevil: the battery widget, and the brightness in the system tray'
             'qt6-positioning: the weather widget finds where you are'
             'geoclue: the weather widget finds where you are')
 makedepends=(cmake extra-cmake-modules ninja)

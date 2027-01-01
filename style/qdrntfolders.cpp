@@ -299,6 +299,7 @@ void Folders::place(QQuickItem *background, Surface &surface)
             if (applets && !applets->isVisible()) {
                 const auto overview = applets->property(overviewProperty).value<QQuickItem *>();
                 const bool shown = overview && overview->isVisible() && overview->height() > 0;
+                surface.body->setProperty("eased", shown);
                 if (shown && item->property("position").toInt() != 1) {
                     surface.body->setProperty("from", qRound(band(item).bottom));
                     surface.body->setProperty("to", qRound(band(overview).bottom));
