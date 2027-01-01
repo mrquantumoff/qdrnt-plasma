@@ -6,6 +6,7 @@ find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS Package)
 add_definitions(-DTRANSLATION_DOMAIN=\"qdrnt-widgets\")
 
 add_subdirectory(launcher)
+add_subdirectory(notes)
 add_subdirectory(numlock)
 add_subdirectory(overview)
 add_subdirectory(sensors)

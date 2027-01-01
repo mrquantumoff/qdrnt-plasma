@@ -1,0 +1,27 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "bettio@kde.org, lukas.krop@gmail.com",
+                "Name": "Davide Bettio, Lukas Kropatschek"
+            },
+            {
+                "Email": "niccolo@venerandi.com",
+                "Name": "Niccolò Venerandi"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "Utilities",
+        "Description": "Sticky note with Markdown and spell checking, which can be kept in a synced file",
+        "EnabledByDefault": true,
+        "Icon": "knotes",
+        "License": "GPL-2.0+",
+        "Name": "Markdown Note",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-DropMimeTypes": [
+        "text/plain",
+        "text/richtext"
+    ]
+}

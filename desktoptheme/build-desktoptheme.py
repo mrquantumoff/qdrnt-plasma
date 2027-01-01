@@ -540,6 +540,25 @@ def controls() -> dict[str, str]:
     return files
 
 
+# the same as in widgets/notes/qml/NotePaper.qml
+PAPER = {
+    "white": ("#fbfafb", 1), "yellow": ("#f9e59f", 1), "orange": ("#fbd9b0", 1), "red": ("#f7c5c0", 1),
+    "pink": ("#f9d0e4", 1), "blue": ("#cbe3fb", 1), "green": ("#d3efc6", 1), "black": ("#2b2c33", 1),
+    "translucent": ("#fff", 0.36), "translucent-light": ("#000", 0.36),
+}
+
+
+def notes() -> str:
+    """Plasma's sticky notes: a flat card of paper. Plasma stretches the picture over the whole note."""
+    out = []
+    for i, (name, (color, alpha)) in enumerate(PAPER.items()):
+        x = i * 260
+        out.append(_tile(f"{name}-notes", x, 0, 250, 250,
+                         f'<rect x="{x + 1}" y="1" width="248" height="248" rx="18" fill="{color}" fill-opacity="{alpha}" '
+                         f'stroke="#000" stroke-opacity="0.08"/>'))
+    return svg(*out)
+
+
 def build(out: pathlib.Path, glass: float) -> None:
     out.mkdir(parents=True, exist_ok=True)
     meta = {
@@ -593,7 +612,7 @@ def build(out: pathlib.Path, glass: float) -> None:
         path.write_text(svg(frame(alpha=1.0, **spec)))
     (out / "solid" / "widgets" / "panel-background.svg").write_text(panel(1.0))
 
-    for name, text in controls().items():
+    for name, text in {**controls(), "widgets/notes": notes()}.items():
         path = out / f"{name}.svg"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
