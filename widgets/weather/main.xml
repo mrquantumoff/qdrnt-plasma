@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <entry name="place" type="String">
+      <default></default>
+    </entry>
+    <entry name="latitude" type="Double">
+      <default>0</default>
+    </entry>
+    <entry name="longitude" type="Double">
+      <default>0</default>
+    </entry>
+    <entry name="automatic" type="Bool">
+      <label>Follow the location service of the system</label>
+      <default>false</default>
+    </entry>
+    <entry name="temperatureUnit" type="Int">
+      <label>0: as in the country of the locale, 1: Celsius, 2: Fahrenheit</label>
+      <default>0</default>
+    </entry>
+    <entry name="windUnit" type="Int">
+      <label>0: as in the country of the locale, 1: km/h, 2: m/s, 3: mph, 4: knots</label>
+      <default>0</default>
+    </entry>
+    <entry name="showTemperature" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="notifyAlerts" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="notifiedAlerts" type="StringList">
+      <default></default>
+    </entry>
+  </group>
+</kcfg>

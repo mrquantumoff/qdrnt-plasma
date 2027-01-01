@@ -1,0 +1,8 @@
+[Global]
+Name=Weather
+IconName=weather-clear
+
+[Event/weatherAlert]
+Name=Weather alert
+Comment=An alert was issued for the place of the widget
+Action=Popup

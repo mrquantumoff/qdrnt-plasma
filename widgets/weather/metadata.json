@@ -1,0 +1,20 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "Online Services",
+        "Description": "The weather where you are or anywhere else, for the next hours and days, with official alerts",
+        "EnabledByDefault": false,
+        "Icon": "weather-few-clouds",
+        "License": "GPL-2.0+",
+        "Name": "Weather and Alerts",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "ApplicationStatus"
+}
