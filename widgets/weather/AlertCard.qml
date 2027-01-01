@@ -4,12 +4,13 @@
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PC3
 
 // The first alert, which opens all of them
-PC3.AbstractButton {
+T.Button {
     id: root
 
     required property var alerts
@@ -17,6 +18,8 @@ PC3.AbstractButton {
 
     text: alerts[0]?.title ?? ""
     hoverEnabled: true
+    implicitWidth: implicitContentWidth + leftPadding + rightPadding
+    implicitHeight: implicitContentHeight + topPadding + bottomPadding
     leftPadding: Kirigami.Units.largeSpacing
     rightPadding: Kirigami.Units.largeSpacing
     topPadding: Kirigami.Units.smallSpacing * 1.5

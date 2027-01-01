@@ -6,6 +6,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import QtQuick.Templates as T
 
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PC3
@@ -93,7 +94,7 @@ Item {
                         Repeater {
                             model: root.hasProfiles ? root.applet.profiles.profiles : []
 
-                            PC3.AbstractButton {
+                            T.Button {
                                 id: segment
 
                                 required property string modelData

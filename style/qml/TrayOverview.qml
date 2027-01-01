@@ -306,7 +306,7 @@ Item {
         }
     }
 
-    component Tile: T.AbstractButton {
+    component Tile: T.Button {
         id: tile
 
         required property string name
@@ -455,7 +455,7 @@ Item {
         PC3.ToolTip.delay: Kirigami.Units.toolTipDelay
     }
 
-    component MediaRow: T.AbstractButton {
+    component MediaRow: T.Button {
         id: player
 
         readonly property Item applet: root.media

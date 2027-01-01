@@ -3,12 +3,13 @@
 */
 
 import QtQuick
+import QtQuick.Templates as T
 
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PC3
 
 // The main button: a disc in the accent colour
-PC3.AbstractButton {
+T.Button {
     id: root
 
     implicitWidth: Kirigami.Units.iconSizes.large
