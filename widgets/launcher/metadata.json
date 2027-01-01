@@ -1,0 +1,22 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "niccolo@venerandi.com",
+                "Name": "Niccolò Venerandi"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "Application Launchers",
+        "Description": "Application launcher with a tab for each kind of application, without scrolling",
+        "EnabledByDefault": true,
+        "Icon": "start-here-kde",
+        "License": "GPL-2.0+",
+        "Name": "qdrnt Launcher",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.launchermenu"
+    ]
+}

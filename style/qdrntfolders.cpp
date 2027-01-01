@@ -138,6 +138,13 @@ bool Folders::titles(QQuickItem *item) const
         if (parent->inherits("QQuickToolBar") && parent->property("enabledBorders").isValid()) {
             return true;
         }
+        // the system tray has the name of the open applet next to its heading instead of in it
+        if (!qstrncmp(parent->metaObject()->className(), "PlasmoidPopupsContainer", 23)) {
+            return false;
+        }
+        if (parent->property("plasmoidContainer").isValid()) {
+            return true;
+        }
     }
     return false;
 }
@@ -264,7 +271,14 @@ void Folders::place(QQuickItem *background, Surface &surface)
         if (!seen(item)) {
             continue;
         }
-        const Band tabs = band(item);
+        Band tabs = band(item);
+        // Kickoff's current tab is larger than the bar
+        const auto list = item->property("contentItem").value<QQuickItem *>();
+        if (const auto current = list ? list->property("highlightItem").value<QQuickItem *>() : nullptr) {
+            const QRectF rect = current->mapRectToItem(background, QRectF(0, 0, current->width(), current->height()));
+            tabs.top = tabs.footer ? rect.top() : tabs.top;
+            tabs.bottom = tabs.footer ? tabs.bottom : rect.bottom();
+        }
         // the line around the body is the last one of the tabs
         if (!tabs.footer && (qAbs(top - tabs.bottom) <= Slack || (top == 0 && tabs.top < height / 3))) {
             top = tabs.bottom - 1;

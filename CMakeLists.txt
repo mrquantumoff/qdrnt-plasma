@@ -49,6 +49,10 @@ if(WITH_DECORATIONS)
 endif()
 if(BUILD_WITH_QTQUICK)
     add_subdirectory(kwin-settings)
+    option(WITH_WIDGETS "Build the widgets for Plasma" ON)
+    if(WITH_WIDGETS)
+        add_subdirectory(widgets)
+    endif()
 endif()
 
 # ---- everything that is not compiled: adapter, Plasma style, global theme
