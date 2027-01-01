@@ -14,7 +14,7 @@ import org.kde.plasma.workspace.components as Workspace
 // The first page of the system tray's popup, above its grid of icons: a tile for each of the
 // applets below, the volume, the brightness and what plays. Only what the tray has gets a place
 // here, and it leaves the grid, so that nothing is there twice. Each leads to the page that the
-// applet has in Plasma. Folders puts this into the column of ExpandedRepresentation.qml.
+// applet has in Plasma. Applets puts this into the column of ExpandedRepresentation.qml.
 Item {
     id: root
 

@@ -32,9 +32,6 @@ Rectangle {
     }
     readonly property list<Item> names: ours ? Array.from(grid.children).filter(cell => cell.today === undefined && cell.level !== undefined) : []
 
-    Kirigami.Theme.inherit: false
-    Kirigami.Theme.colorSet: Kirigami.Theme.View
-
     z: -1
     visible: ours && day?.visible === true
     opacity: day?.isCurrent ? 1 : 0.5

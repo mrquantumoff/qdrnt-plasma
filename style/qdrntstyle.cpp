@@ -21,7 +21,7 @@
 #include "qdrntwidgetexplorer.h"
 #include "qdrntwindowmanager.h"
 #if QDRNT_HAVE_QTQUICK
-#include "qdrntbodies.h"
+#include "qdrntapplets.h"
 #include "qdrnttaskindicators.h"
 #if __has_include("qdrntcontentmotion.h")
 #include "qdrntcontentmotion.h"
@@ -624,8 +624,8 @@ void Style::polish(QApplication *application)
         _taskIndicators = new TaskIndicators(this);
         _taskIndicators->setMagnification(StyleConfigData::dockMagnification());
         // one for the application: what it has found stays found in another style
-        if (!application->findChild<Bodies *>(Qt::FindDirectChildrenOnly)) {
-            new Bodies(application);
+        if (!application->findChild<Applets *>(Qt::FindDirectChildrenOnly)) {
+            new Applets(application);
         }
     }
 #endif

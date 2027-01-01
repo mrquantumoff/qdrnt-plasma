@@ -199,11 +199,10 @@ Window Management → *Quadrant Effects*.
 
 ## Widgets
 
-Plasma's own widgets and popups get the look of Tokamak's: the header with the search field,
-the title and the tabs is frost, and what you read below it is on a solid page. This comes with the Plasma style and the application style, so it
-reaches widgets from the store too, if they use Plasma's heading and tabs. A widget
-without a heading is one frosted card on the desktop. Plasma's analog clock is a round card
-with a tick for each minute.
+Plasma's own widgets get the look of Tokamak's, in this theme's glass: a popup and a widget on the
+desktop are one sheet of it, with a bold title, and today is an accent box in the calendar. This
+comes with the Plasma style and the application style, so it reaches widgets from the store too.
+Plasma's analog clock is a round card with a tick for each minute.
 
 The arrow in the system tray opens a control centre: tiles for networks, Bluetooth,
 notifications and power, sliders for the volume and the brightness, and what is playing. Each
