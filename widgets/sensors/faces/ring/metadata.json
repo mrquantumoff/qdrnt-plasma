@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "KSysguard/SensorFace",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "A ring with the values next to it, red above a limit",
+        "Icon": "office-chart-ring",
+        "Id": "org.qdrnt.ring",
+        "License": "LGPL-2.0+",
+        "Name": "Ring and Values",
+        "Version": "1.0",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

@@ -1,0 +1,4 @@
+[Config]
+chartFace=org.qdrnt.bars
+highPrioritySensorIds=["disk/all/usedPercent"]
+lowPrioritySensorIds=["disk/all/free","disk/all/total"]

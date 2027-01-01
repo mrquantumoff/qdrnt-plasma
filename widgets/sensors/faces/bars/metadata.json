@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "KSysguard/SensorFace",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Each value with a bar, red above a limit",
+        "Icon": "office-chart-bar-percentage",
+        "Id": "org.qdrnt.bars",
+        "License": "LGPL-2.0+",
+        "Name": "Values with Bars",
+        "Version": "1.0",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

@@ -1,0 +1,6 @@
+[Config]
+chartFace=org.qdrnt.lines
+highPrioritySensorIds=["network/all/download","network/all/upload"]
+
+[FaceConfig]
+rangeAutoY=true

@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "KSysguard/SensorFace",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Niccolò Venerandi",
+                "Email": "niccolo@venerandi.com"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "The processes that use the most CPU",
+        "Icon": "view-process-system",
+        "Id": "org.qdrnt.processes",
+        "License": "LGPL-2.0+",
+        "Name": "Top Processes",
+        "Version": "1.0",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

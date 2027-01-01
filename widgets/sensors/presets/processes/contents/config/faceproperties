@@ -1,0 +1,3 @@
+[Config]
+chartFace=org.qdrnt.processes
+lowPrioritySensorIds=["cpu/all/usage"]

@@ -1,0 +1,28 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "System Information",
+        "Description": "The speed of downloads and uploads",
+        "EnabledByDefault": true,
+        "FormFactors": [
+            "desktop"
+        ],
+        "Icon": "network-wired",
+        "Id": "org.qdrnt.monitor.network",
+        "License": "GPL-2.0+",
+        "Name": "Network",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "Keywords": "speed;download;upload;",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.systemmonitor"
+    ],
+    "X-Plasma-RootPath": "org.kde.plasma.systemmonitor"
+}

@@ -1,0 +1,28 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "System Information",
+        "Description": "How much memory is used, red above a limit",
+        "EnabledByDefault": true,
+        "FormFactors": [
+            "desktop"
+        ],
+        "Icon": "media-flash",
+        "Id": "org.qdrnt.monitor.memory",
+        "License": "GPL-2.0+",
+        "Name": "Memory",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "Keywords": "ram;swap;",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.systemmonitor"
+    ],
+    "X-Plasma-RootPath": "org.kde.plasma.systemmonitor"
+}

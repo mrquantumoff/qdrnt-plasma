@@ -1,0 +1,28 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "System Information",
+        "Description": "The processes that use the most CPU",
+        "EnabledByDefault": true,
+        "FormFactors": [
+            "desktop"
+        ],
+        "Icon": "view-process-system",
+        "Id": "org.qdrnt.monitor.processes",
+        "License": "GPL-2.0+",
+        "Name": "Top Processes",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "Keywords": "cpu;memory;",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.systemmonitor"
+    ],
+    "X-Plasma-RootPath": "org.kde.plasma.systemmonitor"
+}

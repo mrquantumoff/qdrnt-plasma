@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "KSysguard/SensorFace",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Lines with the values below them, red above a limit",
+        "Icon": "office-chart-line",
+        "Id": "org.qdrnt.lines",
+        "License": "LGPL-2.0+",
+        "Name": "Lines and Values",
+        "Version": "1.0",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}
