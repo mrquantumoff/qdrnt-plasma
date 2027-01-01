@@ -188,6 +188,11 @@
         <default>100</default>
     </entry>
 
+    <!-- qdrnt: what can be clicked is lit by the pointer -->
+    <entry name="Glaze" type="Bool">
+        <default>true</default>
+    </entry>
+
     <!-- qdrnt: size of the dock icon under the pointer in percent, 100 = off -->
     <entry name="DockMagnification" type="Int">
         <default>200</default>

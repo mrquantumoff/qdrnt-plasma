@@ -1,0 +1,184 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Niccolò Venerandi <niccolo@venerandi.com>
+ *
+ * SPDX-License-Identifier: LGPL-3.0-only OR LGPL-2.1-only OR LicenseRef-KDE-Accepted-LGPL
+ */
+
+#pragma once
+
+#include <QColor>
+#include <QElapsedTimer>
+#include <QHash>
+#include <QObject>
+#include <QPointF>
+#include <QPointer>
+#include <QRectF>
+#include <QTimer>
+
+#include <functional>
+#include <memory>
+#include <unordered_map>
+
+class QPalette;
+class QPainter;
+class QStyleOption;
+class QWidget;
+class QWindow;
+
+namespace Qdrnt
+{
+class WidgetGlaze;
+class QuickGlaze;
+
+//* what the light of the pointer looks like on something
+enum class Glaze {
+    None,
+    Ink, // what does something
+    Accent, // what can be selected
+    AccentEven, // the same where the pointer is often far from it, on its label
+    White, // what is filled with a colour already
+};
+
+//* how far the light reaches, in px: the glow of what the pointer comes close to, and on the same thing its edge and the rest of it
+inline constexpr qreal GlazeNear = 60;
+inline constexpr qreal GlazeRim = 88;
+inline constexpr qreal GlazeFill = 160;
+
+//* something that is lit
+struct GlazeShape {
+    QRectF rect;
+    //* -1 for a pill
+    qreal radius = -1;
+    Glaze tone = Glaze::None;
+    //* where the pointer is on it; without one, its rect
+    QRectF hit = {};
+};
+
+struct GlazeLook {
+    //* right at the pointer
+    QColor rim;
+    QColor fill;
+    //* how much of that there is far from it
+    qreal rimFar = 0;
+    qreal fillFar = 0;
+
+    GlazeLook() = default;
+    GlazeLook(Glaze tone, const QColor &text, const QColor &accent);
+    GlazeLook(Glaze tone, const QPalette &palette);
+};
+
+//* 1 at the pointer, 0 from `reach` on
+qreal glazeFalloff(qreal distance, qreal reach);
+
+//* where the pointer is in a window, and how much it is there: this fades when it enters or leaves
+struct GlazePointer {
+    QPointF at;
+    bool inside = false;
+    qreal presence = 0;
+};
+
+//* how much light one thing gets
+class Glow
+{
+public:
+    //* what it is painted with
+    qreal rim = 0;
+    qreal fill = 0;
+    QPointF at;
+
+    enum Place {
+        Outside,
+        On,
+        OnInner, // on something inside of it, which is lit instead
+    };
+
+    //* returns whether it goes on in the next frame though the pointer rests
+    bool advance(const GlazePointer &pointer, const QPointF &at, qreal distance, Place place, qreal ms);
+
+    //* the part of the thing that looks different from `before`
+    QRectF changed(const Glow &before, const QRectF &rect, const GlazeLook &look) const;
+
+    bool isDark() const
+    {
+        return rim <= 0 && _hover <= 0;
+    }
+
+private:
+    qreal _hover = 0;
+    qreal _share = 1;
+};
+
+//* everything in one window that can be lit
+class GlazeScene : public QObject
+{
+    Q_OBJECT
+
+public:
+    using QObject::QObject;
+
+    //* returns whether it goes on in the next frame though the pointer rests
+    virtual bool update(const GlazePointer &pointer, qreal ms) = 0;
+};
+
+//* Tokamak's glaze: what can be clicked is lit by the pointer
+/**
+What the pointer comes close to begins to glow with its whole outline, what it is on is lit
+most, and more where the pointer is. See docs/motion.md for the numbers.
+
+One for the application, whatever the number of styles. It knows where the pointer is in the
+windows with something to light, and wakes up once per frame while that changes or a light fades.
+*/
+class GlazeLight : public QObject
+{
+    Q_OBJECT
+
+public:
+    static std::shared_ptr<GlazeLight> instance();
+    ~GlazeLight() override;
+
+    //* `speed` is the animation duration factor, 0 for no fades
+    void setup(bool enabled, qreal speed);
+
+    bool isEnabled() const
+    {
+        return _enabled;
+    }
+
+    //* for the style: this is being painted. Draws the light it has, and keeps it up to date
+    void paint(QPainter *painter, const QStyleOption *option, const QWidget *widget, const GlazeShape &shape);
+
+    //* follow the pointer in this window
+    void watch(QWindow *window, GlazeScene *scene);
+    //* something in the window is not where it was
+    void invalidate(QWindow *window);
+    const GlazePointer *pointer(QWindow *window) const;
+
+    bool eventFilter(QObject *object, QEvent *event) override;
+
+private:
+    GlazeLight();
+
+    struct Window {
+        QPointer<GlazeScene> scene;
+        GlazePointer pointer;
+        bool moved = false;
+        bool fading = false;
+    };
+
+    void tick();
+    void wake();
+    void move(QWindow *window, const QPointF &at);
+    void leave(QWindow *window);
+    void clear();
+
+    bool _enabled = false;
+    qreal _speed = 1;
+    //* the last one to touch the screen was a finger
+    bool _touch = false;
+    QTimer _clock;
+    QElapsedTimer _elapsed;
+    std::unordered_map<QWindow *, Window> _windows;
+    std::unique_ptr<WidgetGlaze> _widgets;
+    QuickGlaze *_quick = nullptr;
+};
+}
