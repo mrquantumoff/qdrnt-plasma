@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Quadrant"
+            }
+        ],
+        "Category": "Appearance",
+        "Description": "Fades the windows out while you log out",
+        "EnabledByDefault": true,
+        "Id": "qdrnt_logout",
+        "License": "GPL",
+        "Name": "Quadrant Logout"
+    },
+    "X-KDE-Ordering": 50,
+    "X-Plasma-API": "javascript"
+}
