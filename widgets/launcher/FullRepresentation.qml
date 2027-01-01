@@ -242,10 +242,9 @@ PlasmaExtras.Representation {
             active: visited
         }
 
-        PC3.SwipeView {
+        Pages {
             id: pages
             anchors.fill: parent
-            interactive: false
             visible: !root.searching
             currentIndex: heading.tabIndex
 
@@ -278,10 +277,9 @@ PlasmaExtras.Representation {
             }
         }
 
-        PC3.SwipeView {
+        Pages {
             id: results
             anchors.fill: parent
-            interactive: false
             visible: root.searching
             currentIndex: heading.searchTabIndex
 

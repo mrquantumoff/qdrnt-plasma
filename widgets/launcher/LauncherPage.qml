@@ -237,10 +237,9 @@ Item {
         }
     }
 
-    PC3.SwipeView {
+    Pages {
         id: view
         anchors.fill: parent
-        interactive: false
         currentIndex: root.pageIndex
 
         Repeater {

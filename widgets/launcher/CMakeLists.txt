@@ -15,6 +15,7 @@ plasma_add_applet(org.qdrnt.launcher
         Header.qml
         LauncherItem.qml
         LauncherPage.qml
+        Pages.qml
         Results.qml
         ResultsPage.qml
         SectionHeader.qml
