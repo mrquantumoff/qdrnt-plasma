@@ -9,6 +9,7 @@ import QtQuick.Layouts
 
 import org.kde.draganddrop as DragDrop
 import org.kde.kirigami as Kirigami
+import org.kde.kitemmodels as KItemModels
 import org.kde.plasma.components as PC3
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.extras as PlasmaExtras
@@ -57,10 +58,38 @@ PlasmoidItem {
         function counted(): void {
             root.count = rowCount();
         }
+
+        // KIO gives every file twice when another widget lists the trash at the same time, as after logging in
+        property int attempts: 0
+        function doubled(): bool {
+            const role = KItemModels.KRoleNames.role("url");
+            const seen = new Set();
+            for (let row = 0; row < rowCount(); ++row) {
+                seen.add(String(data(index(row, 0), role)));
+            }
+            return role >= 0 && seen.size < rowCount();
+        }
+        onListingCompleted: {
+            if (attempts < 5 && doubled()) {
+                ++attempts;
+                again.start();
+            } else {
+                attempts = 0;
+            }
+        }
         onRowsInserted: counted()
         onRowsRemoved: counted()
         onModelReset: counted()
         onLayoutChanged: counted()
+    }
+
+    Timer {
+        id: again
+        interval: 200 + Math.random() * 800
+        onTriggered: {
+            folder.url = "";
+            folder.url = "trash:/";
+        }
     }
 
     Folder.ItemViewAdapter {
