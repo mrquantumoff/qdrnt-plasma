@@ -76,6 +76,12 @@ void WidgetScene::paint(QPainter *painter, QWidget *widget, const QStyleOption *
         _watched = window;
         _light->watch(window, this);
     }
+    // a native widget gets the pointer in a window of its own
+    for (auto native = widget; native && native != _window; native = native->parentWidget()) {
+        if (native->internalWinId() && native->windowHandle()) {
+            _light->follow(native->windowHandle());
+        }
+    }
 
     const QTransform transform = painter->worldTransform();
     const QRectF rect = transform.mapRect(shape.rect);

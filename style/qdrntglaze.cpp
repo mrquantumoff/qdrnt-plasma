@@ -180,25 +180,28 @@ void GlazeLight::clear()
         disconnect(window, nullptr, this, nullptr);
     }
     _windows.clear();
+    for (const auto child : std::as_const(_children)) {
+        child->removeEventFilter(this);
+        disconnect(child, nullptr, this, nullptr);
+    }
+    _children.clear();
     _widgets->clear();
 }
 
 void GlazeLight::paint(QPainter *painter, const QStyleOption *option, const QWidget *widget, const GlazeShape &shape)
 {
-    if (!_enabled) {
-        return;
-    }
     GlazeShape lit = shape;
     if (!(option->state & QStyle::State_Enabled)) {
         lit.tone = Glaze::None;
     }
 #if QDRNT_HAVE_QTQUICK
+    // also while it is off: nothing is painted again when it is switched on
     if (!widget && option->styleObject) {
         _quick->painted(option->styleObject, lit, option->palette);
         return;
     }
 #endif
-    if (lit.tone != Glaze::None) {
+    if (_enabled && lit.tone != Glaze::None) {
         _widgets->paint(painter, option, lit);
     }
 }
@@ -217,6 +220,18 @@ void GlazeLight::watch(QWindow *window, GlazeScene *scene)
     if (window->type() == Qt::Popup) {
         leave(nullptr);
     }
+}
+
+void GlazeLight::follow(QWindow *child)
+{
+    if (_children.contains(child)) {
+        return;
+    }
+    _children.insert(child);
+    child->installEventFilter(this);
+    connect(child, &QObject::destroyed, this, [this, child] {
+        _children.remove(child);
+    });
 }
 
 void GlazeLight::invalidate(QWindow *window)
@@ -242,7 +257,13 @@ static bool isTouch(const QEvent *event)
 
 bool GlazeLight::eventFilter(QObject *object, QEvent *event)
 {
-    const auto window = static_cast<QWindow *>(object);
+    const auto source = static_cast<QWindow *>(object);
+    auto window = source;
+    QPointF origin;
+    while (window->parent() && !_windows.contains(window)) {
+        origin += window->position();
+        window = window->parent();
+    }
     switch (event->type()) {
     case QEvent::TouchBegin:
         if (isTouch(event)) {
@@ -264,12 +285,12 @@ bool GlazeLight::eventFilter(QObject *object, QEvent *event)
     case QEvent::Enter:
         // a window can come up below a finger
         if (!_touch) {
-            move(window, static_cast<QSinglePointEvent *>(event)->position());
+            move(window, origin + static_cast<QSinglePointEvent *>(event)->position(), source);
         }
         break;
     case QEvent::Leave:
     case QEvent::Hide:
-        leave(window);
+        leave(window, source);
         break;
     case QEvent::Show:
         // the others get no events while a popup is open, not even that the pointer has left
@@ -283,7 +304,7 @@ bool GlazeLight::eventFilter(QObject *object, QEvent *event)
     return false;
 }
 
-void GlazeLight::move(QWindow *window, const QPointF &at)
+void GlazeLight::move(QWindow *window, const QPointF &at, QWindow *source)
 {
     // popups, and windows with a pressed button, also get what happens outside of them
     if (!QRectF(QPointF(), window->size()).contains(at)) {
@@ -291,7 +312,11 @@ void GlazeLight::move(QWindow *window, const QPointF &at)
         return;
     }
     const auto it = _windows.find(window);
-    if (it == _windows.end() || (it->second.pointer.inside && it->second.pointer.at == at)) {
+    if (it == _windows.end()) {
+        return;
+    }
+    it->second.source = source;
+    if (it->second.pointer.inside && it->second.pointer.at == at) {
         return;
     }
     it->second.pointer.at = at;
@@ -300,10 +325,11 @@ void GlazeLight::move(QWindow *window, const QPointF &at)
     wake();
 }
 
-void GlazeLight::leave(QWindow *window)
+void GlazeLight::leave(QWindow *window, QWindow *source)
 {
     for (auto &[other, state] : _windows) {
-        if ((!window || other == window) && state.pointer.inside) {
+        // the pointer can already be in another part of the same window
+        if ((!window || other == window) && (!source || source == state.source) && state.pointer.inside) {
             state.pointer.inside = false;
             state.moved = true;
             wake();

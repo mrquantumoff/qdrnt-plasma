@@ -239,6 +239,31 @@ private Q_SLOTS:
         QCOMPARE(difference(picture(window), dark, other.geometry()), 0);
     }
 
+    void nativeChildren()
+    {
+        QWidget window;
+        QWidget box(&window);
+        box.setGeometry(20, 20, 360, 260);
+        QPushButton button(QStringLiteral("Native"), &box);
+        button.setGeometry(50, 50, 120, 34);
+        box.winId();
+        show(window, {400, 300});
+        const QImage dark = picture(window);
+        const QRect rect = button.geometry().translated(box.pos());
+        QTest::mouseMove(box.windowHandle(), {190, 60});
+        QTest::qWait(300);
+        QVERIFY(difference(picture(window), dark, rect) > 5);
+        // from one part of the window into another one
+        QTest::mouseMove(window.windowHandle(), {212, 80});
+        QEvent late(QEvent::Leave);
+        QCoreApplication::sendEvent(box.windowHandle(), &late);
+        QTest::qWait(300);
+        QVERIFY(difference(picture(window), dark, rect) > 5);
+        leave(window);
+        QTest::qWait(600);
+        QVERIFY(difference(picture(window), dark, window.rect()) <= 1);
+    }
+
     void repaintsLittle()
     {
         constexpr int Columns = 40;

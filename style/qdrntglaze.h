@@ -13,8 +13,10 @@
 #include <QPointF>
 #include <QPointer>
 #include <QRectF>
+#include <QSet>
 #include <QTimer>
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <unordered_map>
@@ -52,6 +54,8 @@ struct GlazeShape {
     Glaze tone = Glaze::None;
     //* where the pointer is on it; without one, its rect
     QRectF hit = {};
+    //* in Qt Quick, where it is not `radius`: from the top left one on, clockwise
+    std::array<float, 4> corners = {-1, -1, -1, -1};
 };
 
 struct GlazeLook {
@@ -91,6 +95,13 @@ public:
         On,
         OnInner, // on something inside of it, which is lit instead
     };
+
+    Glow() = default;
+    //* of something that had no light so far
+    explicit Glow(Place place)
+        : _share(place == OnInner ? 0 : 1)
+    {
+    }
 
     //* returns whether it goes on in the next frame though the pointer rests
     bool advance(const GlazePointer &pointer, const QPointF &at, qreal distance, Place place, qreal ms);
@@ -149,7 +160,9 @@ public:
 
     //* follow the pointer in this window
     void watch(QWindow *window, GlazeScene *scene);
-    //* something in the window is not where it was
+    //* the same when it is in this one, which is somewhere inside of a watched one
+    void follow(QWindow *child);
+    //* something in the window is not what or where it was
     void invalidate(QWindow *window);
     const GlazePointer *pointer(QWindow *window) const;
 
@@ -161,14 +174,16 @@ private:
     struct Window {
         QPointer<GlazeScene> scene;
         GlazePointer pointer;
+        //* the one that got the last event, itself or one that it follows
+        QWindow *source = nullptr;
         bool moved = false;
         bool fading = false;
     };
 
     void tick();
     void wake();
-    void move(QWindow *window, const QPointF &at);
-    void leave(QWindow *window);
+    void move(QWindow *window, const QPointF &at, QWindow *source);
+    void leave(QWindow *window, QWindow *source = nullptr);
     void clear();
 
     bool _enabled = false;
@@ -178,6 +193,7 @@ private:
     QTimer _clock;
     QElapsedTimer _elapsed;
     std::unordered_map<QWindow *, Window> _windows;
+    QSet<QWindow *> _children;
     std::unique_ptr<WidgetGlaze> _widgets;
     QuickGlaze *_quick = nullptr;
 };
