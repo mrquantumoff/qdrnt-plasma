@@ -51,13 +51,15 @@ Item {
         value: 0
         when: cover.visible
     }
+    // The three for good: a Binding that is destroyed leaves its value behind when the Plasma style changes
     Instantiator {
-        model: root.ours ? root.lines : []
+        model: 3
         delegate: Binding {
-            required property Item modelData
-            target: modelData
+            required property int index
+            target: root.lines[index] ?? null
             property: "color"
             value: root.Kirigami.Theme.textColor
+            when: root.ours
         }
     }
 

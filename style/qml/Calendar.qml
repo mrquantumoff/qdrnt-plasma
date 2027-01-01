@@ -30,7 +30,7 @@ Rectangle {
         }
         return null;
     }
-    readonly property list<Item> names: ours ? Array.from(grid.children).filter(cell => cell.today === undefined && cell.level !== undefined) : []
+    readonly property list<Item> names: Array.from(grid.children).filter(cell => cell.today === undefined && cell.level !== undefined)
 
     z: -1
     visible: ours && day?.visible === true
@@ -56,17 +56,22 @@ Rectangle {
         when: root.ours
     }
 
+    // All seven for good: a Binding that is destroyed leaves its value behind when the Plasma style changes
     Instantiator {
-        model: root.names
+        model: 7
 
         delegate: QtObject {
-            required property Item modelData
+            id: name
+
+            required property int index
+            readonly property Item heading: root.names[index] ?? null
             readonly property list<Binding> bindings: [
-                Binding { target: modelData; property: "font.capitalization"; value: Font.AllUppercase },
-                Binding { target: modelData; property: "font.pointSize"; value: Kirigami.Theme.smallFont.pointSize },
-                Binding { target: modelData; property: "font.weight"; value: Font.DemiBold },
-                Binding { target: modelData; property: "font.letterSpacing"; value: 0.6 },
-                Binding { target: modelData; property: "opacity"; value: 0.6 }
+                Binding { target: name.heading; property: "font.capitalization"; value: Font.AllUppercase; when: root.ours },
+                Binding { target: name.heading; property: "font.pointSize"; value: Kirigami.Theme.smallFont.pointSize; when: root.ours },
+                Binding { target: name.heading; property: "font.weight"; value: Font.DemiBold; when: root.ours },
+                // Qt doesn't restore this one
+                Binding { target: name.heading; property: "font.letterSpacing"; value: root.ours ? 0.6 : 0 },
+                Binding { target: name.heading; property: "opacity"; value: 0.6; when: root.ours }
             ]
         }
     }
