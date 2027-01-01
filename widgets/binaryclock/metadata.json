@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "Date and Time",
+        "Description": "The time in binary numbers, a dot for each bit",
+        "EnabledByDefault": false,
+        "Icon": "preferences-system-time",
+        "License": "GPL-2.0+",
+        "Name": "Dot Clock",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

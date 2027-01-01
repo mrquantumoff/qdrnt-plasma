@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "Fun and Games",
+        "Description": "Fifteen pieces and one gap: slide them into order, with numbers or a picture of yours",
+        "EnabledByDefault": false,
+        "Icon": "fifteenpuzzle",
+        "License": "GPL-2.0+",
+        "Name": "Picture Puzzle",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

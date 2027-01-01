@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "Multimedia",
+        "Description": "What is playing, with its cover, a slider for the position and the controls",
+        "EnabledByDefault": false,
+        "Icon": "applications-multimedia",
+        "License": "GPL-2.0+",
+        "Name": "Now Playing",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

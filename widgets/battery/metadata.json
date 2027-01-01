@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "System Information",
+        "Description": "The charge, the time left and the health of the batteries, and the power profile",
+        "EnabledByDefault": false,
+        "Icon": "battery-full",
+        "License": "GPL-2.0+",
+        "Name": "Battery and Power",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

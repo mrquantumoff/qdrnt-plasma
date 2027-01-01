@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "Graphics",
+        "Description": "Your pictures, up to the round corners of the frame",
+        "EnabledByDefault": false,
+        "Icon": "view-preview",
+        "License": "GPL-2.0+",
+        "Name": "Photo Frame",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

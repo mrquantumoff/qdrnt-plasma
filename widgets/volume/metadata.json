@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "qdrnt"
+            }
+        ],
+        "BugReportUrl": "https://github.com/mrquantumoff/qdrnt-plasma/issues",
+        "Category": "Multimedia",
+        "Description": "The volume of the speakers and the microphone in use",
+        "EnabledByDefault": false,
+        "Icon": "audio-volume-high",
+        "License": "GPL-2.0+",
+        "Name": "Speakers and Microphone",
+        "Website": "https://github.com/mrquantumoff/qdrnt-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
