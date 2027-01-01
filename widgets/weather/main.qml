@@ -75,7 +75,7 @@ PlasmoidItem {
     Plasmoid.status: weather.alerts.length > 0 ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.ActiveStatus
     Plasmoid.busy: weather.loading && !weather.current
     toolTipMainText: configured ? place : Plasmoid.title
-    toolTipSubText: weather.current ? [weather.temperature + " " + weather.condition].concat(weather.alerts.map(a => a.title)).join("\n") : configured ? "" : i18nc("@info:tooltip", "Choose a place in the settings")
+    toolTipSubText: weather.current ? [weather.temperature + " " + weather.condition].concat(weather.alerts.map(a => a.title), weather.alertFailures > 0 ? [i18nc("@info:tooltip", "No answer about alerts")] : []).join("\n") : configured ? "" : i18nc("@info:tooltip", "Choose a place in the settings")
 
     Plasmoid.contextualActions: [
         PlasmaCore.Action {

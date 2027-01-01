@@ -57,12 +57,14 @@ function searchUrl(name, language) {
 // Each gives a list of {key, title, text, severe, until}
 const SERVICES = [
     {
+        name: "dwd",
         covers: (lat, lon) => lat > 47 && lat < 55.3 && lon > 5.8 && lon < 15.1,
         url: (lat, lon) => "https://maps.dwd.de/geoserver/dwd/ows?service=WFS&version=2.0.0&request=GetFeature&typeName=dwd:Warnungen_Gemeinden"
-            + "&outputFormat=application/json&propertyName=IDENTIFIER,EVENT,HEADLINE,DESCRIPTION,INSTRUCTION,SEVERITY,EXPIRES"
+            + "&outputFormat=application/json&propertyName=IDENTIFIER,EVENT,HEADLINE,DESCRIPTION,INSTRUCTION,SEVERITY,ONSET,EXPIRES"
             + "&cql_filter=" + encodeURIComponent("INTERSECTS(THE_GEOM,POINT(" + lat + " " + lon + "))"),
         read: answer => answer.features.map(f => f.properties).map(p => ({
-            key: p.EVENT + p.EXPIRES,
+            // an update can end later, but begins at the same time
+            key: p.EVENT + p.ONSET,
             title: p.HEADLINE,
             text: [p.DESCRIPTION, p.INSTRUCTION].filter(t => t).join("\n\n"),
             severe: p.SEVERITY === "Severe" || p.SEVERITY === "Extreme",
@@ -70,6 +72,7 @@ const SERVICES = [
         })),
     },
     {
+        name: "nws",
         covers: (lat, lon) => lat > 13 && lat < 72 && (lon < -64 || lon > 144),
         url: (lat, lon) => "https://api.weather.gov/alerts/active?status=actual&point=" + lat + "," + lon,
         read: answer => answer.features.map(f => f.properties).map(p => {
@@ -85,6 +88,7 @@ const SERVICES = [
         }),
     },
     {
+        name: "eccc",
         covers: (lat, lon) => lat > 41.6 && lat < 84 && lon > -141.1 && lon < -52.5,
         url: (lat, lon) => "https://api.weather.gc.ca/collections/weather-alerts/items?f=json&bbox="
             + [lon, lat, lon + 0.001, lat + 0.001].map(n => n.toFixed(3)).join(","),

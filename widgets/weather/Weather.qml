@@ -27,6 +27,7 @@ QtObject {
 
     property int generation: 0
     property int failures: 0
+    property int alertFailures: 0
     property double updated: 0
 
     readonly property var current: forecast?.current ?? null
@@ -145,21 +146,25 @@ QtObject {
         const services = Meteo.alertServices(latitude, longitude);
         let waiting = services.length;
         let found = [];
-        let reached = true;
+        let missing = false;
         for (const service of services) {
             Meteo.get(service.url(Number(latitude.toFixed(2)), Number(longitude.toFixed(2))), (answer, status) => {
-                // outside its country the American one answers with an error
                 if (ours !== root.generation) {
                     return;
                 }
                 if (answer?.features) {
-                    found = found.concat(service.read(answer));
-                } else if (status === 0) {
-                    reached = false;
+                    found = found.concat(service.read(answer).map(a => Object.assign(a, {"service": service.name})));
+                } else if (status !== 400 && status !== 404) {
+                    // Outside its country the American one answers with these two. Anything else says nothing about the
+                    // alerts, so the ones from before stay
+                    missing = true;
+                    found = found.concat(alerts.filter(a => a.service === service.name));
                 }
-                if (--waiting === 0 && reached) {
+                if (--waiting === 0) {
+                    alertFailures = missing ? alertFailures + 1 : 0;
+                    found = found.filter(a => !(a.until < Date.now())).sort((a, b) => b.severe - a.severe || b.until - a.until);
                     const keys = found.map(a => a.key);
-                    alerts = found.filter((a, i) => keys.indexOf(a.key) === i && !(a.until < Date.now())).sort((a, b) => b.severe - a.severe);
+                    alerts = found.filter((a, i) => keys.indexOf(a.key) === i);
                 }
             });
         }
@@ -171,6 +176,7 @@ QtObject {
         alerts = [];
         failed = false;
         failures = 0;
+        alertFailures = 0;
         updated = 0;
         Qt.callLater(update);
     }
@@ -181,7 +187,8 @@ QtObject {
         repeat: true
         interval: 30000
         onTriggered: {
-            const wait = root.failures > 0 ? Math.min(20, Math.pow(2, root.failures - 1)) : 20;
+            const failures = Math.max(root.failures, root.alertFailures);
+            const wait = failures > 0 ? Math.min(20, Math.pow(2, failures - 1)) : 20;
             if (Date.now() - Math.max(root.updated, root.asked) > wait * 60000) {
                 root.asked = Date.now();
                 root.update();
