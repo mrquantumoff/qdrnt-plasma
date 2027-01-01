@@ -113,7 +113,17 @@ Item {
         when: root.ours
     }
 
+    // the arrow keys go from the heading to the tiles, and on to the grid
+    property Item above: null
+    Binding {
+        target: root.grid.KeyNavigation
+        property: "up"
+        value: places.itemAt(Math.max(0, places.count - 2))
+        when: root.visible && places.count > 0
+    }
+
     Component.onCompleted: {
+        above = grid.KeyNavigation.up;
         hiddenModel = grid.layout.model;
         wholeModel = hiddenModel?.sourceModel ?? null;
         if (ours && wholeModel) {
@@ -157,6 +167,7 @@ Item {
             columnSpacing: content.spacing
 
             Repeater {
+                id: places
                 model: root.tiles
 
                 Tile {
@@ -167,6 +178,10 @@ Item {
                     applet: root.applets[modelData] ?? null
                     Layout.fillWidth: true
                     Layout.columnSpan: index === root.tiles.length - 1 && index % 2 === 0 ? 2 : 1
+                    KeyNavigation.left: places.itemAt(index - 1)
+                    KeyNavigation.right: places.itemAt(index + 1)
+                    KeyNavigation.up: places.itemAt(index - 2) ?? root.above
+                    KeyNavigation.down: places.itemAt(index + 2) ?? root.grid.layout
                 }
             }
         }
@@ -354,7 +369,8 @@ Item {
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.MiddleButton | Qt.RightButton
-            readonly property MouseArea target: tile.small as MouseArea ?? null
+            // it has one of its own when it does more than to open the page
+            readonly property var target: tile.small instanceof MouseArea ? tile.small : null
 
             onPressed: mouse => {
                 if (mouse.button === Qt.RightButton) {
@@ -362,8 +378,13 @@ Item {
                 }
             }
             onClicked: mouse => {
-                if (mouse.button === Qt.MiddleButton) {
-                    target?.clicked(mouse);
+                if (mouse.button !== Qt.MiddleButton) {
+                    return;
+                }
+                if (target) {
+                    target.clicked(mouse);
+                } else {
+                    tile.applet.plasmoid.secondaryActivated();
                 }
             }
             onWheel: wheel => target ? target.wheel(wheel) : wheel.accepted = false
