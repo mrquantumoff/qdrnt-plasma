@@ -43,4 +43,5 @@ function fadeIn(window) {
 // What opens from then on stays visible: a program may ask whether to save something.
 effects.sessionStateChanged.connect(() => {
     effects.stackingOrder.forEach(effects.sessionState === Globals.Quitting ? fadeOut : fadeIn);
+    effects.addRepaintFull(); // an animation that is turned back after its end doesn't ask for a frame
 });
