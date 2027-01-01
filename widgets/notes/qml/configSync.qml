@@ -72,7 +72,7 @@ KCM.SimpleKCM {
         QQC2.Label {
             Layout.fillWidth: true
             Layout.maximumWidth: Kirigami.Units.gridUnit * 20
-            text: i18nc("@info", "Choose a file in a folder synced with Nextcloud, Syncthing or similar to share this note with other computers. Other notes using the same file show the same text. A .md file keeps formatting as Markdown.")
+            text: i18nc("@info", "Choose a file in a folder synced with Nextcloud, Syncthing or similar to share this note with other computers. Other notes using the same file show the same text. A .md file keeps formatting as Markdown, other files only get the text. If two computers change the note at the same time, both versions are kept.")
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont

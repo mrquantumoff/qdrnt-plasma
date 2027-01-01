@@ -12,6 +12,7 @@ plasma_add_applet(org.qdrnt.notes GENERATE_APPLET_CLASS
         abstractnoteloader.cpp
         documenthandler.cpp
         filesystemnoteloader.cpp
+        markdown.cpp
         note.cpp
         noteiconengine.cpp
         notemanager.cpp

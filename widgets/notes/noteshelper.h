@@ -7,6 +7,7 @@
 
 #include <QIcon>
 #include <QObject>
+#include <QUrl>
 #include <qqmlregistration.h>
 
 class NotesHelper : public QObject
@@ -21,6 +22,8 @@ public:
     ~NotesHelper() override = default;
 
     Q_INVOKABLE QString fileContents(const QString &path) const;
+
+    Q_INVOKABLE QUrl fileUrl(const QString &path) const;
 
     Q_INVOKABLE bool folderExists(const QString &filePath) const;
 

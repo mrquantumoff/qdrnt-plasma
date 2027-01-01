@@ -31,3 +31,36 @@ QString Note::noteText() const
 {
     return m_noteText;
 }
+
+bool Note::isEdited() const
+{
+    return m_edited;
+}
+
+void Note::setEdited(bool edited)
+{
+    if (edited == m_edited) {
+        return;
+    }
+    m_edited = edited;
+    Q_EMIT editedChanged();
+}
+
+QString Note::otherVersion() const
+{
+    return m_otherVersion;
+}
+
+void Note::setOtherVersion(const QString &path)
+{
+    if (path == m_otherVersion) {
+        return;
+    }
+    m_otherVersion = path;
+    Q_EMIT otherVersionChanged();
+}
+
+void Note::forgetOtherVersion()
+{
+    setOtherVersion(QString());
+}

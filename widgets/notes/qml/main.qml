@@ -172,7 +172,7 @@ PlasmoidItem {
                     top: parent.top
                     left: parent.left
                     right: parent.right
-                    bottom: fontButtons.top
+                    bottom: otherVersion.top
                     bottomMargin: Kirigami.Units.largeSpacing
                 }
 
@@ -266,15 +266,30 @@ PlasmoidItem {
                         throttledTextSaver?.restart();
                     }
 
-                    // update the note if the source changes, but only if the user isn't editing it currently
+                    // update the note if the source changes, but only if the user isn't editing it currently.
+                    // No binding, because it would also set the text that was just saved, and clear the undo history
+                    readonly property Note note: root.note
+                    onNoteChanged: showNote()
+                    function showNote() {
+                        if (!note || textDocument.modified || text === note.noteText) {
+                            return;
+                        }
+                        const position = cursorPosition;
+                        text = note.noteText;
+                        textDocument.modified = false;
+                        cursorPosition = Math.min(position, length);
+                    }
+                    Connections {
+                        target: root.note
+                        function onNoteTextChanged() {
+                            mainTextArea.showNote();
+                        }
+                    }
                     Binding {
-                        target: mainTextArea
-                        property: "text"
-                        value: note.noteText
-                        when: !mainTextArea.activeFocus
-                        // don't restore an empty value (which IS empty by default when the applet starts up),
-                        // instead only remove this binding for the time when the user edits the content.
-                        restoreMode: Binding.RestoreBinding
+                        target: root.note
+                        property: "edited"
+                        value: mainTextArea.textDocument.modified
+                        restoreMode: Binding.RestoreNone
                     }
 
                     onActiveFocusChanged: {
@@ -568,6 +583,50 @@ PlasmoidItem {
                     anchors.fill: parent
                     cursorShape: mainTextArea.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor
                     acceptedButtons: Qt.NoButton
+                }
+            }
+
+            // Both versions are kept when two computers change the note at the same time
+            RowLayout {
+                id: otherVersion
+
+                readonly property string path: root.note?.otherVersion ?? ""
+
+                anchors {
+                    bottom: fontButtons.top
+                    left: parent.left
+                    right: parent.right
+                }
+                height: visible ? implicitHeight : 0
+                visible: path !== ""
+                spacing: Kirigami.Units.smallSpacing
+
+                PlasmaComponents3.Label {
+                    Layout.fillWidth: true
+                    text: i18nc("@info", "There is another version of this note")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: textIconColor
+                }
+                PlasmaComponents3.ToolButton {
+                    icon.name: "document-open-symbolic"
+                    icon.color: textIconColor
+                    text: i18nc("@action:button", "Open the other version")
+                    display: PlasmaComponents3.AbstractButton.IconOnly
+                    onClicked: Qt.openUrlExternally(NotesHelper.fileUrl(otherVersion.path))
+                    PlasmaComponents3.ToolTip.text: text + "\n" + otherVersion.path
+                    PlasmaComponents3.ToolTip.visible: hovered
+                    PlasmaComponents3.ToolTip.delay: Kirigami.Units.toolTipDelay
+                }
+                PlasmaComponents3.ToolButton {
+                    icon.name: "dialog-close-symbolic"
+                    icon.color: textIconColor
+                    text: i18nc("@action:button", "Hide this message")
+                    display: PlasmaComponents3.AbstractButton.IconOnly
+                    onClicked: root.note.forgetOtherVersion()
+                    PlasmaComponents3.ToolTip.text: text
+                    PlasmaComponents3.ToolTip.visible: hovered
+                    PlasmaComponents3.ToolTip.delay: Kirigami.Units.toolTipDelay
                 }
             }
 

@@ -418,6 +418,14 @@ void DocumentHandler::autoFormat()
     cursor.setPosition(position);
     const QChar typed = m_doc->characterAt(position - 1);
 
+    // A horizontal line has no text of its own, what is typed on it would not be saved
+    if (QTextBlockFormat format = cursor.blockFormat(); cursor.block().length() > 1 && format.hasProperty(QTextFormat::BlockTrailingHorizontalRulerWidth)) {
+        format.clearProperty(QTextFormat::BlockTrailingHorizontalRulerWidth);
+        cursor.joinPreviousEditBlock();
+        cursor.setBlockFormat(format);
+        cursor.endEditBlock();
+    }
+
     if (typed == QChar::ParagraphSeparator) {
         QTextCharFormat charFormat = cursor.blockCharFormat();
         QTextBlockFormat blockFormat = cursor.blockFormat();

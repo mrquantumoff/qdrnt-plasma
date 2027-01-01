@@ -34,6 +34,11 @@ QString NotesHelper::fileContents(const QString &path) const
     return QString::fromUtf8(file.readAll());
 }
 
+QUrl NotesHelper::fileUrl(const QString &path) const
+{
+    return QUrl::fromLocalFile(path);
+}
+
 bool NotesHelper::folderExists(const QString &filePath) const
 {
     return QFileInfo(filePath).absoluteDir().exists();
