@@ -51,20 +51,18 @@ Item {
         y: Math.round(root.height * (1 - root.step / root.highest))
         width: chart.width
         height: 1
-        color: Kirigami.Theme.textColor
-        opacity: 0.16
-        visible: scale.visible
+        color: Qt.alpha(Kirigami.Theme.textColor, 0.16)
+        // of an item that isn't visible no child is, so the label can't be asked
+        visible: root.showScale && root.config.showYAxisLabels && root.step > 0
 
         QQC2.Label {
             id: scale
             x: parent.width + Kirigami.Units.smallSpacing * 2
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.showScale && root.config.showYAxisLabels && root.step > 0
             text: Formatter.Formatter.formatValueShowNull(root.step, sensors.unit).replace(/[.,]0+(?=\D|$)/, "")
             textFormat: Text.PlainText
             font: Kirigami.Theme.smallFont
-            opacity: 1
-            color: Kirigami.Theme.textColor
+            opacity: 0.66
         }
     }
 

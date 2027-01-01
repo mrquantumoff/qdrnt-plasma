@@ -22,6 +22,7 @@ Item {
 
     Row {
         id: row
+        anchors.verticalCenter: parent.verticalCenter
 
         Repeater {
             model: root.hours.filter((hour, i) => i % root.step === 0).slice(0, root.count)

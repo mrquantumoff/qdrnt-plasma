@@ -29,7 +29,7 @@ PlasmaExtras.Representation {
     Layout.minimumWidth: Kirigami.Units.gridUnit * 11
     Layout.minimumHeight: Kirigami.Units.gridUnit * 8
     Layout.preferredWidth: Kirigami.Units.gridUnit * 19
-    Layout.preferredHeight: popup ? Kirigami.Units.gridUnit * 24 : Kirigami.Units.gridUnit * 12
+    Layout.preferredHeight: popup ? Kirigami.Units.gridUnit * 24 : Kirigami.Units.gridUnit * 10
 
     header: popup && !inTray ? heading : null
 
@@ -181,6 +181,7 @@ PlasmaExtras.Representation {
             HoursView {
                 id: hours
                 Layout.fillWidth: true
+                Layout.fillHeight: !days.visible
                 visible: root.height > Kirigami.Units.gridUnit * (root.weather.alerts.length > 0 ? 12 : 9)
                 hours: root.weather.hours
             }
@@ -217,7 +218,7 @@ PlasmaExtras.Representation {
 
             Item {
                 Layout.fillHeight: true
-                visible: !days.visible
+                visible: !days.visible && !hours.visible
             }
         }
 
