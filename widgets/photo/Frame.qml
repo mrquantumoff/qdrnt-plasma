@@ -108,17 +108,24 @@ MouseArea {
         }
     }
 
-    component StepButton: PC3.RoundButton {
+    component StepButton: PC3.ToolButton {
+        id: step
         anchors.verticalCenter: parent.verticalCenter
         z: 2
         visible: root.several && opacity > 0
         opacity: root.containsMouse || hovered || activeFocus ? 1 : 0
         display: PC3.AbstractButton.IconOnly
+        implicitWidth: implicitHeight
+
+        PC3.ToolTip.text: text
+        PC3.ToolTip.visible: hovered
+        PC3.ToolTip.delay: Kirigami.Units.toolTipDelay
+
         background: Rectangle {
             radius: height / 2
-            color: Qt.alpha(Kirigami.Theme.backgroundColor, parent.hovered ? 0.95 : 0.8)
-            border.width: parent.visualFocus ? 2 : 1
-            border.color: parent.visualFocus ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, 0.13)
+            color: Qt.alpha(Kirigami.Theme.backgroundColor, step.hovered ? 0.95 : 0.8)
+            border.width: step.visualFocus ? 2 : 1
+            border.color: step.visualFocus ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, 0.13)
         }
 
         Behavior on opacity {
