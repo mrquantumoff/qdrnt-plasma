@@ -38,11 +38,12 @@ Rectangle {
     z: -1
     visible: ours && day?.visible === true
     opacity: day?.isCurrent ? 1 : 0.5
-    x: Math.round(grid.x + (day?.x ?? 0) + ((day?.width ?? 0) - width) / 2)
-    y: Math.round(grid.y + (day?.y ?? 0) + ((day?.height ?? 0) - height) / 2)
-    width: Math.min((day?.width ?? 0) - 4, 96)
-    height: Math.min((day?.height ?? 0) - 4, 64)
-    radius: Math.min(10, height / 3)
+    // the highlight that it covers, with the corners of widgets/viewitem
+    x: grid.x + (day?.x ?? 0)
+    y: grid.y + (day?.y ?? 0)
+    width: day?.width ?? 0
+    height: day?.height ?? 0
+    radius: 12
     color: Kirigami.Theme.highlightColor
 
     Binding {
