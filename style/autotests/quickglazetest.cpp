@@ -12,6 +12,7 @@
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QScopeGuard>
 #include <QStyleFactory>
 #include <QTest>
 
@@ -60,6 +61,17 @@ class QuickGlazeTest : public QObject
 private:
     QQmlEngine _engine;
     CountingStyle *_style = nullptr;
+
+    void installStyle()
+    {
+        // all styles share a light, which goes with the last one
+        qApp->setStyle(QStringLiteral("fusion"));
+        const auto style = QStyleFactory::create(QStringLiteral("qdrnt"));
+        QVERIFY(style);
+        _style = new CountingStyle(style);
+        qApp->setStyle(_style);
+        setGlaze(true);
+    }
 
     void setGlaze(bool on)
     {
@@ -134,11 +146,7 @@ private:
 private Q_SLOTS:
     void initTestCase()
     {
-        const auto style = QStyleFactory::create(QStringLiteral("qdrnt"));
-        QVERIFY(style);
-        _style = new CountingStyle(style);
-        qApp->setStyle(_style);
-        setGlaze(true);
+        installStyle();
         if (!load("Button {}")) {
             QSKIP("needs qqc2-desktop-style");
         }
@@ -278,6 +286,30 @@ private Q_SLOTS:
         QVERIFY(!isLit(window.get(), "hidden"));
         QVERIFY(isLit(window.get(), "corners"));
         QVERIFY(isLit(window.get(), "nested"));
+    }
+
+    void backgroundsInPlasma()
+    {
+        // the light looks at the name when it is made
+        const QString name = QCoreApplication::applicationName();
+        QCoreApplication::setApplicationName(QStringLiteral("plasmashell"));
+        installStyle();
+        const auto restore = qScopeGuard([&] {
+            QCoreApplication::setApplicationName(name);
+            installStyle();
+        });
+        // a row of the launcher, and a notification
+        const auto window = load(R"(
+            T.ItemDelegate { objectName: "row"; width: 100; height: 40; hoverEnabled: false
+                property Item mouseArea: Item {}
+                background: Loader { active: false } }
+            T.SwipeDelegate { objectName: "notification"; x: 120; width: 100; height: 40; hoverEnabled: true }
+        )");
+        QVERIFY(window);
+        QTest::mouseMove(window.get(), {110, 20});
+        QTest::qWait(400);
+        QVERIFY(isLit(window.get(), "row"));
+        QVERIFY(!isLit(window.get(), "notification"));
     }
 
     void whatIsCovered()

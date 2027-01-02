@@ -588,15 +588,9 @@ GlazeShape QuickGlaze::shapeOf(QQuickItem *item)
     }
 
     auto part = item->property(kind == Kind::Mark ? "indicator" : "background").value<QQuickItem *>();
+    // one without a background has no shape to light, like Plasma's notifications, which are all of their window
     if (!part) {
-        // the rows of the application launcher have their highlight below them
-        if (!_isPlasma || kind != Kind::Delegate) {
-            return {};
-        }
-        shape.rect = QRectF(0, 0, item->width(), item->height());
-        shape.radius = PlasmaRadius;
-        shape.hit = shape.rect;
-        return shape;
+        return {};
     }
 
     // Plasma hides the background of what lies on the highlight of a list, and the launcher's rows only have one
