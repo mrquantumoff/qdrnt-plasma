@@ -22,6 +22,8 @@ QtObject {
         LiftedCard {
             z: -1
             anchors.fill: parent
+            // tiles can have space around them
+            anchors.margins: parent?.topInset ?? 0
         }
     }
 

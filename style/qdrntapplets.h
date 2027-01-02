@@ -19,7 +19,7 @@ namespace Qdrnt
 /**
 Finds the titles of headings, the pages of the calendar, the cover in the media player and the system
 tray's grid of icons when they come into a window, and adds to them from qml/: Title, Calendar, Cover
-and TrayOverview. Applets need nothing
+and TrayOverview. The launcher's tiles get some space between them. Applets need nothing
 for it, and where the QML is not what is expected, nothing is added.
 */
 class Applets : public QObject
@@ -40,6 +40,8 @@ private:
     void dress(QQuickItem *item, const QString &file, const QString &property);
     //* tiles and sliders above the grid of the system tray, see qml/TrayOverview.qml
     void overlook(QQuickItem *container);
+    //* keeps the highlights of the launcher's tiles apart
+    void separate(QQuickItem *tile);
     //* the file from qml/, in the engine of `from`
     QObject *create(const QString &file, QQuickItem *parent, QQuickItem *from, const QVariantMap &properties);
 

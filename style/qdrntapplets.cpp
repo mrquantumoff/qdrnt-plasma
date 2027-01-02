@@ -11,6 +11,7 @@
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTimer>
@@ -22,6 +23,9 @@
 namespace Qdrnt
 {
 static const char dressedProperty[] = "_qdrnt_dressed";
+
+//* px between two tiles of the launcher. With more, names of one word do not fit
+static constexpr qreal TileGap = 16;
 
 Applets::Applets(QObject *parent)
     : QObject(parent)
@@ -110,6 +114,30 @@ void Applets::consider(QQuickItem *item)
     }
     if (!qstrncmp(item->metaObject()->className(), "PlasmoidPopupsContainer", 23)) {
         overlook(item);
+        return;
+    }
+    if (item->inherits("QQuickItemDelegate") && item->property("dragIconItem").value<QQuickItem *>()) {
+        separate(item);
+    }
+}
+
+void Applets::separate(QQuickItem *tile)
+{
+    const auto content = tile->parentItem();
+    const auto view = content ? content->parentItem() : nullptr;
+    if (!view || !view->inherits("QQuickGridView") || tile->property(dressedProperty).toBool()) {
+        return;
+    }
+    tile->setProperty(dressedProperty, true);
+    // its rows make room for that, but not its columns, or there would be fewer
+    if (!view->property(dressedProperty).toBool()) {
+        view->setProperty(dressedProperty, true);
+        QQmlProperty::write(view, QStringLiteral("cellHeight"), view->property("cellHeight").toReal() + TileGap);
+    }
+    for (const auto side : {"left", "right", "top", "bottom"}) {
+        const QByteArray padding = QByteArray(side) + "Padding";
+        QQmlProperty::write(tile, QLatin1String(side) + QLatin1String("Inset"), TileGap / 2);
+        QQmlProperty::write(tile, QString::fromLatin1(padding), tile->property(padding.constData()).toReal() + TileGap / 2);
     }
 }
 

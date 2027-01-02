@@ -22,6 +22,8 @@ Item {
         LiftedCard {
             z: -1
             anchors.fill: parent
+            // tiles can have space around them
+            anchors.margins: parent?.topInset ?? 0
         }
     }
 
@@ -38,7 +40,7 @@ Item {
 
     LiftedCard {
         anchors.fill: parent
-        anchors.margins: root.shadow
+        anchors.margins: root.shadow + (root.cell?.topInset ?? 0)
         coloursOf: root.cell ?? root.view
     }
     ShaderEffectSource {
