@@ -48,6 +48,10 @@ struct Light {
     float far[2];
     float reach[2];
     float corners[4];
+    float pulse[4];
+    float wave[4];
+    float soft;
+    float pulseFill;
     float pixel;
 };
 
@@ -99,6 +103,9 @@ bool LightShader::updateUniformData(RenderState &state, QSGMaterial *material, Q
     for (float &channel : light.fill) {
         channel *= state.opacity();
     }
+    for (float &channel : light.pulse) {
+        channel *= state.opacity();
+    }
     auto data = state.uniformData()->data();
     std::memcpy(data, state.combinedMatrix().constData(), 64);
     std::memcpy(data + 64, &light, sizeof(Light));
@@ -140,7 +147,7 @@ void GlazeItem::setShape(const GlazeShape &shape, const GlazeLook &look)
 
 QSGNode *GlazeItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
 {
-    if (glow.rim <= 0 || width() <= 0 || height() <= 0) {
+    if ((glow.rim <= 0 && glow.pulse.isOver()) || width() <= 0 || height() <= 0) {
         delete node;
         return nullptr;
     }
@@ -166,6 +173,13 @@ QSGNode *GlazeItem::updatePaintNode(QSGNode *node, UpdatePaintNodeData *)
     values.reach[0] = GlazeRim;
     values.reach[1] = GlazeFill;
     std::copy(_corners.begin(), _corners.end(), values.corners);
+    setColor(values.pulse, _look.pulseRim, glow.pulse.isOver() ? 0 : glow.pulse.strength());
+    values.pulseFill = _look.pulseFill.alphaF() / _look.pulseRim.alphaF();
+    values.wave[0] = glow.pulse.at.x() - x();
+    values.wave[1] = glow.pulse.at.y() - y();
+    values.wave[2] = glow.pulse.front();
+    values.wave[3] = glow.pulse.band();
+    values.soft = glow.pulse.soft();
     values.pixel = 1 / window()->effectiveDevicePixelRatio();
     light->markDirty(QSGNode::DirtyMaterial);
     return light;
@@ -323,7 +337,7 @@ static GlazeLook lookOf(const QObject *theme, Glaze tone)
 bool QuickScene::update(const GlazePointer &pointer, qreal ms)
 {
     std::vector<Found> found;
-    if (pointer.presence > 0) {
+    if (pointer.presence > 0 || pointer.pressed) {
         findInWindow(pointer.at, found);
     }
 
@@ -341,7 +355,7 @@ bool QuickScene::update(const GlazePointer &pointer, qreal ms)
     const auto advance = [&](GlazeItem *item, const QPointF &at, qreal distance, Glow::Place place) {
         const Glow old = item->glow;
         fading |= item->glow.advance(pointer, at, distance, place, ms);
-        if (item->glow.rim != old.rim || item->glow.fill != old.fill || (item->glow.rim > 0 && item->glow.at != old.at)) {
+        if (!old.pulse.isOver() || item->glow.rim != old.rim || item->glow.fill != old.fill || (item->glow.rim > 0 && item->glow.at != old.at)) {
             item->update();
         }
         if (item->glow.isDark()) {
@@ -359,6 +373,7 @@ bool QuickScene::update(const GlazePointer &pointer, qreal ms)
         if (known == before.end() && distance >= GlazeNear && &one != top) {
             continue;
         }
+        const bool clicked = pointer.pressed && &one == top;
         const auto place = &one == top ? Glow::On : one.contains && pointer.inside ? Glow::OnInner : Glow::Outside;
         GlazeItem *item = nullptr;
         if (known != before.end()) {
@@ -367,6 +382,9 @@ bool QuickScene::update(const GlazePointer &pointer, qreal ms)
             // an item that is made and gone again would cause another frame each time
             Glow glow(place);
             fading |= glow.advance(pointer, one.at, distance, place, ms);
+            if (clicked) {
+                glow.pulse.start(one.at, one.shape.rect);
+            }
             if (glow.isDark()) {
                 continue;
             }
@@ -379,6 +397,9 @@ bool QuickScene::update(const GlazePointer &pointer, qreal ms)
         item->setZ(isMark ? 0.5 : -0.5);
         item->setShape(one.shape, lookOf(item->theme, one.shape.tone));
         if (known != before.end()) {
+            if (clicked) {
+                item->glow.pulse.start(one.at, one.shape.rect);
+            }
             advance(item, one.at, distance, place);
         } else {
             _lit.emplace_back(item);
@@ -442,6 +463,10 @@ bool QuickGlaze::eventFilter(QObject *object, QEvent *event)
                 watch(widget->quickWindow());
             }
         }
+    } else if (event->type() == QEvent::MouseButtonPress && object->isWindowType() && _scenes.contains(static_cast<QQuickWindow *>(object))) {
+        // while a tooltip or another popup is shown, Qt keeps this from the filters of the window. Where it does
+        // not, the same press only begins the same wave again
+        _light->eventFilter(object, event);
     }
     return false;
 }
@@ -643,7 +668,8 @@ GlazeShape QuickGlaze::shapeOf(QQuickItem *item)
             }
         }
         if (!radius.isValid() && kind == Kind::Tab) {
-            shape.rect.adjust(0, PlasmaTabMargin, 0, -PlasmaTabMargin);
+            // and they lie right beside each other
+            shape.rect.adjust(1, PlasmaTabMargin, -1, -PlasmaTabMargin);
             shape.radius = PlasmaTabRadius;
         }
     }

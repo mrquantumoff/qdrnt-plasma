@@ -14,6 +14,12 @@ layout(std140, binding = 0) uniform buf {
     float fill;
     vec2 size;
     vec2 at;
+    // the wave of a click: where it began, how far it is, and how wide behind and before that
+    vec2 pulseAt;
+    float pulse;
+    float front;
+    float band;
+    float soft;
 };
 layout(binding = 1) uniform sampler2D source;
 
@@ -43,5 +49,9 @@ void main()
     float away = distance(position, at) / max(size.x, size.y);
     float above = 0.85 * rim * line * mix(0.3, 1.0, falloff(away / 1.1));
     float below = 0.2 * fill * here * mix(0.25, 1.0, falloff(away / 1.0));
-    fragColor = vec4(above + below * (1.0 - above)) * qt_Opacity;
+    float light = above + below * (1.0 - above);
+
+    float ahead = distance(position, pulseAt) - front;
+    float passing = pulse * falloff(ahead > 0.0 ? ahead / soft : ahead / band) * max(0.34 * here, 0.9 * line);
+    fragColor = vec4(passing + light * (1.0 - passing)) * qt_Opacity;
 }

@@ -15,6 +15,10 @@ layout(std140, binding = 0) uniform buf {
     vec2 far;
     vec2 reach;
     vec4 corners;
+    vec4 pulse;
+    vec4 wave;
+    float soft;
+    float pulseFill;
     float pixel;
 };
 

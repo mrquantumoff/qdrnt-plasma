@@ -106,14 +106,22 @@ the distance over the reach, to a part that is left everywhere:
 | Check boxes, radio buttons, switches, in the same colour | 56 % | 75 % | 10 % | 71 % |
 | On something filled with a colour, in white | 42 % | 20 % | 10 % | 29 % |
 
-- From 60 px on, a thing glows with `(1 - (d/60)²)²` of 55 % of its rim and 14 % of its
+- From 60 px on, a thing glows with `(1 - (d/60)²)²` of 35 % of its rim and 9 % of its
   fill, d being the distance to its outline. The one the pointer is on has all of it. When
   one lies in another, only the inner one is lit.
 - Light comes in 150 ms and goes in 200 ms. When the pointer comes into the window or leaves
   it, all of it takes 160 ms.
 - The dock's icons are lit in white on their own outline, 1.6 px wide and up to 85 %, and on
   the rest of them, up to 20 %. Both fall over the size of the icon, to 30 % and 25 %. An icon
-  next to the pointer has up to 80 % of that rim and 30 % of the fill.
+  next to the pointer has up to 50 % of that rim and 20 % of the fill.
+- A click with the left button sends a wave across the thing, from where it was clicked, in the
+  same colours: 90 % on the rim and 34 % on the fill, in the colour of the text 90 % and 22 %,
+  in light 55 % and 12 %. With r the distance to the furthest corner, it is bright at its front,
+  fades over 0.55 r (26 to 90 px) behind it and 0.2 r (10 to 30 px) before it. The front goes
+  `(r + 0.55 r) · (1 - (1 - t)^1.7)` far and loses t³ of its light, t being the part of 480 ms.
+  It goes on over what is selected or disabled by that click. Without animations there is none.
+- Outlines never touch: two things that lie side by side leave at least 2 px. Between the tiles
+  of Plasma's launcher there are 16 px, for which its rows get higher and its tiles narrower.
 - Disabled things, text fields, the current tab and lists that are only read stay dark.
   A finger leaves no light, not even where the last touch was.
 - Tokamak's fills are half as strong again; here they are on top of the fill that a control

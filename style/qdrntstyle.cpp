@@ -4947,7 +4947,8 @@ bool Style::drawPanelButtonCommandPrimitive(const QStyleOption *option, QPainter
     // qdrnt: hovered parts of the breadcrumb are neutral pills inside its pill, a circle under an arrow
     if (widget && widget->inherits("KDEPrivate::KUrlNavigatorButtonBase")) {
         const QRectF bounds = QRectF(widget->rect()).adjusted(0, 4, 0, -4);
-        QRectF at = QRectF(option->rect) & bounds;
+        // the parts lie right beside each other
+        QRectF at = QRectF(option->rect).adjusted(1, 0, -1, 0) & bounds;
         if (at.width() < at.height()) {
             const qreal size = std::min(bounds.width(), at.height());
             at = QRectF(at.center().x() - size / 2, at.center().y() - size / 2, size, size);
@@ -5394,7 +5395,7 @@ bool Style::drawPanelItemViewItemPrimitive(const QStyleOption *option, QPainter 
     // qdrnt: on top of the backgrounds below
     const auto glaze = qScopeGuard([&] {
         if (isTable || !singleItem) {
-            glazeItem(painter, viewItemOption, abstractItemView, rect, isTable ? 0 : _helper->frameRadius(PenWidth::Frame));
+            glazeItem(painter, viewItemOption, abstractItemView, isTable ? rect.adjusted(1, 1, -1, -1) : rect, isTable ? 0 : _helper->frameRadius(PenWidth::Frame));
         } else {
             const QRectF tile = itemTile(option, painter, rect);
             glazeItem(painter, viewItemOption, abstractItemView, tile, itemRadius(option, tile));
@@ -6608,7 +6609,7 @@ bool Style::drawMenuItemControl(const QStyleOption *option, QPainter *painter, c
         _helper->renderPill(painter, at, _helper->alphaColor(accent, sunken ? 0.3 : 0.14), accent, 1.5);
         painter->restore();
     };
-    const QRectF itemRect = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5);
+    const QRectF itemRect = QRectF(rect).adjusted(0.5, 1, -0.5, -1);
     const auto menu = qobject_cast<const QMenu *>(widget);
     if (selected || sunken) {
         renderHighlight(menu ? _animations->slideEngine().moveTo(menu, rect.topLeft(), itemRect) : itemRect);
@@ -7775,7 +7776,8 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         painter->setBrush(_helper->alphaColor(text, 0.07));
         painter->drawPath(_helper->roundedPath(trackRect, trackCorners, trackRect.height() / 2));
         painter->restore();
-        QRectF segment = trackRect.adjusted(2, 2, -2, -2);
+        const QRectF own = trackRect.adjusted(2, 2, -2, -2);
+        QRectF segment = own;
         if (selected) {
             // the pill travels; the selected tab is painted last, over its neighbours
             segment = _animations->slideEngine().moveTo(tabBar, tabBar->currentIndex(), segment);
@@ -7783,7 +7785,7 @@ bool Style::drawTabBarTabShapeControl(const QStyleOption *option, QPainter *pain
         } else if (enabled && (hovered || down)) {
             _helper->renderPill(painter, segment, _helper->alphaColor(text, down ? 0.1 : 0.05 * std::max<qreal>(animation, 0.0) + (hovered ? 0.03 : 0.0)));
         }
-        _glaze->paint(painter, option, widget, {segment, -1, selected ? Glaze::None : Glaze::Accent, rect});
+        _glaze->paint(painter, option, widget, {own, -1, selected ? Glaze::None : Glaze::Accent, rect});
         return true;
     }
 

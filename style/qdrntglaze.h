@@ -65,6 +65,9 @@ struct GlazeLook {
     //* how much of that there is far from it
     qreal rimFar = 0;
     qreal fillFar = 0;
+    //* the same where the wave of a click is
+    QColor pulseRim;
+    QColor pulseFill;
 
     GlazeLook() = default;
     GlazeLook(Glaze tone, const QColor &text, const QColor &accent);
@@ -79,6 +82,29 @@ struct GlazePointer {
     QPointF at;
     bool inside = false;
     qreal presence = 0;
+    //* a click begins here, which only the update right at it is told
+    bool pressed = false;
+};
+
+//* the wave that runs from a click across the thing that was clicked
+struct GlazePulse {
+    QPointF at;
+    //* to the furthest corner
+    qreal reach = 0;
+    //* 1 when it is over
+    qreal age = 1;
+
+    void start(const QPointF &from, const QRectF &rect);
+
+    bool isOver() const
+    {
+        return age >= 1;
+    }
+    //* px: how far it has come, how much is lit behind that, and how soon it ends before it
+    qreal front() const;
+    qreal band() const;
+    qreal soft() const;
+    qreal strength() const;
 };
 
 //* how much light one thing gets
@@ -89,6 +115,8 @@ public:
     qreal rim = 0;
     qreal fill = 0;
     QPointF at;
+    //* on top of that
+    GlazePulse pulse;
 
     enum Place {
         Outside,
@@ -111,7 +139,7 @@ public:
 
     bool isDark() const
     {
-        return rim <= 0 && _hover <= 0;
+        return rim <= 0 && _hover <= 0 && pulse.isOver();
     }
 
 private:
@@ -134,7 +162,8 @@ public:
 //* Tokamak's glaze: what can be clicked is lit by the pointer
 /**
 What the pointer comes close to begins to glow with its whole outline, what it is on is lit
-most, and more where the pointer is. See docs/motion.md for the numbers.
+most, and more where the pointer is. A click sends a wave of light across it. See docs/motion.md
+for the numbers.
 
 One for the application, whatever the number of styles. It knows where the pointer is in the
 windows with something to light, and wakes up once per frame while that changes or a light fades.
@@ -184,6 +213,7 @@ private:
     void wake();
     void move(QWindow *window, const QPointF &at, QWindow *source);
     void leave(QWindow *window, QWindow *source = nullptr);
+    void press(QWindow *window);
     void clear();
 
     bool _enabled = false;

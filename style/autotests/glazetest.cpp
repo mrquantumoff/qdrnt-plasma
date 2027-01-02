@@ -222,6 +222,91 @@ private Q_SLOTS:
         QCOMPARE(paints.counts.value(&button), 2);
     }
 
+    void clickSendsAWave()
+    {
+        QWidget window;
+        QPushButton button(QStringLiteral("Wave"), &window);
+        button.setGeometry(20, 20, 560, 34);
+        QPushButton other(QStringLiteral("Other"), &window);
+        other.setGeometry(20, 58, 560, 34);
+        show(window, {600, 300});
+        // far from the pointer, where the pressed button's own colour can be told from it
+        const QRect near(70, 24, 20, 26);
+        const QRect far(500, 24, 20, 26);
+        const auto handle = window.windowHandle();
+        const auto light = [](const QImage &image, const QRect &rect) {
+            qint64 sum = 0;
+            for (int y = rect.top(); y <= rect.bottom(); ++y) {
+                for (int x = rect.left(); x <= rect.right(); ++x) {
+                    sum += qGray(image.pixel(x, y));
+                }
+            }
+            return double(sum) / (rect.width() * rect.height());
+        };
+        for (const auto mouse : {Qt::LeftButton, Qt::RightButton}) {
+            move(window, {40, 36});
+            QTest::qWait(500);
+            const QImage before = picture(window);
+            QTest::mousePress(handle, mouse, {}, {40, 36});
+            double nearFirst = 0;
+            double most = 0;
+            double otherMost = 0;
+            double atNear = 0;
+            QElapsedTimer clock;
+            clock.start();
+            while (clock.elapsed() < 600) {
+                QTest::qWait(16);
+                const QImage now = picture(window);
+                // against each other: pressing changes all of it
+                const double lead = (light(now, near) - light(before, near)) - (light(now, far) - light(before, far));
+                if (clock.elapsed() < 120) {
+                    nearFirst = std::max(nearFirst, std::abs(lead));
+                }
+                atNear = std::max(atNear, lead);
+                most = std::min(most, lead);
+                otherMost = std::max(otherMost, std::abs(light(now, other.geometry()) - light(before, other.geometry())));
+            }
+            qInfo("button %d: near first %.1f, then far %.1f, the other one %.1f", int(mouse), nearFirst, -most, otherMost);
+            if (mouse == Qt::LeftButton) {
+                QVERIFY(nearFirst > 5);
+                QVERIFY(-most > 5);
+            } else {
+                QVERIFY(nearFirst < 1);
+                QVERIFY(-most < 1);
+            }
+            QVERIFY(otherMost < 1);
+            QTest::mouseRelease(handle, mouse, {}, {40, 36});
+            QTest::qWait(400);
+            QVERIFY(difference(picture(window), before, far) <= 1);
+        }
+
+        Paints paints;
+        QTest::qWait(300);
+        QCOMPARE(paints.total, 0);
+    }
+
+    void waveGoesOnOverTheCurrentTab()
+    {
+        QWidget window;
+        QTabBar tabs(&window);
+        tabs.addTab(QStringLiteral("First"));
+        tabs.addTab(QStringLiteral("Second"));
+        tabs.setGeometry(20, 20, 360, 40);
+        show(window, {400, 300});
+        const QPoint at = tabs.pos() + tabs.tabRect(1).center();
+        move(window, at);
+        QTest::qWait(300);
+        QTest::mouseClick(window.windowHandle(), Qt::LeftButton, {}, at);
+        QCOMPARE(tabs.currentIndex(), 1);
+        QTest::qWait(120);
+        const QImage during = picture(window);
+        QTest::qWait(900);
+        const QImage after = picture(window);
+        QVERIFY(difference(during, after, tabs.tabRect(1).translated(tabs.pos())) > 10);
+        window.repaint();
+        QCOMPARE(picture(window), after);
+    }
+
     void touchLeavesNothing()
     {
         QWidget window;

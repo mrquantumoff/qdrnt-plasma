@@ -28,6 +28,7 @@ QtObject {
     property bool glaze: false
     // not for a finger, which leaves no pointer behind
     property bool lit: false
+    signal clicked()
     property real glow: glaze && lit ? 1 : 0
     Behavior on glow {
         NumberAnimation {

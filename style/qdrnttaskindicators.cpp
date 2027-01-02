@@ -45,8 +45,9 @@ bool TaskIndicators::eventFilter(QObject *object, QEvent *event)
             }
             placeToolTip();
         }
-    } else if ((event->type() == QEvent::MouseMove || event->type() == QEvent::Leave) && _windows.contains(object)) {
-        point(object, event->type() == QEvent::MouseMove ? static_cast<QMouseEvent *>(event) : nullptr);
+    } else if ((event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonPress || event->type() == QEvent::Leave)
+               && _windows.contains(object)) {
+        point(object, event->type() == QEvent::Leave ? nullptr : static_cast<QMouseEvent *>(event));
     }
     return false;
 }
@@ -71,6 +72,9 @@ void TaskIndicators::point(QObject *panel, const QMouseEvent *event)
         }
         dock->setProperty("lit", over && event->pointingDevice()->type() != QInputDevice::DeviceType::TouchScreen);
         dock->setProperty("hovered", over);
+        if (over && event->type() == QEvent::MouseButtonPress && event->button() == Qt::LeftButton) {
+            QMetaObject::invokeMethod(dock, "clicked");
+        }
     }
 }
 

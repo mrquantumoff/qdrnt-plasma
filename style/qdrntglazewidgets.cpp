@@ -40,6 +40,32 @@ static QBrush lightAt(const QPointF &at, qreal reach, QColor color, qreal far)
     return gradient;
 }
 
+static QBrush waveOf(const GlazePulse &pulse, const QPointF &at, QColor color)
+{
+    const qreal front = pulse.front();
+    const qreal end = front + pulse.soft();
+    QRadialGradient gradient(at, end);
+    const qreal peak = color.alphaF() * pulse.strength();
+    const auto stop = [&](qreal distance, qreal light) {
+        color.setAlphaF(peak * light);
+        gradient.setColorAt(std::clamp(distance / end, 0.0, 1.0), color);
+    };
+    constexpr int Stops = 8;
+    for (int i = Stops; i >= 0; --i) {
+        const qreal behind = pulse.band() * i / Stops;
+        if (behind <= front) {
+            stop(front - behind, glazeFalloff(i, Stops));
+        }
+    }
+    if (front < pulse.band()) {
+        stop(0, glazeFalloff(front, pulse.band()));
+    }
+    for (int i = 1; i <= Stops; ++i) {
+        stop(front + pulse.soft() * i / Stops, glazeFalloff(i, Stops));
+    }
+    return gradient;
+}
+
 WidgetScene::WidgetScene(QWidget *window, GlazeLight *light)
     : GlazeScene(window)
     , _window(window)
@@ -85,6 +111,10 @@ void WidgetScene::paint(QPainter *painter, QWidget *widget, const QStyleOption *
 
     const QTransform transform = painter->worldTransform();
     const QRectF rect = transform.mapRect(shape.rect);
+    const bool dark = shape.tone == Glaze::None;
+    if (dark && !_widgets.contains(widget)) {
+        return;
+    }
     Widget &known = this->known(widget);
     auto &boxes = known.boxes;
     if (const auto item = qstyleoption_cast<const QStyleOptionViewItem *>(option); item && !known.item.isValid() && item->index.isValid()) {
@@ -98,6 +128,10 @@ void WidgetScene::paint(QPainter *painter, QWidget *widget, const QStyleOption *
         const QPointF moved = box.rect.center() - rect.center();
         return std::abs(moved.x()) + std::abs(moved.y()) < 3 && std::abs(box.rect.width() - rect.width()) + std::abs(box.rect.height() - rect.height()) < 12;
     });
+    // what was clicked and is the current one since then still has its wave
+    if (dark && (box == boxes.end() || box->glow.pulse.isOver())) {
+        return;
+    }
     const auto pointer = _light->pointer(_watched);
     if (box == boxes.end()) {
         boxes.emplace_back();
@@ -111,18 +145,20 @@ void WidgetScene::paint(QPainter *painter, QWidget *widget, const QStyleOption *
         }
     }
     box->rect = rect;
-    box->hit = shape.hit.isNull() ? rect : transform.mapRect(shape.hit);
-    if (box->tone != shape.tone || box->stale) {
-        box->tone = shape.tone;
+    box->hit = dark ? QRectF() : shape.hit.isNull() ? rect : transform.mapRect(shape.hit);
+    if (!dark && (box->tone != shape.tone || box->stale)) {
         box->look = GlazeLook(shape.tone, option->palette);
     }
+    box->tone = shape.tone;
     box->stale = false;
 
     const Glow &glow = box->glow;
-    if (glow.rim <= 0) {
+    const bool isLit = glow.rim > 0 && !dark;
+    if (!isLit && glow.pulse.isOver()) {
         return;
     }
     const QPointF at = transform.inverted().map(glow.at);
+    const QRectF line = shape.rect.adjusted(0.5, 0.5, -0.5, -0.5);
     const auto rounded = [&](const QRectF &rect) {
         const qreal radius = std::min({shape.radius < 0 ? rect.height() : shape.radius, rect.width() / 2, rect.height() / 2});
         painter->drawRoundedRect(rect, radius, radius);
@@ -130,14 +166,26 @@ void WidgetScene::paint(QPainter *painter, QWidget *widget, const QStyleOption *
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
     const qreal opacity = painter->opacity();
-    painter->setPen(Qt::NoPen);
-    painter->setOpacity(opacity * glow.fill);
-    painter->setBrush(lightAt(at, GlazeFill, box->look.fill, box->look.fillFar));
-    rounded(shape.rect);
-    painter->setOpacity(opacity * glow.rim);
-    painter->setPen(QPen(lightAt(at, GlazeRim, box->look.rim, box->look.rimFar), 1));
-    painter->setBrush(Qt::NoBrush);
-    rounded(shape.rect.adjusted(0.5, 0.5, -0.5, -0.5));
+    if (isLit) {
+        painter->setPen(Qt::NoPen);
+        painter->setOpacity(opacity * glow.fill);
+        painter->setBrush(lightAt(at, GlazeFill, box->look.fill, box->look.fillFar));
+        rounded(shape.rect);
+        painter->setOpacity(opacity * glow.rim);
+        painter->setPen(QPen(lightAt(at, GlazeRim, box->look.rim, box->look.rimFar), 1));
+        painter->setBrush(Qt::NoBrush);
+        rounded(line);
+    }
+    if (!glow.pulse.isOver()) {
+        const QPointF from = transform.inverted().map(glow.pulse.at);
+        painter->setOpacity(opacity);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(waveOf(glow.pulse, from, box->look.pulseFill));
+        rounded(shape.rect);
+        painter->setPen(QPen(waveOf(glow.pulse, from, box->look.pulseRim), 1));
+        painter->setBrush(Qt::NoBrush);
+        rounded(line);
+    }
     painter->restore();
 }
 
@@ -194,6 +242,7 @@ void WidgetScene::scrolled()
             box.rect.translate(by);
             box.hit.translate(by);
             box.glow.at += by;
+            box.glow.pulse.at += by;
         }
     }
     invalidate();
@@ -219,7 +268,7 @@ void WidgetScene::find(QWidget *widget, const QPointF &at, std::vector<Near> &ne
 bool WidgetScene::update(const GlazePointer &pointer, qreal ms)
 {
     std::vector<Near> near;
-    if (pointer.presence > 0) {
+    if (pointer.presence > 0 || pointer.pressed) {
         find(_window, pointer.at, near);
     }
     for (const auto &widget : std::as_const(_lit)) {
@@ -285,6 +334,9 @@ bool WidgetScene::update(const GlazePointer &pointer, qreal ms)
             const Glow before = box.glow;
             const auto place = &box == top ? Glow::On : below && box.hit.contains(at) ? Glow::OnInner : Glow::Outside;
             fading |= box.glow.advance(pointer, at, distance, place, ms);
+            if (pointer.pressed && &box == top) {
+                box.glow.pulse.start(at, box.rect);
+            }
             lit |= !box.glow.isDark();
             changed |= box.glow.changed(before, box.rect, box.look);
         }
@@ -308,6 +360,9 @@ void WidgetGlaze::paint(QPainter *painter, const QStyleOption *option, const Gla
     }
     const auto widget = static_cast<QWidget *>(device);
     const auto window = widget->window();
+    if (shape.tone == Glaze::None && !_scenes.contains(window)) {
+        return;
+    }
     auto &scene = _scenes[window];
     if (!scene) {
         scene = new WidgetScene(window, _light);

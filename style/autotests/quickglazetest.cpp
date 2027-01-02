@@ -249,6 +249,54 @@ private Q_SLOTS:
         }
     }
 
+    void waves()
+    {
+        const auto window = load(R"(
+            TabBar { width: 240; TabButton { text: "A" } TabButton { objectName: "tab"; text: "B" } }
+            Button { objectName: "once"; y: 80; width: 300; text: "Once"; onPressed: enabled = false }
+            Button { objectName: "right"; y: 140; width: 300; text: "Right" }
+            CheckBox { objectName: "check"; y: 200; text: "With a long label" }
+        )");
+        QVERIFY(window);
+        const auto pulse = [&](const char *name) {
+            const auto item = light(control(window.get(), name));
+            return item ? static_cast<Qdrnt::GlazeItem *>(item)->glow.pulse : Qdrnt::GlazePulse();
+        };
+        for (const char *name : {"tab", "once", "right", "check"}) {
+            const auto item = control(window.get(), name);
+            const QPoint at = item->mapToScene(QPointF(item->width() - 12, item->height() / 2)).toPoint();
+            const bool isRight = !qstrcmp(name, "right");
+            QTest::mouseMove(window.get(), at);
+            QTest::qWait(300);
+            QVERIFY(pulse(name).isOver());
+            QTest::mouseClick(window.get(), isRight ? Qt::RightButton : Qt::LeftButton, {}, at);
+            QTest::qWait(60);
+            QVERIFY2(pulse(name).isOver() == isRight, name);
+            const auto first = pulse(name);
+            QTest::qWait(60);
+            QVERIFY2(isRight || pulse(name).age > first.age, name);
+            if (!qstrcmp(name, "check")) {
+                // from the edge of the mark, not from where the label was clicked
+                QVERIFY(first.at.x() < 40);
+            }
+            QTest::qWait(600);
+            QVERIFY2(pulse(name).isOver(), name);
+        }
+
+        // as Qt does below a tooltip in Plasma's launcher
+        class Keeps : public QObject
+        {
+            bool eventFilter(QObject *, QEvent *event) override
+            {
+                return event->type() == QEvent::MouseButtonPress;
+            }
+        } keeps;
+        window->installEventFilter(&keeps);
+        QTest::mouseClick(window.get(), Qt::LeftButton, {}, control(window.get(), "right")->mapToScene({20, 10}).toPoint());
+        QTest::qWait(60);
+        QVERIFY(!pulse("right").isOver());
+    }
+
     void listsInOtherDirections()
     {
         const auto window = load(R"(

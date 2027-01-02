@@ -196,7 +196,7 @@ is and keeps its speed.
 
 **Glaze** is light from the pointer. Buttons, tabs, check boxes, menus and the items of
 lists begin to glow with their whole outline when the pointer comes close. What it is on
-is lit, brightest where the pointer is. What does something when it is clicked is lit in
+is lit, brightest where the pointer is, and a click sends a wave of light across it. What does something when it is clicked is lit in
 the colour of the text, what can be selected or switched on in the accent colour. Text
 fields, the current tab and everything that is disabled stay as they are, and touch leaves
 no light. This is in Qt and KDE apps and in Plasma's popups, and the icons of the dock are
